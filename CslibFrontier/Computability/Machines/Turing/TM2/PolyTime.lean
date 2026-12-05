@@ -17,6 +17,7 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeLi
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeOptionPrimitives
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeTermination
 import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
+import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.VariableBase
 
 /-!
 # From Mathlib TM2 computations to CSLib polynomial time
@@ -39,6 +40,12 @@ Mathlib's `FinTM2` alone only guarantees finiteness of the input alphabet.
   `T a + |encIn a|`.
 * `Turing.TM2.computableInTimeAndSpace_bool_of_outputsInTime`: the same for Boolean answers written
   as one output symbol.
+
+Both general-clock bridges keep Mathlib's strict halting contract (`Turing.TM2OutputsInTime`): the
+run must reach exactly `haltList tm out` within the clock, that is, a halted configuration whose
+local state is the initial state, whose output stack is `out`, and whose other stacks are empty. A
+machine that halts with the right output stack but another local state or nonempty auxiliary stacks
+is not covered.
 
 The polynomial-clock bridge counts the source steps with a computed polynomial. The general-clock
 bridge instead repeats one step (`Turing.TM2.haltRound`) until the configuration halts, as
@@ -77,17 +84,33 @@ private theorem iterate_bind_none {α : Type} (f : α → Option α) (n : ℕ) :
   | zero => rfl
   | succ n ih => simp only [Function.iterate_succ_apply', ih, Option.bind_none]
 
+/-- A successful partial run of `n` steps agrees with the padded total run, and every step before
+the last one is defined. Shared by the padded-clock and general-clock bridges. -/
 private theorem iterate_getD_of_bind {α : Type} (f : α → Option α) (n : ℕ) (a b : α)
     (h : (fun value : Option α => value.bind f)^[n] (some a) = some b) :
-    (fun value => (f value).getD value)^[n] a = b := by
+    (fun value => (f value).getD value)^[n] a = b ∧
+      ∀ i < n, (f ((fun value => (f value).getD value)^[i] a)).isSome := by
   induction n generalizing a with
-  | zero => exact Option.some.inj h
+  | zero => exact ⟨Option.some.inj h, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
   | succ n ih =>
     rw [Function.iterate_succ_apply, Option.bind_some] at h
-    rw [Function.iterate_succ_apply]
     cases hf : f a with
     | none => rw [hf, iterate_bind_none] at h; contradiction
-    | some c => simpa only [hf, Option.getD_some] using ih c (by simpa only [hf] using h)
+    | some c =>
+      obtain ⟨h1, h2⟩ := ih c (by simpa only [hf] using h)
+      refine ⟨by simpa only [Function.iterate_succ_apply, hf, Option.getD_some] using h1,
+        fun i hi => ?_⟩
+      cases i with
+      | zero => simp [hf]
+      | succ i =>
+        simpa only [Function.iterate_succ_apply, hf, Option.getD_some] using h2 i (by omega)
+
+/-- A configuration with a defined step has a label. -/
+private theorem label_isSome_of_step {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ : Type}
+    {M : Λ → Stmt Γ Λ σ} {c : Cfg Γ Λ σ} (h : (step M c).isSome) : c.l.isSome := by
+  rcases c with ⟨_ | _, _, _⟩
+  · simp [step] at h
+  · rfl
 
 /-- Bounded partial execution to a halted configuration agrees with the padded total clock. -/
 theorem iterate_stepTotal_of_evals (tm : FinTM2) (input : List (tm.Γ tm.k₀))
@@ -99,7 +122,7 @@ theorem iterate_stepTotal_of_evals (tm : FinTM2) (input : List (tm.Γ tm.k₀))
   have hexact : (stepTotal tm.m)^[h.steps] (initList tm input) = haltList tm output := by
     rw [show stepTotal tm.m = (fun cfg => (tm.step cfg).getD cfg) from
       funext (stepTotal_of_step tm.m)]
-    exact iterate_getD_of_bind tm.step h.steps _ _ h.evals_in_steps
+    exact (iterate_getD_of_bind tm.step h.steps _ _ h.evals_in_steps).1
   have hhalt : stepTotal tm.m (haltList tm output) = haltList tm output := rfl
   rw [← Nat.sub_add_cancel h.steps_le_m]
   exact (Function.iterate_add_apply (stepTotal tm.m) _ _ _).trans
@@ -168,34 +191,15 @@ theorem iterate_haltRound {a : Cfg Γ Λ σ} {T : ℕ}
 
 end HaltRound
 
-/-- An exact partial run of `s` steps passes only through unhalted configurations, and agrees
-with the padded total run. -/
-private theorem iterate_stepTotal_of_bind (tm : FinTM2) {a b : Cfg tm.Γ tm.Λ tm.σ} {s : ℕ}
-    (h : (fun value : Option _ => value.bind (step tm.m))^[s] (some a) = some b) :
-    (stepTotal tm.m)^[s] a = b ∧ ∀ n < s, ((stepTotal tm.m)^[n] a).l.isSome := by
-  induction s generalizing a with
-  | zero => exact ⟨Option.some.inj h, fun n hn => absurd hn (Nat.not_lt_zero n)⟩
-  | succ s ih =>
-    rw [Function.iterate_succ_apply, Option.bind_some] at h
-    cases hs : step tm.m a with
-    | none => rw [hs, iterate_bind_none] at h; contradiction
-    | some a' =>
-      obtain ⟨h1, h2⟩ := ih (by simpa only [hs] using h)
-      have hstep : stepTotal tm.m a = a' := by rw [stepTotal_of_step, hs, Option.getD_some]
-      have hl : a.l.isSome := by
-        rcases a with ⟨_ | _, _, _⟩
-        · simp [step] at hs
-        · rfl
-      refine ⟨by rw [Function.iterate_succ_apply, hstep, h1], fun n hn => ?_⟩
-      cases n with
-      | zero => exact hl
-      | succ n => rw [Function.iterate_succ_apply, hstep]; exact h2 n (by omega)
-
 /-- **General-clock bridge.** A Mathlib `FinTM2` with finite stack alphabets, started on a word
-computed in polynomial time from the instance and halting within `T a` steps with an output stack
-that a polynomial-time `read` turns into `encOut (f a)`, gives a CSLib binary multi-tape machine
-computing `f` within time and space polynomial in `T a + |encIn a|`. The clock `T` need not be
-polynomial or computable. -/
+computed in polynomial time from the instance, whose run reaches exactly `haltList tm out` within
+`T a` steps, where a polynomial-time `read` turns `out` into `encOut (f a)`, gives a CSLib binary
+multi-tape machine computing `f` within time and space polynomial in `T a + |encIn a|`. The clock
+`T` need not be polynomial or computable.
+
+The hypothesis is Mathlib's `TM2OutputsInTime`, unfolded: the run must end halted, with the initial
+local state, the output stack `out` and every other stack empty. A run that halts in any other
+configuration is not covered. -/
 theorem computableInTimeAndSpace_of_outputsInTime (tm : FinTM2) [∀ k, Finite (tm.Γ k)]
     {α β : Type} {encIn : α ↪ List Bool} {encOut : β ↪ List Bool} {f : α → β}
     {inp : α → List (tm.Γ tm.k₀)} {read : List (tm.Γ tm.k₁) → List Bool}
@@ -203,14 +207,19 @@ theorem computableInTimeAndSpace_of_outputsInTime (tm : FinTM2) [∀ k, Finite (
     (hread : ComputableInPolyTime read (encList (encFinite (tm.Γ tm.k₁))) encBits)
     (T : α → ℕ)
     (h : ∀ a, ∃ out, read out = encOut (f a) ∧
-      Nonempty (TM2OutputsInTime tm (inp a) (some out) (T a))) :
+      Nonempty (StateTransition.EvalsToInTime tm.step (initList tm (inp a))
+        (some (haltList tm out)) (T a))) :
     ∃ c d : ℕ, ComputableInTimeAndSpace f encIn encOut
       (fun a => c * (T a + (encIn a).length + 1) ^ d)
       (fun a => c * (T a + (encIn a).length + 1) ^ d) := by
   choose out hout hev using h
   let ev := fun a => (hev a).some
-  have hrun (a : α) := iterate_stepTotal_of_bind tm (b := haltList tm (out a))
-    (ev a).evals_in_steps
+  have hrun (a : α) :
+      (stepTotal tm.m)^[(ev a).steps] (initList tm (inp a)) = haltList tm (out a) ∧
+        ∀ n < (ev a).steps, ((stepTotal tm.m)^[n] (initList tm (inp a))).l.isSome := by
+    obtain ⟨h1, h2⟩ := iterate_getD_of_bind tm.step _ _ _ (ev a).evals_in_steps
+    rw [show stepTotal tm.m = _ from funext (stepTotal_of_step tm.m)]
+    exact ⟨h1, fun n hn => label_isSome_of_step (M := tm.m) (h2 n hn)⟩
   have hiter (a : α) := iterate_haltRound (M := tm.m) (hrun a).2
   let start : α → Cfg tm.Γ tm.Λ tm.σ := fun a => initList tm (inp a)
   let fin : Option (Cfg tm.Γ tm.Λ tm.σ) → List Bool :=
@@ -220,34 +229,18 @@ theorem computableInTimeAndSpace_of_outputsInTime (tm : FinTM2) [∀ k, Finite (
       (f := fun _ (c : Cfg tm.Γ tm.Λ tm.σ) => read (c.stk tm.k₁)) id'
       ((hread.comp ((dpi_apply (fun k => encList (encFinite (tm.Γ k))) tm.k₁).comp
         cfg_stacks)).comp (snd _ _))) (const [])
-  -- configurations within the clock have size polynomial in `X a = T a + |encIn a| + 1`
   obtain ⟨Cs, hCs⟩ := stepTotal_stack_bound tm.m
   obtain ⟨A, hA⟩ := length_encCfg_le (Γ := tm.Γ) (Λ := tm.Λ) (σ := tm.σ)
-  obtain ⟨P, j, hP⟩ := (polyBounded_length hinp).exists_le
-  obtain ⟨X, hXd⟩ : ∃ X : α → ℕ, ∀ a, X a = T a + (encIn a).length + 1 := ⟨_, fun _ => rfl⟩
-  obtain ⟨B, hBd⟩ : ∃ B : ℕ, B = A * P + A * Cs + A + 1 := ⟨_, rfl⟩
-  have hX (a : α) : 1 ≤ X a ^ j := Nat.one_le_pow _ _ (by rw [hXd]; omega)
+  let L : α → ℕ := fun a => (encList (encFinite (tm.Γ tm.k₀)) (inp a)).length
   have hlen (a : α) : ∀ n ≤ (ev a).steps,
       (encSilentOption encCfg ((haltRound tm.m)^[n] (some (start a)))).length ≤
-        B * X a ^ (j + 1) := by
+        A * (L a + Cs * T a + 1) + 1 := by
     intro n hn
     rw [hiter a n hn, encSilentOption_some, List.length_cons]
     have hstk := fun k => (iterate_stepTotal_stack_le tm hCs (inp a) n k).trans
       (Nat.add_le_add (length_le_length_encList (encFinite (tm.Γ tm.k₀)) (inp a))
         (Nat.mul_le_mul_left Cs (hn.trans (ev a).steps_le_m)))
-    have hXa := hXd a
-    have hP' : (encList (encFinite (tm.Γ tm.k₀)) (inp a)).length ≤ P * X a ^ j :=
-      (hP a).trans (Nat.mul_le_mul_left P (Nat.pow_le_pow_left (by omega) j))
-    have hXj : X a ^ (j + 1) = X a ^ j * X a := pow_succ _ _
-    have hT : T a ≤ X a ^ j * X a := le_trans (by omega) (Nat.le_mul_of_pos_left _ (hX a))
-    have hZ : 1 ≤ X a ^ j * X a := by have := hX a; nlinarith
-    have hL : (encList (encFinite (tm.Γ tm.k₀)) (inp a)).length ≤ P * (X a ^ j * X a) :=
-      hP'.trans (Nat.mul_le_mul_left P (Nat.le_mul_of_pos_right _ (by omega)))
-    have h1 : (encList (encFinite (tm.Γ tm.k₀)) (inp a)).length + Cs * T a + 1 ≤
-        (P + Cs + 1) * (X a ^ j * X a) := by nlinarith [Nat.mul_le_mul_left Cs hT]
-    have h2 := (hA _ _ hstk).trans (Nat.mul_le_mul_left A h1)
-    rw [hXj, hBd]
-    nlinarith
+    exact Nat.succ_le_succ (hA _ _ hstk)
   obtain ⟨c, d, hc⟩ := exists_computableInTimeAndSpace_iterateWhile
     (init := fun a => some (start a)) (step := haltRound tm.m) (fin := fin)
     ((optionSome encCfg).comp ((initList_polyTime tm).comp hinp)) haltRound_polyTime hfin
@@ -256,43 +249,37 @@ theorem computableInTimeAndSpace_of_outputsInTime (tm : FinTM2) [∀ k, Finite (
       rw [Function.iterate_succ_apply', hiter a _ le_rfl, (hrun a).1]
       simp [haltRound, haltList])
   have hf : ComputableInTimeAndSpace f encIn encOut
-      (fun a => c * ((ev a).steps + 1) * (B * X a ^ (j + 1) + (encIn a).length + 1) ^ d)
-      (fun a => c * (B * X a ^ (j + 1) + (encIn a).length + 1) ^ d) := by
+      (fun a => c * ((ev a).steps + 1) * (A * (L a + Cs * T a + 1) + 1 + (encIn a).length + 1) ^ d)
+      (fun a => c * (A * (L a + Cs * T a + 1) + 1 + (encIn a).length + 1) ^ d) := by
     have hval (a : α) : fin ((haltRound tm.m)^[(ev a).steps] (some (start a))) = encOut (f a) := by
       rw [hiter a _ le_rfl, (hrun a).1]
       simp [fin, haltList, hout a]
     obtain ⟨k, State, hState, M', hM⟩ := hc
     exact ⟨k, State, hState, M', fun a => by simpa only [hval a, encBits_apply] using hM a⟩
-  refine ⟨c * (B + 1) ^ d, (j + 1) * d + 1,
-    ComputableInTimeAndSpace.mono hf (fun a => ?_) (fun a => ?_)⟩
-  all_goals
-    have hXa := hXd a
-    rw [← hXa]
-    have hN : B * X a ^ (j + 1) + (encIn a).length + 1 ≤ (B + 1) * X a ^ (j + 1) := by
-      have : X a ≤ X a ^ (j + 1) := by
-        simpa using Nat.pow_le_pow_right (by omega : 1 ≤ X a) (Nat.succ_le_succ (Nat.zero_le j))
-      nlinarith
-    have hpow := Nat.pow_le_pow_left hN d
-    rw [mul_pow, ← pow_mul] at hpow
-  · have hs : (ev a).steps + 1 ≤ X a := by have := (ev a).steps_le_m; omega
-    calc c * ((ev a).steps + 1) * (B * X a ^ (j + 1) + (encIn a).length + 1) ^ d
-        ≤ c * X a * ((B + 1) ^ d * X a ^ ((j + 1) * d)) :=
-          Nat.mul_le_mul (Nat.mul_le_mul_left c hs) hpow
-      _ = c * (B + 1) ^ d * X a ^ ((j + 1) * d + 1) := by ring
-  · calc c * (B * X a ^ (j + 1) + (encIn a).length + 1) ^ d
-        ≤ c * ((B + 1) ^ d * X a ^ ((j + 1) * d)) := Nat.mul_le_mul_left c hpow
-      _ ≤ c * (B + 1) ^ d * X a ^ ((j + 1) * d + 1) := by
-        rw [← mul_assoc]
-        exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (Nat.le_succ _))
+  let size : α → ℕ := fun a => T a + (encIn a).length
+  have hT : PolyBounded size T := PolyBounded.self.mono fun a => Nat.le_add_right _ _
+  have hn : PolyBounded size fun a => (encIn a).length :=
+    PolyBounded.self.mono fun a => Nat.le_add_left _ _
+  have hL : PolyBounded size L := (polyBounded_length hinp).grow fun a => Nat.le_add_left _ _
+  have hs : PolyBounded size fun a => (ev a).steps := hT.mono fun a => (ev a).steps_le_m
+  obtain ⟨c', d', hb⟩ := (show PolyBounded size fun a =>
+      max (c * ((ev a).steps + 1) * (A * (L a + Cs * T a + 1) + 1 + (encIn a).length + 1) ^ d)
+        (c * (A * (L a + Cs * T a + 1) + 1 + (encIn a).length + 1) ^ d) by
+    growth_poly [hT, hn, hL, hs]).exists_le
+  exact ⟨c', d', hf.mono (fun a => (le_max_left _ _).trans (hb a))
+    (fun a => (le_max_right _ _).trans (hb a))⟩
 
 /-- **General-clock bridge for Boolean answers.** A `FinTM2` that reads the bits of `enc a` through
-`ein` and halts within `T a` steps with the single output symbol `eout (g a)` gives a CSLib
-computation of `g` within time and space polynomial in `T a + |enc a|`. -/
+`ein` and whose run reaches exactly `haltList tm [eout (g a)]` within `T a` steps (Mathlib's
+`TM2OutputsInTime`, unfolded: halted, with the initial local state, the single output symbol
+`eout (g a)` and every other stack empty) gives a CSLib computation of `g` within time and space
+polynomial in `T a + |enc a|`. -/
 theorem computableInTimeAndSpace_bool_of_outputsInTime {α : Type} (enc : α ↪ List Bool)
     (tm : FinTM2) [∀ k, Finite (tm.Γ k)]
     (ein : Bool → tm.Γ tm.k₀) (eout : Bool → tm.Γ tm.k₁) (heout : Function.Injective eout)
     (g : α → Bool) (T : α → ℕ)
-    (h : ∀ a, Nonempty (TM2OutputsInTime tm ((enc a).map ein) (some [eout (g a)]) (T a))) :
+    (h : ∀ a, Nonempty (StateTransition.EvalsToInTime tm.step (initList tm ((enc a).map ein))
+      (some (haltList tm [eout (g a)])) (T a))) :
     ∃ c d : ℕ, ComputableInTimeAndSpace g enc encBool
       (fun a => c * (T a + (enc a).length + 1) ^ d)
       (fun a => c * (T a + (enc a).length + 1) ^ d) := by
