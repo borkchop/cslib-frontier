@@ -8,7 +8,6 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Machines.Turing.TM2.Simulation
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Iteration
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
@@ -169,6 +168,8 @@ one. -/
 def haltRound (M : Λ → Stmt Γ Λ σ) (o : Option (Cfg Γ Λ σ)) : Option (Cfg Γ Λ σ) :=
   o.elim none fun c => if c.l.isSome then some (stepTotal M c) else none
 
+/-- One halt-detecting round is computable in polynomial time on optional configurations
+encoded by `encSilentOption encCfg`. -/
 theorem haltRound_polyTime [Fintype K] [Finite Λ] [Finite σ] [∀ k, Finite (Γ k)] :
     ComputableInPolyTime (haltRound M) (encSilentOption encCfg) (encSilentOption encCfg) := by
   refine optionElimWithInput (body := fun _ c => if c.l.isSome then some (stepTotal M c) else none)
