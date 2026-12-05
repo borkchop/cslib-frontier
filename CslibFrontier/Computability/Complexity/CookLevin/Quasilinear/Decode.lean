@@ -84,7 +84,10 @@ noncomputable def machineData (ntm : MultiTapeNTM k Bool State) : MachineData :=
 
 /-- The layout for a machine with `k` work tapes and states `State`, on inputs of length `n`. -/
 def layoutOf (k : ℕ) (State : Type) [Fintype State] (κ n : ℕ) : Layout :=
-  ⟨k, stWidth State, n, κ⟩
+  ⟨k, stWidth State, n, n + κ⟩
+
+/-- The layout of an input of length `n` with slack `κ` has `n + κ + 1` time bits. -/
+@[simp] theorem layoutOf_τ {κ n : ℕ} : (layoutOf k State κ n).τ = n + κ + 1 := rfl
 
 /-- The layout of an input has the length of the input. -/
 @[simp] theorem layoutOf_n {κ n : ℕ} : (layoutOf k State κ n).n = n := rfl

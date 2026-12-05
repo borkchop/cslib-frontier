@@ -61,13 +61,15 @@ namespace Layout
 
 /-- Both counted quantities are below `2 ^ n` times a constant times `(n + 2) ^ 5`. -/
 private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
-    36 * (Layout.mk k S n κ).MAXI * (Layout.mk k S n κ).G R ≤ 2 ^ n * (D * (n + 2) ^ 5) ∧
-    (Layout.mk k S n κ).AUX + 9 * (Layout.mk k S n κ).MAXI * (Layout.mk k S n κ).A R + 1 ≤
+    36 * (Layout.mk k S n (n + κ)).MAXI * (Layout.mk k S n (n + κ)).G R ≤
+      2 ^ n * (D * (n + 2) ^ 5) ∧
+    (Layout.mk k S n (n + κ)).AUX +
+        9 * (Layout.mk k S n (n + κ)).MAXI * (Layout.mk k S n (n + κ)).A R + 1 ≤
       2 ^ n * (D * (n + 2) ^ 5) := by
   obtain ⟨B, hB⟩ : ∃ B, B = S + 8 * k + 2 * κ + 10 := ⟨_, rfl⟩
   refine ⟨2 ^ (κ + 1) * B ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 58) + 24 * (k + 2) +
     54 * (k + 2) * (2 * k + 5 * R + 50) + 1), fun n => ?_⟩
-  set Λ : Layout := Layout.mk k S n κ with hΛ
+  set Λ : Layout := Layout.mk k S n (n + κ) with hΛ
   have hτ : Λ.τ = n + κ + 1 := rfl
   have hW : Λ.W = n + κ + 3 := rfl
   have hI : Λ.I = n + 2 := rfl
@@ -156,14 +158,14 @@ private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
 /-- The clause indices of the formula take `n + 5 log (n + 2) + c` bits, with `c` depending on the
 machine only. -/
 theorem exists_addressBits_le (k S κ R : ℕ) : ∃ c : ℕ, ∀ n : ℕ,
-    (Layout.mk k S n κ).addressBits R ≤ n + 5 * Nat.log 2 (n + 2) + c := by
+    (Layout.mk k S n (n + κ)).addressBits R ≤ n + 5 * Nat.log 2 (n + 2) + c := by
   obtain ⟨D, hD⟩ := exists_bounds k S κ R
   exact ⟨D + 5, fun n => clog_le_of_le_mul D 5 n _ (hD n).1⟩
 
 /-- The variables of the formula take `n + 5 log (n + 2) + c` bits, with `c` depending on the
 machine only. -/
 theorem exists_variableBits_le (k S κ R : ℕ) : ∃ c : ℕ, ∀ n : ℕ,
-    (Layout.mk k S n κ).variableBits R ≤ n + 5 * Nat.log 2 (n + 2) + c := by
+    (Layout.mk k S n (n + κ)).variableBits R ≤ n + 5 * Nat.log 2 (n + 2) + c := by
   obtain ⟨D, hD⟩ := exists_bounds k S κ R
   exact ⟨D + 5, fun n => clog_le_of_le_mul D 5 n _ (hD n).2⟩
 

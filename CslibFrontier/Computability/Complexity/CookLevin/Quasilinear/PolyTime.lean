@@ -53,7 +53,7 @@ namespace Layout
 /-- The encoding of layouts used to compute their derived parameters: the four parameters in
 unary. -/
 private enc_structure encLayout : Layout where
-  k : encUnary, S : encUnary, n : encUnary, κ : encUnary
+  k : encUnary, S : encUnary, n : encUnary, τ₀ : encUnary
 
 -- Keep `fun_prop` and unification from unfolding the definitions that have their own rules.
 attribute [local irreducible] encUnary encNat Layout.τ Layout.N Layout.W Layout.I Layout.C
@@ -547,7 +547,8 @@ private theorem poly_variableBits (hΛ : ComputableInPolyTime Λ encIn encLayout
 
 /-- The layout of the input is polynomial-time. -/
 private theorem poly_layout (k S κ : ℕ) :
-    ComputableInPolyTime (fun x : List Bool => Layout.mk k S x.length κ) encBits encLayout := by
+    ComputableInPolyTime (fun x : List Bool => Layout.mk k S x.length (x.length + κ)) encBits
+      encLayout := by
   fun_prop
 
 /-- **Clause `i` of the quasilinear formula is polynomial-time.** On the input word `x` and the
@@ -555,7 +556,7 @@ binary index `i` the machine writes the clause as a list of pairs of a binary va
 sign, in time polynomial in the length of `x` and of the binary encoding of `i`. -/
 theorem computableInPolyTime_clauseAt (k S κ : ℕ) (D : MachineData) :
     Turing.MultiTapeTM.ComputableInPolyTime
-      (fun p : List Bool × ℕ => (Layout.mk k S p.1.length κ).clauseAt D p.1 p.2)
+      (fun p : List Bool × ℕ => (Layout.mk k S p.1.length (p.1.length + κ)).clauseAt D p.1 p.2)
       (Turing.MultiTapeTM.encProd Turing.MultiTapeTM.encBits Turing.MultiTapeTM.encNat)
       (Cslib.Logic.PL.encClause Turing.MultiTapeTM.encNat) :=
   poly_clauseAt D ((poly_layout k S κ).comp (fst _ _)) (bitsToList.comp (fst _ _)) (snd _ _)
@@ -563,14 +564,14 @@ theorem computableInPolyTime_clauseAt (k S κ : ℕ) (D : MachineData) :
 /-- **The number of bits of a clause index is polynomial-time in the input**, in unary. -/
 theorem computableInPolyTime_addressBits (k S κ R : ℕ) :
     Turing.MultiTapeTM.ComputableInPolyTime
-      (fun x : List Bool => (Layout.mk k S x.length κ).addressBits R)
+      (fun x : List Bool => (Layout.mk k S x.length (x.length + κ)).addressBits R)
       Turing.MultiTapeTM.encBits Turing.MultiTapeTM.encUnary :=
   poly_addressBits (poly_layout k S κ) R
 
 /-- **The number of bits of a variable is polynomial-time in the input**, in unary. -/
 theorem computableInPolyTime_variableBits (k S κ R : ℕ) :
     Turing.MultiTapeTM.ComputableInPolyTime
-      (fun x : List Bool => (Layout.mk k S x.length κ).variableBits R)
+      (fun x : List Bool => (Layout.mk k S x.length (x.length + κ)).variableBits R)
       Turing.MultiTapeTM.encBits Turing.MultiTapeTM.encUnary :=
   poly_variableBits (poly_layout k S κ) R
 

@@ -17,12 +17,14 @@ import Mathlib.Data.List.GetD
 /-!
 # The layout of the quasilinear formula
 
-For a nondeterministic machine `ntm` with `k` work tapes, a slack `κ` and an input `x` of length
-`n`, the formula of the quasilinear Cook–Levin reduction describes `N = 2 ^ τ` step records, with
-`τ = n + κ + 1` (`StepRecord`, in `CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.
-RecordRun`). Its variables are natural numbers of four kinds, told apart by their residue modulo
-`8`: two constants, the bits of the records, the arrays of one sorting network per work tape, and
-the flags of those networks. Above all of them come the fresh variables of the gadgets
+For a nondeterministic machine `ntm` with `k` work tapes, `τ` time bits and an input `x` of length
+`n`, the formula of the quasilinear Cook–Levin reduction describes `N = 2 ^ τ` step records. The
+number of time bits is a parameter of the layout, independent of `n`; the reduction for exponential
+time uses `τ = n + κ + 1` for a slack `κ` (`layoutOf`). Records are `StepRecord`s (in the module
+`RecordRun` of this directory). Its variables are natural numbers of four kinds, told apart by
+their residue modulo `8`: two constants, the bits of the records, the arrays of one sorting
+network per work tape, and the flags of those networks. Above all of them come the fresh variables
+of the gadgets
 (`CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Gate`), one block per constraint.
 
 A record holds the bits of its finite part (`Ctrl`): the state, the symbol under the input head,
@@ -469,8 +471,8 @@ structure Layout where
   S : ℕ
   /-- the length of the input -/
   n : ℕ
-  /-- the slack, so that the machine runs for fewer than `2 ^ (n + κ + 1)` steps -/
-  κ : ℕ
+  /-- the number of time bits minus one: the formula describes `2 ^ (τ₀ + 1)` steps -/
+  τ₀ : ℕ
 
 /-- The data a formula needs from the machine: the bits of the initial state and of the halted
 state, and the bits of the allowed pairs of finite parts. -/
@@ -487,7 +489,7 @@ namespace Layout
 variable (Λ : Layout)
 
 /-- The number of bits of a time. -/
-def τ : ℕ := Λ.n + Λ.κ + 1
+def τ : ℕ := Λ.τ₀ + 1
 /-- The number of records. -/
 def N : ℕ := 2 ^ Λ.τ
 /-- The width of a work-head position, offset by `N`. -/
@@ -558,7 +560,7 @@ def expo (ℓ : ℕ) : ℕ := ((schedule Λ.τ).getD ℓ (0, 0)).2
 theorem two_le_N : 2 ≤ Λ.N := by
   unfold N τ
   calc 2 = 2 ^ 1 := rfl
-    _ ≤ 2 ^ (Λ.n + Λ.κ + 1) := Nat.pow_le_pow_right (by omega) (by omega)
+    _ ≤ 2 ^ (Λ.τ₀ + 1) := Nat.pow_le_pow_right (by omega) (by omega)
 
 /-- The work-head positions are offset by `N`, with room for `4 * N`. -/
 theorem four_mul_N_eq_two_pow_W : 4 * Λ.N = 2 ^ Λ.W := by
