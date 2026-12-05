@@ -54,19 +54,21 @@ private theorem strictMono_key {N : ℕ} (π : Equiv.Perm (Fin N)) (key : ℕ �
     intro i
     exact hkey (i + 1) (by omega) (by omega)
 
-/-- **The contents of the cell read at time `t`, from the order of the keys `t + M * p t`.** The
+/-- **The contents of the cell read at time `t`, from the order of the keys `t + M * p t`, for any
+initial contents.** The
 latest earlier visit of the cell is the time just before `t` in the sorted order, when it visits
-the same cell; otherwise no earlier time visits it. -/
-theorem tapeAt_of_sorted (R : ℕ → StepRecord k State) (j : Fin k) {N M : ℕ} (hNM : N ≤ M)
+the same cell; otherwise no earlier time visits it, and the cell holds `init`. -/
+theorem tapeFrom_of_sorted (R : ℕ → StepRecord k State) (j : Fin k) (init : ℤ → Option Bool)
+    {N M : ℕ} (hNM : N ≤ M)
     (π : Equiv.Perm (Fin N)) (p : ℕ → ℕ)
     (hp : ∀ s < N, ∀ t < N, (R s).pos j = (R t).pos j ↔ p s = p t)
     (hkey : ∀ u (hu : u < N), 0 < u →
       (π ⟨u - 1, by omega⟩ : ℕ) + M * p (π ⟨u - 1, by omega⟩) < π ⟨u, hu⟩ + M * p (π ⟨u, hu⟩))
     (t : Fin N) :
-    tapeAt R j t ((R t).pos j) =
+    tapeFrom R j init t ((R t).pos j) =
       if h : 0 < (π.symm t : ℕ) ∧ p (π ⟨π.symm t - 1, by omega⟩) = p t then
         (R (π ⟨π.symm t - 1, by omega⟩)).cellAfter j
-      else none := by
+      else init ((R t).pos j) := by
   set key : ℕ → ℕ := fun s => s + M * p s with hk
   have hkey' : ∀ u (hu : u < N), 0 < u → key (π ⟨u - 1, by omega⟩) < key (π ⟨u, hu⟩) :=
     fun u hu h0 => hkey u hu h0
@@ -96,7 +98,7 @@ theorem tapeAt_of_sorted (R : ℕ → StepRecord k State) (j : Fin k) {N M : ℕ
     rw [hπu] at hkt
     have hlt : (t' : ℕ) < t :=
       (lt_of_key_lt (M := M) (lt_of_lt_of_le t'.isLt hNM) (lt_of_lt_of_le t.isLt hNM) hkt).2 hpp
-    refine tapeAt_eq_of_latest hlt ((hp _ t'.isLt _ t.isLt).2 hpp) fun s hs1 hs2 hsame => ?_
+    refine tapeFrom_eq_of_latest hlt ((hp _ t'.isLt _ t.isLt).2 hpp) fun s hs1 hs2 hsame => ?_
     have hsN : s < N := by omega
     have hps : p s = p t := (hp _ hsN _ t.isLt).1 hsame
     have hv := hbefore ⟨s, hsN⟩ hps hs2
@@ -112,7 +114,7 @@ theorem tapeAt_of_sorted (R : ℕ → StepRecord k State) (j : Fin k) {N M : ℕ
       have := congrArg Fin.val hs'
       simp only at this
       omega
-  · refine tapeAt_eq_none fun s hs hsame => ?_
+  · refine tapeFrom_eq_init fun s hs hsame => ?_
     have hsN : s < N := lt_trans hs t.isLt
     have hps : p s = p t := (hp _ hsN _ t.isLt).1 hsame
     have hv := hbefore ⟨s, hsN⟩ hps hs
@@ -144,6 +146,21 @@ theorem tapeAt_of_sorted (R : ℕ → StepRecord k State) (j : Fin k) {N M : ℕ
     have h2 := (lt_of_key_lt (lt_of_lt_of_le t''.isLt hNM) (lt_of_lt_of_le t.isLt hNM) hkt).1
     rw [hps] at h1
     exact hpp (le_antisymm h2 h1)
+
+/-- **The contents of the cell read at time `t`, from the order of the keys `t + M * p t`.** The
+latest earlier visit of the cell is the time just before `t` in the sorted order, when it visits
+the same cell; otherwise no earlier time visits it. -/
+theorem tapeAt_of_sorted (R : ℕ → StepRecord k State) (j : Fin k) {N M : ℕ} (hNM : N ≤ M)
+    (π : Equiv.Perm (Fin N)) (p : ℕ → ℕ)
+    (hp : ∀ s < N, ∀ t < N, (R s).pos j = (R t).pos j ↔ p s = p t)
+    (hkey : ∀ u (hu : u < N), 0 < u →
+      (π ⟨u - 1, by omega⟩ : ℕ) + M * p (π ⟨u - 1, by omega⟩) < π ⟨u, hu⟩ + M * p (π ⟨u, hu⟩))
+    (t : Fin N) :
+    tapeAt R j t ((R t).pos j) =
+      if h : 0 < (π.symm t : ℕ) ∧ p (π ⟨π.symm t - 1, by omega⟩) = p t then
+        (R (π ⟨π.symm t - 1, by omega⟩)).cellAfter j
+      else none :=
+  tapeFrom_of_sorted R j (fun _ => none) hNM π p hp hkey t
 
 end StepRecord
 
