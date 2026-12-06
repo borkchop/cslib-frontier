@@ -107,32 +107,53 @@ def Follows (n : ℕ) (r r' : StepRecord k State) : Prop :=
       r'.pos = (fun j => r.pos j + ((r.action.workTapes j).2 : ℤ)) ∧
       r'.out = r.out.push r.action.output
 
-/-- Cell `z` of work tape `j` before step `t`: what the latest earlier step at that cell left
-there, or a blank. -/
-def tapeAt (R : ℕ → StepRecord k State) (j : Fin k) : ℕ → ℤ → Option Bool
-  | 0, _ => none
-  | t + 1, z => if (R t).pos j = z then (R t).cellAfter j else tapeAt R j t z
+/-- Cell `z` of work tape `j` before step `t`, for the tape contents `init` before the run: what
+the latest earlier step at that cell left there, or `init z` if no earlier step visited it. -/
+def tapeFrom (R : ℕ → StepRecord k State) (j : Fin k) (init : ℤ → Option Bool) :
+    ℕ → ℤ → Option Bool
+  | 0, z => init z
+  | t + 1, z => if (R t).pos j = z then (R t).cellAfter j else tapeFrom R j init t z
 
-/-- A cell holds what its latest earlier visit left there. -/
-theorem tapeAt_eq_of_latest {R : ℕ → StepRecord k State} {j : Fin k} {t t' : ℕ} {z : ℤ}
-    (ht' : t' < t) (hz : (R t').pos j = z)
-    (hmax : ∀ s, t' < s → s < t → (R s).pos j ≠ z) : tapeAt R j t z = (R t').cellAfter j := by
+/-- Cell `z` of work tape `j` before step `t`: what the latest earlier step at that cell left
+there, or a blank. This is `tapeFrom` with a blank tape before the run. -/
+def tapeAt (R : ℕ → StepRecord k State) (j : Fin k) : ℕ → ℤ → Option Bool :=
+  tapeFrom R j fun _ => none
+
+theorem tapeAt_succ {R : ℕ → StepRecord k State} {j : Fin k} {t : ℕ} {z : ℤ} :
+    tapeAt R j (t + 1) z = if (R t).pos j = z then (R t).cellAfter j else tapeAt R j t z := rfl
+
+/-- A cell holds what its latest earlier visit left there, whatever the initial contents. -/
+theorem tapeFrom_eq_of_latest {R : ℕ → StepRecord k State} {j : Fin k}
+    {init : ℤ → Option Bool} {t t' : ℕ} {z : ℤ} (ht' : t' < t) (hz : (R t').pos j = z)
+    (hmax : ∀ s, t' < s → s < t → (R s).pos j ≠ z) :
+    tapeFrom R j init t z = (R t').cellAfter j := by
   induction t with
   | zero => omega
   | succ t ih =>
     rcases Nat.lt_succ_iff_lt_or_eq.1 ht' with h | rfl
-    · rw [tapeAt, ite_eq_right (hmax t h (by omega))]
+    · rw [tapeFrom, ite_eq_right (hmax t h (by omega))]
       exact ih h fun s hs hst => hmax s hs (by omega)
-    · rw [tapeAt, ite_eq_left hz]
+    · rw [tapeFrom, ite_eq_left hz]
 
-/-- A cell that no earlier step visited is blank. -/
-theorem tapeAt_eq_none {R : ℕ → StepRecord k State} {j : Fin k} {t : ℕ} {z : ℤ}
-    (h : ∀ s < t, (R s).pos j ≠ z) : tapeAt R j t z = none := by
+/-- A cell holds what its latest earlier visit left there. -/
+theorem tapeAt_eq_of_latest {R : ℕ → StepRecord k State} {j : Fin k} {t t' : ℕ} {z : ℤ}
+    (ht' : t' < t) (hz : (R t').pos j = z)
+    (hmax : ∀ s, t' < s → s < t → (R s).pos j ≠ z) : tapeAt R j t z = (R t').cellAfter j :=
+  tapeFrom_eq_of_latest ht' hz hmax
+
+/-- A cell that no earlier step visited holds its initial contents. -/
+theorem tapeFrom_eq_init {R : ℕ → StepRecord k State} {j : Fin k} {init : ℤ → Option Bool}
+    {t : ℕ} {z : ℤ} (h : ∀ s < t, (R s).pos j ≠ z) : tapeFrom R j init t z = init z := by
   induction t with
   | zero => rfl
   | succ t ih =>
-    rw [tapeAt, ite_eq_right (h t (by omega))]
+    rw [tapeFrom, ite_eq_right (h t (by omega))]
     exact ih fun s hs => h s (by omega)
+
+/-- A cell that no earlier step visited is blank. -/
+theorem tapeAt_eq_none {R : ℕ → StepRecord k State} {j : Fin k} {t : ℕ} {z : ℤ}
+    (h : ∀ s < t, (R s).pos j ≠ z) : tapeAt R j t z = none :=
+  tapeFrom_eq_init h
 
 /-- A valid sequence of `N` records for `ntm` on input `x`: it starts in the initial configuration,
 each record follows from the previous one, the action of a running record is a transition on the
@@ -249,7 +270,7 @@ private theorem workTapeSymbols_cfgOf (hR : Valid ntm x N R) {t : ℕ} (ht : t <
 private theorem tapeAt_succ_halted (hR : Valid ntm x N R) {t : ℕ} (ht : t < N) (j : Fin k)
     (h : (R t).state = none) : tapeAt R j (t + 1) = tapeAt R j t := by
   funext z
-  rw [tapeAt]
+  rw [tapeAt_succ]
   split_ifs with hz
   · rw [cellAfter, h, hR.reads_eq t ht j, hz]
   · rfl
@@ -284,7 +305,7 @@ private theorem step_cfgOf (hR : Valid ntm x N R) {t : ℕ} (ht : t + 1 < N) :
         rw [Action.apply_inputPos, val_moveInputPos, inputPos_cfgOf hR ht,
           inputPos_cfgOf hR (t := t) (by omega), h2]
       · funext j z
-        simp only [cfgOf, Action.apply_workTapes, tapeAt]
+        simp only [cfgOf, Action.apply_workTapes, tapeAt_succ]
         by_cases hz : (R t).pos j = z
         · rw [ite_eq_left hz, cellAfter, hs]
           rcases hw : ((R t).action.workTapes j).1 with _ | s
@@ -390,7 +411,7 @@ private theorem workTapes_cfgAt (p : ntm.RunPath x) (hp : p.head = ntm.initCfg x
     have ih := workTapes_cfgAt p hp j t (by omega)
     funext z
     have hpos : (recordsOf p t).pos j = (cfgAt p t).workTapePos j := rfl
-    rw [tapeAt, hpos]
+    rw [tapeAt_succ, hpos]
     rcases hs : (cfgAt p t).state with _ | q
     · have hcell : (recordsOf p t).cellAfter j = (cfgAt p t).workTapeSymbols j := by
         simp [recordsOf, ofCfg, cellAfter, hs]

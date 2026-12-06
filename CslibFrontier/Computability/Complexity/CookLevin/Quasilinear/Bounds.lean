@@ -95,6 +95,53 @@ theorem arrAt_lt_AUX {j ℓ w b : ℕ} (hj : j < Λ.k) (hℓ : ℓ ≤ Λ.L) (hw
   · exact Λ.pay0_lt_AUX hj hw hb
   · exact Λ.vArr_lt_AUX hj (by omega) hw hb
 
+theorem constVar_lt_AUX (bit : Bool) : constVar bit < Λ.AUX := by
+  unfold constVar vTT vFF AUX
+  split_ifs <;> omega
+
+/-- The arrays of the input network are below the fresh variables. -/
+theorem vInArr_lt_AUX {ℓ w b : ℕ} (hℓ : ℓ < Λ.LI) (hw : w < Λ.NI) (hb : b < Λ.PI) :
+    Λ.vInArr ℓ w b < Λ.AUX := by
+  have h1 : (ℓ * Λ.NI + w) * Λ.PI + b < Λ.LI * Λ.NI * Λ.PI :=
+    Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
+      (Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt hℓ hw) hb
+  have h2 : Λ.LI * Λ.NI * Λ.PI ≤ (Λ.LI + 1) * Λ.NI * (Λ.PI + 1) :=
+    Nat.mul_le_mul (Nat.mul_le_mul_right _ (by omega)) (by omega)
+  unfold vInArr AUX inner
+  omega
+
+/-- The flags of the input network are below the fresh variables. -/
+theorem vInFlag_lt_AUX {ℓ w : ℕ} (hℓ : ℓ < Λ.LI) (hw : w < Λ.NI) :
+    Λ.vInFlag ℓ w < Λ.AUX := by
+  have h1 : ℓ * Λ.NI + w < Λ.LI * Λ.NI :=
+    Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt hℓ hw
+  have h2 : Λ.LI * Λ.NI ≤ (Λ.LI + 1) * Λ.NI * (Λ.PI + 1) := by
+    calc Λ.LI * Λ.NI ≤ (Λ.LI + 1) * Λ.NI := Nat.mul_le_mul_right _ (by omega)
+      _ = (Λ.LI + 1) * Λ.NI * 1 := (Nat.mul_one _).symm
+      _ ≤ (Λ.LI + 1) * Λ.NI * (Λ.PI + 1) := Nat.mul_le_mul_left _ (by omega)
+  unfold vInFlag AUX inner
+  omega
+
+/-- The rows of the input network are below the fresh variables. -/
+theorem inRowVar_lt_AUX (x : List Bool) {w b : ℕ} (hb : b < Λ.PI) :
+    Λ.inRowVar x w b < Λ.AUX := by
+  have hI : Λ.C + Λ.I ≤ Λ.RB := by unfold RB; omega
+  have hS : Λ.S + 2 ≤ Λ.C := by unfold C; omega
+  unfold inRowVar
+  split_ifs with h1 h2 h3 h4 h5 h6
+  all_goals first
+    | exact Λ.constVar_lt_AUX _
+    | (unfold vFF AUX; omega)
+    | exact Λ.vRec_lt_AUX (by omega) (by unfold PI at hb; (try unfold offIn); omega)
+
+/-- The variables of the input network after `ℓ ≤ LI` layers are below the fresh variables. -/
+theorem inNet_arrAt_lt_AUX (x : List Bool) {ℓ w b : ℕ} (hℓ : ℓ ≤ Λ.LI) (hw : w < Λ.NI)
+    (hb : b < Λ.PI) : (Λ.inNet x).arrAt ℓ w b < Λ.AUX := by
+  unfold NetSpec.arrAt
+  split_ifs with h0
+  · exact Λ.inRowVar_lt_AUX x hb
+  · exact Λ.vInArr_lt_AUX (by omega) hw hb
+
 end Layout
 
 end Cslib.Complexity.CookLevin.Quasilinear

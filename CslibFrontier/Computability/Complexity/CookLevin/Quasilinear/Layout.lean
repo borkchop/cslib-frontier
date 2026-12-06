@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Gate
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.InputNet
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.RecordRun
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.StateCode
 public import CslibFrontier.Algorithms.Lean.Sort.Bitonic.Layered
@@ -17,12 +18,14 @@ import Mathlib.Data.List.GetD
 /-!
 # The layout of the quasilinear formula
 
-For a nondeterministic machine `ntm` with `k` work tapes, a slack `κ` and an input `x` of length
-`n`, the formula of the quasilinear Cook–Levin reduction describes `N = 2 ^ τ` step records, with
-`τ = n + κ + 1` (`StepRecord`, in `CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.
-RecordRun`). Its variables are natural numbers of four kinds, told apart by their residue modulo
-`8`: two constants, the bits of the records, the arrays of one sorting network per work tape, and
-the flags of those networks. Above all of them come the fresh variables of the gadgets
+For a nondeterministic machine `ntm` with `k` work tapes, `τ` time bits and an input `x` of length
+`n`, the formula of the quasilinear Cook–Levin reduction describes `N = 2 ^ τ` step records. The
+number of time bits is a parameter of the layout, independent of `n`; the reduction for exponential
+time uses `τ = n + κ + 1` for a slack `κ` (`layoutOf`). Records are `StepRecord`s (in the module
+`RecordRun` of this directory). Its variables are natural numbers of four kinds, told apart by
+their residue modulo `8`: two constants, the bits of the records, the arrays of one sorting
+network per work tape, and the flags of those networks. Above all of them come the fresh variables
+of the gadgets
 (`CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Gate`), one block per constraint.
 
 A record holds the bits of its finite part (`Ctrl`): the state, the symbol under the input head,
@@ -407,8 +410,9 @@ inductive Family
   | step
   /-- the input head moves as the record says -/
   | inMove
-  /-- the symbol under the input head is the input symbol there -/
-  | inSym
+  /-- the input pseudo-tape: the sorted checks and then the switches of the input network, so
+  that the symbol under the input head is the input symbol there -/
+  | input
   /-- the work heads move as the record says -/
   | workMove
   /-- one switch of the sorting network of a tape, with a free flag -/
@@ -427,14 +431,14 @@ def index : Family → ℕ
   | final => 2
   | step => 3
   | inMove => 4
-  | inSym => 5
+  | input => 5
   | workMove => 6
   | switch => 7
   | sorted => 8
 
 /-- The families, in the order of `index`. -/
 def all : List Family :=
-  [consts, init, final, step, inMove, inSym, workMove, switch, sorted]
+  [consts, init, final, step, inMove, input, workMove, switch, sorted]
 
 /-- The family with the given number, if there is one. -/
 def ofIndex? (n : ℕ) : Option Family := all[n]?
@@ -449,7 +453,7 @@ theorem ofIndex?_index (f : Family) : ofIndex? f.index = some f := by cases f <;
 theorem exists_index_eq {n : ℕ} (hn : n < 9) : ∃ f : Family, f.index = n := by
   interval_cases n
   exacts [⟨.consts, rfl⟩, ⟨.init, rfl⟩, ⟨.final, rfl⟩, ⟨.step, rfl⟩, ⟨.inMove, rfl⟩,
-    ⟨.inSym, rfl⟩, ⟨.workMove, rfl⟩, ⟨.switch, rfl⟩, ⟨.sorted, rfl⟩]
+    ⟨.input, rfl⟩, ⟨.workMove, rfl⟩, ⟨.switch, rfl⟩, ⟨.sorted, rfl⟩]
 
 /-- The number a family is found at is its own number. -/
 theorem index_eq_of_ofIndex?_eq_some {n : ℕ} {f : Family} (h : ofIndex? n = some f) :
@@ -469,8 +473,8 @@ structure Layout where
   S : ℕ
   /-- the length of the input -/
   n : ℕ
-  /-- the slack, so that the machine runs for fewer than `2 ^ (n + κ + 1)` steps -/
-  κ : ℕ
+  /-- the number of time bits minus one: the formula describes `2 ^ (τ₀ + 1)` steps -/
+  τ₀ : ℕ
 
 /-- The data a formula needs from the machine: the bits of the initial state and of the halted
 state, and the bits of the allowed pairs of finite parts. -/
@@ -487,13 +491,15 @@ namespace Layout
 variable (Λ : Layout)
 
 /-- The number of bits of a time. -/
-def τ : ℕ := Λ.n + Λ.κ + 1
+def τ : ℕ := Λ.τ₀ + 1
 /-- The number of records. -/
 def N : ℕ := 2 ^ Λ.τ
 /-- The width of a work-head position, offset by `N`. -/
 def W : ℕ := Λ.τ + 2
-/-- The width of the input-head position. -/
-def I : ℕ := Λ.n + 2
+/-- The number of input-head positions: the input and the two cells around it. -/
+def Z : ℕ := Λ.n + 2
+/-- The width of the input-head position, in binary. -/
+def I : ℕ := Λ.τ + 2
 /-- The width of the finite part. -/
 def C : ℕ := Λ.S + 8 + 8 * Λ.k
 /-- The width of a record. -/
@@ -522,17 +528,32 @@ def vArr (j ℓ w b : ℕ) : ℕ := 3 + 8 * (((j * Λ.L + ℓ) * Λ.N + w) * Λ.
 /-- The flag of layer `ℓ` at the lower position `w` of the network of tape `j`. -/
 def vFlag (j ℓ w : ℕ) : ℕ := 4 + 8 * ((j * Λ.L + ℓ) * Λ.N + w)
 
-/-- A bound on the inner index of the variables of the first four kinds. -/
-def inner : ℕ := Λ.N * Λ.RB + (Λ.k * Λ.L + 1) * Λ.N * (Λ.P + 1)
+/-- The number of slot bits of the input network, which has `2 * N` rows. -/
+def sbI : ℕ := Λ.τ + 1
+/-- The number of rows of the input network. -/
+def NI : ℕ := 2 ^ Λ.sbI
+/-- The number of layers of the input network. -/
+def LI : ℕ := (schedule Λ.sbI).length
+/-- The width of a payload of the input network: slot, position, symbol read, symbol left. -/
+def PI : ℕ := Λ.sbI + Λ.I + 4
+/-- Bit `b` of row `w` after layer `ℓ + 1` of the input network. -/
+def vInArr (ℓ w b : ℕ) : ℕ := 5 + 8 * ((ℓ * Λ.NI + w) * Λ.PI + b)
+/-- The flag of layer `ℓ` at the lower row `w` of the input network. -/
+def vInFlag (ℓ w : ℕ) : ℕ := 6 + 8 * (ℓ * Λ.NI + w)
+
+/-- A bound on the inner index of the variables of the first six kinds. -/
+def inner : ℕ :=
+  Λ.N * Λ.RB + (Λ.k * Λ.L + 1) * Λ.N * (Λ.P + 1) + (Λ.LI + 1) * Λ.NI * (Λ.PI + 1)
 /-- The first fresh variable. -/
 def AUX : ℕ := 8 * Λ.inner + 8
 
 /-- A bound on the number of constraints of a family. -/
-def MAXI : ℕ := 3 * Λ.N * Λ.I * (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)
+def MAXI : ℕ := 3 * Λ.N * (Λ.k + 1) * (Λ.LI + 1) * (Λ.PI + 1)
 
 /-- A bound on the number of fresh variables of a constraint, for `R` allowed pairs. -/
 def A (R : ℕ) : ℕ :=
-  2 * (Λ.S + Λ.I + Λ.k * Λ.W + 2) + 4 * Λ.C * R + R + 4 * Λ.I + 4 + 9 * Λ.W +
+  2 * (Λ.S + Λ.I + Λ.k * Λ.W + 2) + 4 * Λ.C * R + R + 13 * Λ.I + 4 + 5 * Λ.PI + 2 * Λ.I + 2 +
+    9 * Λ.W +
     5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4
 
 /-- Fresh variable `i` of constraint `inst` of family `fam`. -/
@@ -558,7 +579,7 @@ def expo (ℓ : ℕ) : ℕ := ((schedule Λ.τ).getD ℓ (0, 0)).2
 theorem two_le_N : 2 ≤ Λ.N := by
   unfold N τ
   calc 2 = 2 ^ 1 := rfl
-    _ ≤ 2 ^ (Λ.n + Λ.κ + 1) := Nat.pow_le_pow_right (by omega) (by omega)
+    _ ≤ 2 ^ (Λ.τ₀ + 1) := Nat.pow_le_pow_right (by omega) (by omega)
 
 /-- The work-head positions are offset by `N`, with room for `4 * N`. -/
 theorem four_mul_N_eq_two_pow_W : 4 * Λ.N = 2 ^ Λ.W := by
@@ -577,11 +598,33 @@ theorem expo_lt {ℓ : ℕ} (hℓ : ℓ < Λ.L) : Λ.expo ℓ < Λ.τ := by
 def fieldLits (t off : ℕ) (bs : List Bool) : List (ℕ × Bool) :=
   (List.range bs.length).map fun i => (Λ.vRec t (off + i), bs.getD i false)
 
-/-- The move with code `m`: `0` stay, `1` right, `2` left. -/
-def moveCode (m : ℕ) : SignType := if m = 1 then .pos else if m = 2 then .neg else .zero
-
 /-- The list of the first two bits of a function. -/
 def two (f : ℕ → Bool) : List Bool := [f 0, f 1]
+
+/-! ### The input network -/
+
+/-- The constant variable of a bit. -/
+def constVar (bit : Bool) : ℕ := if bit then vTT else vFF
+
+/-- The variable holding bit `b` of row `w` of the input network, before the first layer: an input
+record for `w < n + 2`, then the step record `t = w - (n + 2)` (slot `t + 1`, the input-head
+position of record `t`, and the symbol under the input head, read and left), then padding. -/
+def inRowVar (x : List Bool) (w b : ℕ) : ℕ :=
+  if w < Λ.n + 2 then
+    constVar (NetSpec.encRow Λ.sbI Λ.I 0 w (false, false)
+      (symBit (StepRecord.inSym x w) 0, symBit (StepRecord.inSym x w) 1) b)
+  else if w - (Λ.n + 2) < Λ.N then
+    if b < Λ.sbI then constVar ((w - (Λ.n + 2) + 1).testBit b)
+    else if b < Λ.sbI + Λ.I then Λ.vRec (w - (Λ.n + 2)) (Λ.offIn + (b - Λ.sbI))
+    else if b < Λ.sbI + Λ.I + 2 then Λ.vRec (w - (Λ.n + 2)) (Λ.S + (b - (Λ.sbI + Λ.I)))
+    else if b < Λ.sbI + Λ.I + 4 then Λ.vRec (w - (Λ.n + 2)) (Λ.S + (b - (Λ.sbI + Λ.I + 2)))
+    else vFF
+  else constVar (NetSpec.encRow Λ.sbI Λ.I (w - (Λ.n + 2) + 1) (Λ.n + 2) (false, false)
+    (false, false) b)
+
+/-- The input network: the input pseudo-tape as a sorting network over the formula variables. -/
+def inNet (x : List Bool) : NetSpec :=
+  NetSpec.inputSpec Λ.sbI Λ.I (Λ.inRowVar x) Λ.vInArr Λ.vInFlag
 
 /-! ### The constraints -/
 
@@ -591,8 +634,8 @@ variable (D : MachineData) (x : List Bool)
 def count : Family → ℕ
   | .consts | .init | .final => 1
   | .step => Λ.N - 1
-  | .inMove => (Λ.N - 1) * Λ.I * 3
-  | .inSym => Λ.N * Λ.I
+  | .inMove => Λ.N - 1
+  | .input => Λ.NI + Λ.LI * Λ.NI * Λ.PI
   | .workMove => (Λ.N - 1) * Λ.k
   | .switch => Λ.k * Λ.L * Λ.N * Λ.P
   | .sorted => Λ.k * Λ.N
@@ -613,21 +656,15 @@ def stepPats (t : ℕ) : List (List (ℕ × Bool)) :=
   D.pairs.map fun bs => (List.range (2 * Λ.C)).map fun i =>
     (if i < Λ.C then Λ.vRec t i else Λ.vRec (t + 1) (i - Λ.C), bs.getD i false)
 
-/-- The literals of the antecedent of an input-head move: the head at `z`, moving by `m`. -/
-def inMoveLits (t z m : ℕ) : List (ℕ × Bool) :=
-  Λ.fieldLits t Λ.offIn (BitString.lowBits Λ.I z) ++
-    Λ.fieldLits t (Λ.S + 2) (two (moveBit (moveCode m)))
-
-/-- The literals of the consequent of an input-head move. -/
-def inNextLits (t z m : ℕ) : List (ℕ × Bool) :=
-  Λ.fieldLits (t + 1) Λ.offIn (BitString.lowBits Λ.I (StepRecord.moveIn Λ.n z (moveCode m)))
+/-- The pairs of the input-head positions in records `t` and `t + 1`. -/
+def inPosPairs (t : ℕ) : List (ℕ × ℕ) :=
+  (List.range Λ.I).map fun i => (Λ.vRec t (Λ.offIn + i), Λ.vRec (t + 1) (Λ.offIn + i))
 
 /-- The literals of the input head at `z`. -/
 def inAtLits (t z : ℕ) : List (ℕ × Bool) := Λ.fieldLits t Λ.offIn (BitString.lowBits Λ.I z)
 
-/-- The literals of the symbol under the input head at `z`. -/
-def inSymLits (t z : ℕ) : List (ℕ × Bool) :=
-  Λ.fieldLits t Λ.S (two (symBit (StepRecord.inSym x z)))
+/-- The input head of record `t` is at `z` under the assignment `σ`. -/
+def atPos (σ : ℕ → Bool) (t z : ℕ) : Bool := decide (∀ l ∈ Λ.inAtLits t z, σ l.1 = l.2)
 
 /-- The pairs of the positions of head `j` in records `t` and `t + 1`. -/
 def posPairs (t j : ℕ) : List (ℕ × ℕ) :=
@@ -651,13 +688,15 @@ def famDefs (fam : Family) (inst : ℕ) : List Gate :=
   | .final => matchGadget β vTT (Λ.finalLits D)
   | .step => tableGadget β vTT vFF (2 * Λ.C) (Λ.stepPats D inst)
   | .inMove =>
-    matchGadget β vTT (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)) ++
-      matchGadget (β + 2 * (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length)
-        vTT (Λ.inNextLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3))
-  | .inSym =>
-    matchGadget β vTT (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)) ++
-      matchGadget (β + 2 * (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)).length) vTT
-        (Λ.inSymLits x (inst / Λ.I) (inst % Λ.I))
+    matchGadget β vTT (Λ.inAtLits inst 0) ++
+      matchGadget (β + 2 * Λ.I) vTT (Λ.inAtLits inst (Λ.n + 1)) ++
+      [⟨.not, β + 4 * Λ.I, matchOut β vTT Λ.I, 0, 0⟩,
+        ⟨.not, β + 4 * Λ.I + 1, matchOut (β + 2 * Λ.I) vTT Λ.I, 0, 0⟩,
+        ⟨.and, β + 4 * Λ.I + 2, Λ.vRec inst (Λ.S + 2), β + 4 * Λ.I + 1, 0⟩,
+        ⟨.and, β + 4 * Λ.I + 3, Λ.vRec inst (Λ.S + 3), β + 4 * Λ.I, 0⟩] ++
+      addGadget (β + 4 * Λ.I + 4) vTT (β + 4 * Λ.I + 2) (β + 4 * Λ.I + 3) (Λ.inPosPairs inst)
+  | .input =>
+    if inst < Λ.NI then (Λ.inNet x).sortedDefs β vFF vTT inst else []
   | .workMove =>
     addGadget β vTT (Λ.vRec (inst / Λ.k) (Λ.offTape (inst % Λ.k) + 4))
       (Λ.vRec (inst / Λ.k) (Λ.offTape (inst % Λ.k) + 5)) (Λ.posPairs (inst / Λ.k) (inst % Λ.k))
@@ -684,15 +723,11 @@ def famCons (fam : Family) (inst : ℕ) : List Gate :=
   | .init => [⟨.assert, 0, matchOut β vTT (Λ.initLits D).length, 0, 0⟩]
   | .final => [⟨.assert, 0, matchOut β vTT (Λ.finalLits D).length, 0, 0⟩]
   | .step => [⟨.assert, 0, tableOut β vFF (2 * Λ.C) (Λ.stepPats D inst).length, 0, 0⟩]
-  | .inMove =>
-    [⟨.imp, 0, matchOut β vTT
-        (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length,
-      matchOut (β + 2 * (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length)
-        vTT (Λ.inNextLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length, 0⟩]
-  | .inSym =>
-    [⟨.imp, 0, matchOut β vTT (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)).length,
-      matchOut (β + 2 * (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)).length) vTT
-        (Λ.inSymLits x (inst / Λ.I) (inst % Λ.I)).length, 0⟩]
+  | .inMove => [⟨.assert, 0, addOut (β + 4 * Λ.I + 4) vTT Λ.I, 0, 0⟩]
+  | .input =>
+    if inst < Λ.NI then (Λ.inNet x).sortedCons β vFF vTT inst
+    else [(Λ.inNet x).switchGate ((inst - Λ.NI) / Λ.PI / Λ.NI) ((inst - Λ.NI) / Λ.PI % Λ.NI)
+      ((inst - Λ.NI) % Λ.PI)]
   | .workMove => [⟨.assert, 0, addOut β vTT Λ.W, 0, 0⟩]
   | .switch =>
     [⟨.mux, Λ.arrAt (inst / Λ.P / Λ.N / Λ.L) (inst / Λ.P / Λ.N % Λ.L + 1) (inst / Λ.P % Λ.N)
@@ -720,6 +755,50 @@ def famGates (fam : Family) (inst : ℕ) : List Gate :=
 /-- An assignment satisfies every gate of every constraint. -/
 def Sat (σ : ℕ → Bool) : Prop :=
   ∀ (fam : Family), ∀ inst < Λ.count fam, ∀ g ∈ Λ.famGates D x fam inst, g.Holds σ
+
+/-! ### The work-tape networks as `NetSpec` instances -/
+
+/-- The sorting network of work tape `j`. -/
+def net (j : ℕ) : NetSpec where
+  bits := Λ.τ
+  width := Λ.P
+  keyW := Λ.τ + Λ.W
+  posOff := Λ.τ
+  posW := Λ.W
+  rd := Λ.τ + Λ.W
+  lf := Λ.τ + Λ.W + 2
+  row := Λ.pay0 j
+  arr := Λ.vArr j
+  flag := Λ.vFlag j
+
+theorem net_N (j : ℕ) : (Λ.net j).N = Λ.N := rfl
+
+theorem net_L (j : ℕ) : (Λ.net j).L = Λ.L := rfl
+
+theorem net_arrAt (j ℓ w b : ℕ) : (Λ.net j).arrAt ℓ w b = Λ.arrAt j ℓ w b := rfl
+
+/-- The switch constraints are the switch gates of the network of their tape. -/
+theorem famCons_switch (inst : ℕ) :
+    Λ.famCons D x .switch inst =
+      [(Λ.net (inst / Λ.P / Λ.N / Λ.L)).switchGate (inst / Λ.P / Λ.N % Λ.L) (inst / Λ.P % Λ.N)
+        (inst % Λ.P)] := rfl
+
+/-- The gadgets of the sorted constraints are those of the network of their tape. -/
+theorem famDefs_sorted (inst : ℕ) :
+    Λ.famDefs D x .sorted inst =
+      (Λ.net (inst / Λ.N)).sortedDefs (Λ.vAux D.pairs.length .sorted inst 0) vFF vTT
+        (inst % Λ.N) := by
+  simp only [famDefs, NetSpec.sortedDefs, keyPairs, NetSpec.keyPairs, samePairs,
+    NetSpec.samePairs]
+  rfl
+
+/-- The assertions of the sorted constraints are those of the network of their tape. -/
+theorem famCons_sorted (inst : ℕ) :
+    Λ.famCons D x .sorted inst =
+      (Λ.net (inst / Λ.N)).sortedCons (Λ.vAux D.pairs.length .sorted inst 0) vFF vTT
+        (inst % Λ.N) := by
+  simp only [famCons, NetSpec.sortedCons]
+  rfl
 
 end Layout
 

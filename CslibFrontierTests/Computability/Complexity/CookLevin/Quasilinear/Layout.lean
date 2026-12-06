@@ -13,7 +13,7 @@ import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Clause
 # Tests for the layout of the quasilinear formula
 
 Concrete checks, by `decide` on the layout of one work tape, a two-bit state code, input length
-`1` and slack `0`, for
+`1` and `τ₀ = 1` (so `τ = 2` time bits), for
 `CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Layout` and `.Clause`:
 
 * the derived widths and the number of constraints of each family;
@@ -31,8 +31,8 @@ namespace CslibFrontierTests.Computability.Complexity.CookLevin.Quasilinear.Layo
 
 open Cslib.Complexity.CookLevin.Quasilinear Cslib.Logic.PL Turing
 
-/-- The layout of one work tape, a state code of width `2`, input length `1` and slack `0`. -/
-def Λ : Layout := ⟨1, 2, 1, 0⟩
+/-- The layout of one work tape, a state code of width `2`, input length `1` and `τ₀ = 1`. -/
+def Λ : Layout := ⟨1, 2, 1, 1⟩
 
 /-- No allowed pairs of finite parts. -/
 def D : MachineData := ⟨[], [], []⟩
@@ -40,21 +40,21 @@ def D : MachineData := ⟨[], [], []⟩
 /-! ### The widths -/
 
 /-- The derived widths: `τ = 2` bits of time, `N = 4` records, and so on. -/
-example : Λ.τ = 2 ∧ Λ.N = 4 ∧ Λ.W = 4 ∧ Λ.I = 3 ∧ Λ.C = 18 ∧ Λ.RB = 25 ∧ Λ.P = 10 ∧
+example : Λ.τ = 2 ∧ Λ.N = 4 ∧ Λ.W = 4 ∧ Λ.I = 4 ∧ Λ.C = 18 ∧ Λ.RB = 26 ∧ Λ.P = 10 ∧
     Λ.L = 3 := by decide
 
 /-- The number of constraints of each family, in the order of the numbering. -/
-example : Family.all.map Λ.count = [1, 1, 1, 3, 27, 12, 3, 120, 4] := by decide
+example : Family.all.map Λ.count = [1, 1, 1, 3, 3, 536, 3, 120, 4] := by decide
 
 /-- `countAt` is `count` of the family with that number, and `0` past the last family. -/
-example : (List.range 10).map Λ.countAt = [1, 1, 1, 3, 27, 12, 3, 120, 4, 0] := by decide
+example : (List.range 10).map Λ.countAt = [1, 1, 1, 3, 3, 536, 3, 120, 4, 0] := by decide
 
 /-- The numbering of the families is the position in `Family.all`. -/
 example : Family.all.map Family.index = [0, 1, 2, 3, 4, 5, 6, 7, 8] ∧
     Family.ofIndex? 3 = some .step ∧ Family.ofIndex? 9 = none := by decide
 
 /-- The first record's variables are numbered after the constants. -/
-example : Layout.vTT = 0 ∧ Layout.vFF = 1 ∧ Λ.vRec 0 0 = 2 ∧ Λ.vRec 1 0 = 202 := by decide
+example : Layout.vTT = 0 ∧ Layout.vFF = 1 ∧ Λ.vRec 0 0 = 2 ∧ Λ.vRec 1 0 = 210 := by decide
 
 /-! ### Codes -/
 

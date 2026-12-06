@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Layout
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.NetworkComplete
 
 /-!
 # What the constraints of the quasilinear formula say
@@ -53,11 +54,16 @@ def Meaning (σ : ℕ → Bool) (fam : Family) (inst : ℕ) : Prop :=
   | .final => LitsHold σ (Λ.finalLits D)
   | .step => ∃ π ∈ Λ.stepPats D inst, LitsHold σ π
   | .inMove =>
-    LitsHold σ (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)) →
-      LitsHold σ (Λ.inNextLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3))
-  | .inSym =>
-    LitsHold σ (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)) →
-      LitsHold σ (Λ.inSymLits x (inst / Λ.I) (inst % Λ.I))
+    ∀ i < (Λ.inPosPairs inst).length,
+      σ ((Λ.inPosPairs inst).getD i (0, 0)).2 =
+        addTarget
+          (σ (Λ.vRec inst (Λ.S + 2)) && !Λ.atPos σ inst (Λ.n + 1))
+          (σ (Λ.vRec inst (Λ.S + 3)) && !Λ.atPos σ inst 0)
+          (fun i => σ ((Λ.inPosPairs inst).getD i (0, 0)).1) i
+  | .input =>
+    if inst < Λ.NI then (Λ.inNet x).SortedAt ((Λ.inNet x).outRows σ) inst
+    else ((Λ.inNet x).switchGate ((inst - Λ.NI) / Λ.PI / Λ.NI) ((inst - Λ.NI) / Λ.PI % Λ.NI)
+      ((inst - Λ.NI) % Λ.PI)).Holds σ
   | .workMove =>
     ∀ i < (Λ.posPairs (inst / Λ.k) (inst % Λ.k)).length,
       σ ((Λ.posPairs (inst / Λ.k) (inst % Λ.k)).getD i (0, 0)).2 =
@@ -100,6 +106,19 @@ theorem length_keyPairs (j u : ℕ) : (Λ.keyPairs j u).length = Λ.τ + Λ.W :=
 theorem length_samePairs (j u : ℕ) : (Λ.samePairs j u).length = Λ.W := by
   simp [samePairs]
 
+/-- The pairs of input-head positions have the width of the input head. -/
+theorem length_inPosPairs (t : ℕ) : (Λ.inPosPairs t).length = Λ.I := by
+  simp [inPosPairs]
+
+/-- The `i`-th pair of input-head positions in records `t` and `t + 1`. -/
+theorem getD_inPosPairs {t i : ℕ} (hi : i < Λ.I) :
+    (Λ.inPosPairs t).getD i (0, 0) = (Λ.vRec t (Λ.offIn + i), Λ.vRec (t + 1) (Λ.offIn + i)) := by
+  simp [inPosPairs, List.getD_eq_getElem?_getD, hi]
+
+/-- The literals of an input-head position have the width of the input head. -/
+theorem length_inAtLits (t z : ℕ) : (Λ.inAtLits t z).length = Λ.I := by
+  simp [inAtLits, fieldLits]
+
 /-- The pairs of positions of a work head have the width of a position. -/
 theorem length_posPairs (t j : ℕ) : (Λ.posPairs t j).length = Λ.W := by
   simp [posPairs]
@@ -121,6 +140,38 @@ theorem getD_samePairs {j u i : ℕ} (hi : i < Λ.W) :
       (Λ.arrAt j Λ.L (u - 1) (Λ.τ + i), Λ.arrAt j Λ.L u (Λ.τ + i)) := by
   simp [samePairs, List.getD_eq_getElem?_getD, hi]
 
+/-- The assertion of an input-head move holds exactly when its statement does. -/
+private theorem forall_famCons_inMove_iff (σ : ℕ → Bool) (inst : ℕ)
+    (hd : ∀ g ∈ Λ.famDefs D x .inMove inst, g.Holds σ) (htt : σ vTT = true) :
+    (∀ g ∈ Λ.famCons D x .inMove inst, g.Holds σ) ↔ Λ.Meaning D x σ .inMove inst := by
+  simp only [famDefs] at hd
+  simp only [famCons, Meaning]
+  set β := Λ.vAux D.pairs.length .inMove inst 0
+  have h0 := matchGadget_out σ (fun g hg => hd g (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_left _ hg)))) htt
+  have h1 := matchGadget_out σ (fun g hg => hd g (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_right _ hg)))) htt
+  rw [length_inAtLits] at h0 h1
+  change _ = Λ.atPos σ inst 0 at h0
+  change _ = Λ.atPos σ inst (Λ.n + 1) at h1
+  have hC : ∀ g ∈ [(⟨.not, β + 4 * Λ.I, matchOut β vTT Λ.I, 0, 0⟩ : Gate),
+      ⟨.not, β + 4 * Λ.I + 1, matchOut (β + 2 * Λ.I) vTT Λ.I, 0, 0⟩,
+      ⟨.and, β + 4 * Λ.I + 2, Λ.vRec inst (Λ.S + 2), β + 4 * Λ.I + 1, 0⟩,
+      ⟨.and, β + 4 * Λ.I + 3, Λ.vRec inst (Λ.S + 3), β + 4 * Λ.I, 0⟩], g.Holds σ :=
+    fun g hg => hd g (List.mem_append_left _ (List.mem_append_right _ hg))
+  have c1 : σ (β + 4 * Λ.I) = !σ (matchOut β vTT Λ.I) :=
+    hC ⟨.not, β + 4 * Λ.I, matchOut β vTT Λ.I, 0, 0⟩ (by simp)
+  have c2 : σ (β + 4 * Λ.I + 1) = !σ (matchOut (β + 2 * Λ.I) vTT Λ.I) :=
+    hC ⟨.not, β + 4 * Λ.I + 1, matchOut (β + 2 * Λ.I) vTT Λ.I, 0, 0⟩ (by simp)
+  have c3 : σ (β + 4 * Λ.I + 2) = (σ (Λ.vRec inst (Λ.S + 2)) && σ (β + 4 * Λ.I + 1)) :=
+    hC ⟨.and, β + 4 * Λ.I + 2, Λ.vRec inst (Λ.S + 2), β + 4 * Λ.I + 1, 0⟩ (by simp)
+  have c4 : σ (β + 4 * Λ.I + 3) = (σ (Λ.vRec inst (Λ.S + 3)) && σ (β + 4 * Λ.I)) :=
+    hC ⟨.and, β + 4 * Λ.I + 3, Λ.vRec inst (Λ.S + 3), β + 4 * Λ.I, 0⟩ (by simp)
+  have hadd := addGadget_out σ (fun g hg => hd g (List.mem_append_right _ hg)) htt
+  rw [length_inPosPairs] at hadd
+  simp only [List.mem_singleton, forall_eq, Gate.holds_assert, hadd, decide_eq_true_iff,
+    c3, c4, c1, c2, h0, h1, length_inPosPairs]
+
 /-- **Once its defining gates hold, the assertions of a constraint hold exactly when its statement
 does.** The gadgets of the families other than the constants need the constants. -/
 theorem forall_famCons_iff (σ : ℕ → Bool) (fam : Family) (inst : ℕ)
@@ -133,13 +184,14 @@ theorem forall_famCons_iff (σ : ℕ → Bool) (fam : Family) (inst : ℕ)
     simp only [famDefs, famCons, Meaning] at hd ⊢
     simp only [List.mem_singleton, forall_eq, Gate.holds_assert,
       matchGadget_out σ hd htt, decide_eq_true_iff, LitsHold]
-  case inMove | inSym =>
-    obtain ⟨htt, -⟩ := hc (by decide)
+  case inMove => exact Λ.forall_famCons_inMove_iff D x σ inst hd (hc (by decide)).1
+  case input =>
+    obtain ⟨htt, hff⟩ := hc (by decide)
     simp only [famDefs, famCons, Meaning] at hd ⊢
-    have h1 := matchGadget_out σ (fun g hg => hd g (List.mem_append_left _ hg)) htt
-    have h2 := matchGadget_out σ (fun g hg => hd g (List.mem_append_right _ hg)) htt
-    simp only [List.mem_singleton, forall_eq, Gate.holds_imp, h1, h2, decide_eq_true_iff,
-      LitsHold]
+    split_ifs at hd ⊢ with h
+    · exact ⟨fun hcons => (Λ.inNet x).sortedAt_of_gates hff htt hd hcons,
+        fun hs => NetSpec.sortedCons_of_sortedAt hff htt hd hs⟩
+    · simp only [List.mem_singleton, forall_eq]
   · -- constants
     simp only [famDefs, famCons, Meaning, List.mem_singleton, forall_eq] at hd ⊢
     rw [Gate.holds_not] at hd

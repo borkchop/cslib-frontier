@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Decode
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.InputVars
 import CslibFrontier.Foundations.Data.List.GetD
 
 /-!
@@ -36,17 +37,6 @@ public section
 namespace Cslib.Complexity.CookLevin.Quasilinear
 
 open Turing Cslib.BitonicSort
-
-/-- The code of a move. -/
-private def moveIdx : SignType → ℕ
-  | .zero => 0
-  | .pos => 1
-  | .neg => 2
-
-private theorem moveIdx_lt (m : SignType) : moveIdx m < 3 := by cases m <;> decide
-
-private theorem moveCode_moveIdx (m : SignType) : Layout.moveCode (moveIdx m) = m := by
-  cases m <;> rfl
 
 namespace Layout
 
@@ -132,10 +122,10 @@ end Layout
 
 section Soundness
 
-variable {k : ℕ} {State : Type} [Fintype State] {ntm : MultiTapeNTM k Bool State} {κ : ℕ}
+variable {k : ℕ} {State : Type} [Fintype State] {ntm : MultiTapeNTM k Bool State} {τ₀ : ℕ}
   {x : List Bool} {σ : ℕ → Bool}
 
-local notation "Λ" => layoutOf k State κ x.length
+local notation "Λ" => layoutT k State x.length τ₀
 local notation "D" => machineData ntm
 
 /-- **Consecutive finite parts form allowed pairs.** -/
@@ -150,14 +140,14 @@ private theorem pair_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < (Λ).N
   simp only [Layout.stepPats, machineData, List.map_map, List.mem_map] at hπ
   obtain ⟨⟨c, c'⟩, hcc, rfl⟩ := hπ
   refine ⟨c, c', mem_allowedPairs.1 hcc, fun i hi => ?_, fun i hi => ?_⟩
-  · have := hlits _ (List.mem_map.2 ⟨i, List.mem_range.2 (by rw [layoutOf_C]; omega), rfl⟩)
-    simp only [layoutOf_C, ite_eq_left hi, pairBits,
+  · have := hlits _ (List.mem_map.2 ⟨i, List.mem_range.2 (by rw [layoutT_C]; omega), rfl⟩)
+    simp only [layoutT_C, ite_eq_left hi, pairBits,
       List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega : i < 2 *
         ctrlWidth k State), Option.map_some, Option.getD_some] at this
     simpa [hi] using this
   · have := hlits _ (List.mem_map.2 ⟨ctrlWidth k State + i, List.mem_range.2
-      (by rw [layoutOf_C]; omega), rfl⟩)
-    simp only [layoutOf_C, show ¬ ctrlWidth k State + i < ctrlWidth k State by omega, ite_false,
+      (by rw [layoutT_C]; omega), rfl⟩)
+    simp only [layoutT_C, show ¬ ctrlWidth k State + i < ctrlWidth k State by omega, ite_false,
       pairBits, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range (by omega : ctrlWidth k State + i < 2 * ctrlWidth k State),
       Option.map_some, Option.getD_some, Nat.add_sub_cancel_left] at this
@@ -212,7 +202,7 @@ private theorem out_of_lits (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N) {o
   have h2 := hb (stWidth State + 6 + i) (by unfold ctrlWidth; omega)
   rw [ctrlBit_out _ hi] at h2
   rw [← h2]
-  rw [layoutOf_S, Layout.getD_two _ hi] at h1
+  rw [layoutT_S, Layout.getD_two _ hi] at h1
   exact h1
 
 /-! ### The first and the last record -/
@@ -253,75 +243,48 @@ private theorem final_of_sat (h : (Λ).Sat D x σ) :
 
 /-! ### The input head -/
 
-private theorem inSym_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N)
-    (hz : (Λ).inPosOf σ t < (Λ).I) :
-    ((Λ).ctrlOf σ t : Ctrl k State).inSym = StepRecord.inSym x ((Λ).inPosOf σ t) := by
-  set z := (Λ).inPosOf σ t with hzdef
-  have hinst := And.intro (Nat.mul_add_div_of_lt (t) hz) (Nat.mul_add_mod_of_lt (a := t) hz)
-  have hm := (Λ).meaning_of_sat D x h (fam := .inSym) (inst := t * (Λ).I + z)
-    (by simp only [Layout.count]; exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt ht hz)
-  simp only [Layout.Meaning, hinst.1, hinst.2] at hm
-  have hant : Layout.LitsHold σ ((Λ).inAtLits t z) := by
-    rw [Layout.inAtLits, Layout.litsHold_fieldLits]
-    intro i hi
-    rw [BitString.length_lowBits] at hi
-    rw [Layout.getD_lowBits hi]
-    have := (Layout.digits_iff (f := fun i => σ ((Λ).vRec t ((Λ).offIn + i)))
-      (lt_of_lt_of_le hz (Nat.lt_two_pow_self).le)).2 hzdef.symm
-    exact this i hi
-  have hcon := hm hant
-  rw [Layout.inSymLits, Layout.litsHold_fieldLits] at hcon
-  have hb := ctrlBits_of_sat h ht
-  apply symBit_injective
-  intro i hi
-  have h1 := hcon i (by simpa using hi)
-  have h2 := hb (stWidth State + i) (by unfold ctrlWidth; omega)
-  rw [ctrlBit_inSym _ hi] at h2
-  rw [← h2]
-  rw [Layout.getD_two _ hi] at h1
-  exact h1
+variable (hI : x.length + 2 < 2 ^ (layoutT k State x.length τ₀).I)
 
+
+include hI in
+/-- Under a satisfying assignment, `atPos` tests the input-head position. -/
+private theorem atPos_iff {t z' : ℕ} (hz' : z' ≤ x.length + 1) :
+    (Λ).atPos σ t z' = decide ((Λ).inPosOf σ t = z') := by
+  unfold Layout.atPos
+  congr 1
+  apply propext
+  change Layout.LitsHold σ ((Λ).inAtLits t z') ↔ _
+  rw [Layout.inAtLits, Layout.litsHold_fieldLits, BitString.length_lowBits, Layout.inPosOf,
+    ← Layout.digits_iff ((show z' < (Λ).Z by unfold Layout.Z; simp only [layoutT_n]; omega).trans
+      hI)]
+  exact forall₂_congr fun i hi => by rw [Layout.getD_lowBits hi]
+
+include hI in
 private theorem inPos_succ_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < (Λ).N)
     (hz : (Λ).inPosOf σ t ≤ x.length + 1) :
     (Λ).inPosOf σ (t + 1) =
       StepRecord.moveIn x.length ((Λ).inPosOf σ t) ((Λ).ctrlOf σ t : Ctrl k State).inMove := by
-  set z := (Λ).inPosOf σ t with hzdef
-  set m := moveIdx ((Λ).ctrlOf σ t : Ctrl k State).inMove with hmdef
-  have hm3 : m < 3 := moveIdx_lt _
-  have hzI : z < (Λ).I := by unfold Layout.I; simp only [layoutOf_n]; omega
-  have h1 := And.intro (Nat.mul_add_div_of_lt (t) hzI) (Nat.mul_add_mod_of_lt (a := t) hzI)
-  have h2 := And.intro (Nat.mul_add_div_of_lt (t * (Λ).I + z) hm3)
-      (Nat.mul_add_mod_of_lt (a := t * (Λ).I + z) hm3)
-  have hm := (Λ).meaning_of_sat D x h (fam := .inMove) (inst := (t * (Λ).I + z) * 3 + m)
-    (by
-      simp only [Layout.count]
-      exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
-        (Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt (by omega) hzI) hm3)
-  simp only [Layout.Meaning, h2.1, h2.2,
-    h1.1, h1.2] at hm
+  have hm := (Λ).meaning_of_sat D x h (fam := .inMove) (inst := t)
+    (by simp only [Layout.count]; omega)
+  simp only [Layout.Meaning, Layout.length_inPosPairs] at hm
+  set m := ((Λ).ctrlOf σ t : Ctrl k State).inMove with hmdef
   have hb := ctrlBits_of_sat h (t := t) (by omega)
-  have hant : Layout.LitsHold σ ((Λ).inMoveLits t z m) := by
-    simp only [Layout.inMoveLits, List.forall_mem_append, Layout.litsHold_fieldLits]
-    refine ⟨fun i hi => ?_, fun i hi => ?_⟩
-    · rw [BitString.length_lowBits] at hi
-      rw [Layout.getD_lowBits hi]
-      exact (Layout.digits_iff (f := fun i => σ ((Λ).vRec t ((Λ).offIn + i)))
-        (lt_of_lt_of_le hzI (Nat.lt_two_pow_self).le)).2 hzdef.symm i hi
-    · rw [Layout.length_two] at hi
-      rw [Layout.getD_two _ hi, hmdef, moveCode_moveIdx]
-      have := hb (stWidth State + 2 + i) (by unfold ctrlWidth; omega)
-      rw [ctrlBit_inMove _ hi] at this
-      exact this
-  have hcon := hm hant
-  rw [Layout.inNextLits, Layout.litsHold_fieldLits] at hcon
-  rw [hmdef, moveCode_moveIdx] at hcon
-  have hle := StepRecord.moveIn_le x.length z ((Λ).ctrlOf σ t : Ctrl k State).inMove
-  rw [Layout.inPosOf, ← Layout.digits_iff (lt_of_lt_of_le (show _ < (Λ).I by
-    unfold Layout.I; simp only [layoutOf_n]; omega) (Nat.lt_two_pow_self).le)]
-  intro i hi
-  have := hcon i (by simpa using hi)
-  rw [Layout.getD_lowBits hi] at this
-  exact this
+  have hM : ∀ i < 2, σ ((Λ).vRec t ((Λ).S + 2 + i)) = moveBit m i := fun i hi => by
+    have := hb (stWidth State + 2 + i) (by unfold ctrlWidth; omega)
+    rwa [ctrlBit_inMove _ hi] at this
+  have hw : x.length + 2 ≤ 2 ^ (Λ).I := hI.le
+  have hg : ∀ i < (Λ).I, σ ((Λ).vRec (t + 1) ((Λ).offIn + i)) =
+      addTarget (incFlag x.length ((Λ).inPosOf σ t) m) (decFlag ((Λ).inPosOf σ t) m)
+        (fun i => σ ((Λ).vRec t ((Λ).offIn + i))) i := fun i hi => by
+    have := hm i hi
+    rw [(Λ).getD_inPosPairs hi, atPos_iff hI (by simp only [layoutT_n]; omega),
+      atPos_iff hI (by omega)] at this
+    rw [this, show (Λ).S + 2 = (Λ).S + 2 + 0 by rfl, hM 0 (by omega),
+      show (Λ).S + 3 = (Λ).S + 2 + 1 by rfl, hM 1 (by omega)]
+    simp only [layoutT_n]
+    exact addTarget_congr fun j hj => by rw [(Λ).getD_inPosPairs (by omega)]
+  exact clampAdd_bitsVal (f := fun i => σ ((Λ).vRec t ((Λ).offIn + i)))
+    (g := fun i => σ ((Λ).vRec (t + 1) ((Λ).offIn + i))) m hz hw hg
 
 /-! ### The work heads -/
 
@@ -335,9 +298,9 @@ private theorem pos_succ_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < (�
       (Nat.mul_add_mod_of_lt (a := t) (b := k) j.isLt)
   have hm := (Λ).meaning_of_sat D x h (fam := .workMove) (inst := t * k + j)
     (by
-      simp only [Layout.count, layoutOf_k]
+      simp only [Layout.count, layoutT_k]
       exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt (by omega) j.isLt)
-  simp only [Layout.Meaning, layoutOf_k, hpk.1, hpk.2,
+  simp only [Layout.Meaning, layoutT_k, hpk.1, hpk.2,
     Layout.length_posPairs] at hm
   set f := fun i => σ ((Λ).vRec t ((Λ).offPos j + i)) with hf
   set g := fun i => σ ((Λ).vRec (t + 1) ((Λ).offPos j + i)) with hg
@@ -348,7 +311,7 @@ private theorem pos_succ_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < (�
     subst hn
     have := hb (tapeOff State j + 4 + b) (by unfold ctrlWidth tapeOff; have := j.isLt; omega)
     rw [ctrlBit_move _ j hb2] at this
-    rw [layoutOf_offTape, ← Nat.add_assoc]
+    rw [layoutT_offTape, ← Nat.add_assoc]
     exact this
   have hgf : ∀ i < (Λ).W, g i = addTarget (moveBit m 0) (moveBit m 1) f i := by
     intro i hi
@@ -396,6 +359,7 @@ private theorem pos_succ_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < (�
     push_cast
     ring
 
+include hI in
 /-- **The heads stay in range.** The input head stays on the input or next to it, and the offset
 work-head position of record `t` is within `t` of `N`. -/
 private theorem bounds_of_sat (h : (Λ).Sat D x σ) :
@@ -409,7 +373,7 @@ private theorem bounds_of_sat (h : (Λ).Sat D x σ) :
   | succ t ih =>
     obtain ⟨hin, hpos⟩ := ih (by omega)
     refine ⟨?_, fun j => ?_⟩
-    · rw [inPos_succ_of_sat h ht hin]
+    · rw [inPos_succ_of_sat hI h ht hin]
       exact StepRecord.moveIn_le _ _ _
     · obtain ⟨h1, h2⟩ := hpos j
       have hW := (Λ).four_mul_N_eq_two_pow_W
@@ -425,6 +389,50 @@ private theorem bounds_of_sat (h : (Λ).Sat D x σ) :
       · have hc : ((SignType.pos : SignType) : ℤ) = 1 := rfl
         rw [hc] at this
         omega
+
+/-- **The input network holds**: its switch gates, and the sorted check on its output rows. -/
+private theorem inNet_holds (h : (Λ).Sat D x σ) :
+    (∀ ℓ < (Λ).LI, ∀ w < (Λ).NI, ∀ b < (Λ).PI, (((Λ).inNet x).switchGate ℓ w b).Holds σ) ∧
+      ∀ u < (Λ).NI, ((Λ).inNet x).SortedAt (((Λ).inNet x).outRows σ) u := by
+  refine ⟨fun ℓ hℓ w hw b hb => ?_, fun u hu => ?_⟩
+  · have hi : (ℓ * (Λ).NI + w) * (Λ).PI + b < (Λ).LI * (Λ).NI * (Λ).PI :=
+      Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
+        (Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt hℓ hw) hb
+    have hm := (Λ).meaning_of_sat D x h (fam := .input)
+      (inst := (Λ).NI + ((ℓ * (Λ).NI + w) * (Λ).PI + b)) (by simp only [Layout.count]; omega)
+    simp only [Layout.Meaning, show ¬ (Λ).NI + ((ℓ * (Λ).NI + w) * (Λ).PI + b) < (Λ).NI by omega,
+      ite_false, Nat.add_sub_cancel_left, Nat.mul_add_div_of_lt _ hb,
+      Nat.mul_add_mod_of_lt (a := ℓ * (Λ).NI + w) hb, Nat.mul_add_div_of_lt _ hw,
+      Nat.mul_add_mod_of_lt (a := ℓ) hw] at hm
+    exact hm
+  · have hm := (Λ).meaning_of_sat D x h (fam := .input) (inst := u)
+      (by simp only [Layout.count]; omega)
+    simp only [Layout.Meaning, hu, ite_true] at hm
+    exact hm
+
+variable (hnN : x.length + 2 ≤ (layoutT k State x.length τ₀).N)
+
+include hI hnN in
+/-- **The symbol under the input head is the input symbol there**, by the input network. -/
+private theorem inSym_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N) :
+    ((Λ).ctrlOf σ t : Ctrl k State).inSym = StepRecord.inSym x ((Λ).inPosOf σ t) := by
+  obtain ⟨htt, hff⟩ := (Λ).consts_of_sat D x h
+  obtain ⟨hsw, hsorted⟩ := inNet_holds h
+  have hbd := bounds_of_sat hI h
+  have hreads := Layout.inNet_reads htt hff x hnN hI
+    (fun t ht => by
+      have := (hbd t ht).1
+      change (Λ).inPosOf σ t < x.length + 2
+      omega) hsw hsorted t ht
+  have hb := ctrlBits_of_sat h ht
+  apply symBit_injective
+  intro i hi
+  have h2 := hb (stWidth State + i) (by unfold ctrlWidth; omega)
+  rw [ctrlBit_inSym _ hi] at h2
+  rw [← h2]
+  rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl
+  · exact congrArg Prod.fst hreads
+  · exact congrArg Prod.snd hreads
 
 /-! ### The work tapes -/
 
@@ -443,7 +451,7 @@ private theorem payload_succ (h : (Λ).Sat D x σ) {j ℓ w : ℕ} (hj : j < k) 
     have hm := (Λ).meaning_of_sat D x h (fam := .switch)
       (inst := ((j * (Λ).L + ℓ) * (Λ).N + w) * (Λ).P + b)
       (by
-        simp only [Layout.count, layoutOf_k]
+        simp only [Layout.count, layoutT_k]
         exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
           (Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
             (Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt hj hℓ) hw) hb)
@@ -497,7 +505,7 @@ private theorem reads_eq_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N
     fun u hu => ⟨Nat.mul_add_div_of_lt ((j : ℕ)) hu, Nat.mul_add_mod_of_lt (a := (j : ℕ)) hu⟩
   have hsortedAt : ∀ u (hu : u < (Λ).N), (Λ).Meaning D x σ .sorted (j * (Λ).N + u) :=
     fun u hu => (Λ).meaning_of_sat D x h (by
-      simp only [Layout.count, layoutOf_k]
+      simp only [Layout.count, layoutT_k]
       exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt j.isLt hu)
   -- the sorted keys increase
   have hkey : ∀ u (hu : u < (Λ).N), 0 < u →
@@ -535,7 +543,7 @@ private theorem reads_eq_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N
   have hread : ∀ i < 2, (Λ).payload σ j (Λ).L u ((Λ).τ + (Λ).W + i) =
       symBit (((Λ).ctrlOf σ t : Ctrl k State).read j) i := by
     intro i hi
-    rw [hL ⟨u, huN⟩, hπu, (Λ).payload_zero_read hi, layoutOf_offTape,
+    rw [hL ⟨u, huN⟩, hπu, (Λ).payload_zero_read hi, layoutT_offTape,
       hb _ (by unfold ctrlWidth tapeOff; have := j.isLt; omega), ctrlBit_read _ j hi]
   have hmeaning := hsortedAt u huN
   simp only [Layout.Meaning, (hdm u huN).1, (hdm u huN).2] at hmeaning
@@ -588,7 +596,7 @@ private theorem reads_eq_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N
       have ha : ∀ i < 2, (Λ).payload σ j (Λ).L (u - 1) ((Λ).τ + (Λ).W + 2 + i) =
           symBit (((Λ).ctrlOf σ t' : Ctrl k State).after j) i := by
         intro i hi
-        rw [hL ⟨u - 1, by omega⟩, ← ht', (Λ).payload_zero_after hi, layoutOf_offTape,
+        rw [hL ⟨u - 1, by omega⟩, ← ht', (Λ).payload_zero_after hi, layoutT_offTape,
           hb' _ (by unfold ctrlWidth tapeOff; have := j.isLt; omega), ctrlBit_after _ j hi]
       interval_cases i
       · rw [Nat.add_zero, h0', hBv _ _ (by unfold Layout.P; omega)]
@@ -635,13 +643,14 @@ private theorem reads_eq_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N
 
 /-! ### Soundness -/
 
+include hI hnN in
 /-- **A satisfying assignment reads back as a valid sequence of records.** -/
 theorem valid_of_sat (h : (Λ).Sat D x σ) :
     StepRecord.Valid ntm x (Λ).N ((Λ).recOf σ) := by
   have hN := (Λ).two_le_N
   obtain ⟨hq0, hin0, hpos0, hout0⟩ := init_of_sat h
   obtain ⟨hhalt, hacc⟩ := final_of_sat h
-  have hbd := bounds_of_sat h
+  have hbd := bounds_of_sat hI h
   refine ⟨hq0, hin0, fun j => ?_, hout0, fun t ht => ?_, fun t ht q hq => ?_,
     fun t ht j => reads_eq_of_sat h ht j, hhalt, hacc⟩
   · change ((Λ).posVal σ 0 j : ℤ) - (Λ).N = 0
@@ -649,7 +658,7 @@ theorem valid_of_sat (h : (Λ).Sat D x σ) :
     simp
   · have hal := allowed_of_sat h ht
     obtain ⟨hin, hpos⟩ := hbd t (by omega)
-    have hinS := inPos_succ_of_sat h ht hin
+    have hinS := inPos_succ_of_sat hI h ht hin
     have hW := (Λ).four_mul_N_eq_two_pow_W
     have hposS : ∀ j : Fin k, ((Λ).posVal σ (t + 1) j : ℤ) =
         (Λ).posVal σ t j + ((((Λ).ctrlOf σ t : Ctrl k State).move j : SignType) : ℤ) :=
@@ -680,16 +689,17 @@ theorem valid_of_sat (h : (Λ).Sat D x σ) :
       unfold Ctrl.Allowed at hal
       simp only [Layout.recOf] at hq ⊢
       rw [hq] at hal
-      rw [← inSym_of_sat h ht (by unfold Layout.I; simp only [layoutOf_n]; omega)]
+      rw [← inSym_of_sat hI hnN h ht]
       exact hal.1
     · have : t = (Λ).N - 1 := by omega
       subst this
       simp only [Layout.recOf, hhalt] at hq
       cases hq
 
+include hI hnN in
 /-- **Soundness of the quasilinear formula**: a satisfying assignment gives an accepting run. -/
 theorem accepts_of_sat (h : (Λ).Sat D x σ) : ntm.Accepts x :=
-  StepRecord.accepts_of_valid (valid_of_sat h) (by have := (Λ).two_le_N; omega)
+  StepRecord.accepts_of_valid (valid_of_sat hI hnN h) (by have := (Λ).two_le_N; omega)
 
 end Soundness
 

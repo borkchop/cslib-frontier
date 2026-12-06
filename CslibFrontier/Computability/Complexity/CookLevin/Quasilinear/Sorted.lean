@@ -54,6 +54,91 @@ private theorem strictMono_key {N : ℕ} (π : Equiv.Perm (Fin N)) (key : ℕ �
     intro i
     exact hkey (i + 1) (by omega) (by omega)
 
+/-- Along increasing keys `s + M * p s`, a time visiting the same cell before `t` is sorted
+before `t`. -/
+private theorem symm_lt_of_lt {N M : ℕ} (π : Equiv.Perm (Fin N)) (p : ℕ → ℕ)
+    (hmono : StrictMono fun u : Fin N => (π u : ℕ) + M * p (π u)) {s t : Fin N}
+    (hps : p s = p t) (hst : (s : ℕ) < t) : π.symm s < π.symm t := by
+  by_contra hge
+  rcases (not_lt.1 hge).lt_or_eq with hlt | heq
+  · have := hmono hlt
+    simp only [Equiv.apply_symm_apply] at this
+    rw [hps] at this
+    omega
+  · rw [π.symm.injective heq] at hst
+    omega
+
+/-- A row sorted at or before position `v` has a smaller key than the row at `v`, or is it. -/
+private theorem key_lt_or_eq {N M : ℕ} (π : Equiv.Perm (Fin N)) (p : ℕ → ℕ)
+    (hmono : StrictMono fun u : Fin N => (π u : ℕ) + M * p (π u)) {s v : Fin N}
+    (h : π.symm s ≤ v) : (s : ℕ) + M * p s < π v + M * p (π v) ∨ s = π v := by
+  rcases h.lt_or_eq with hlt | heq
+  · left
+    have := hmono hlt
+    simpa only [Equiv.apply_symm_apply] using this
+  · right
+    rw [← heq, Equiv.apply_symm_apply]
+
+/-- **The contents of the cell read at time `t`, from the order of the keys `t + M * p t`, for any
+initial contents.** The
+latest earlier visit of the cell is the time just before `t` in the sorted order, when it visits
+the same cell; otherwise no earlier time visits it, and the cell holds `init`. -/
+theorem tapeFrom_of_sorted (R : ℕ → StepRecord k State) (j : Fin k) (init : ℤ → Option Bool)
+    {N M : ℕ} (hNM : N ≤ M)
+    (π : Equiv.Perm (Fin N)) (p : ℕ → ℕ)
+    (hp : ∀ s < N, ∀ t < N, (R s).pos j = (R t).pos j ↔ p s = p t)
+    (hkey : ∀ u (hu : u < N), 0 < u →
+      (π ⟨u - 1, by omega⟩ : ℕ) + M * p (π ⟨u - 1, by omega⟩) < π ⟨u, hu⟩ + M * p (π ⟨u, hu⟩))
+    (t : Fin N) :
+    tapeFrom R j init t ((R t).pos j) =
+      if h : 0 < (π.symm t : ℕ) ∧ p (π ⟨π.symm t - 1, by omega⟩) = p t then
+        (R (π ⟨π.symm t - 1, by omega⟩)).cellAfter j
+      else init ((R t).pos j) := by
+  have hmono := strictMono_key π (fun s => s + M * p s) hkey
+  set u : ℕ := (π.symm t : ℕ) with hu
+  have huN : u < N := (π.symm t).isLt
+  have hπu : π ⟨u, huN⟩ = t := by simp [hu]
+  have hlt' : ∀ {a b : Fin N}, (a : ℕ) + M * p a < b + M * p b →
+      p a ≤ p b ∧ (p a = p b → a < b) :=
+    fun {a b} h => lt_of_key_lt (lt_of_lt_of_le a.isLt hNM) (lt_of_lt_of_le b.isLt hNM) h
+  split_ifs with h
+  · obtain ⟨h0, hpp⟩ := h
+    set t' := π ⟨u - 1, by omega⟩ with ht'
+    have hkt := hkey u huN h0
+    rw [hπu] at hkt
+    refine tapeFrom_eq_of_latest ((hlt' hkt).2 hpp) ((hp _ t'.isLt _ t.isLt).2 hpp)
+      fun s hs1 hs2 hsame => ?_
+    have hsN : s < N := by omega
+    have hps : p s = p t := (hp _ hsN _ t.isLt).1 hsame
+    have hv := symm_lt_of_lt π p hmono (s := ⟨s, hsN⟩) hps hs2
+    rcases key_lt_or_eq π p hmono (s := ⟨s, hsN⟩) (v := ⟨u - 1, by omega⟩)
+      (Fin.mk_le_mk.2 (by
+        have := Fin.lt_def.1 hv; change (π.symm ⟨s, hsN⟩ : ℕ) ≤ u - 1; omega)) with hk | hk
+    · rw [← ht', hps, ← hpp] at hk
+      simp only at hk
+      omega
+    · have := congrArg Fin.val hk
+      simp only [← ht'] at this
+      omega
+  · refine tapeFrom_eq_init fun s hs hsame => ?_
+    have hsN : s < N := lt_trans hs t.isLt
+    have hps : p s = p t := (hp _ hsN _ t.isLt).1 hsame
+    have hv := symm_lt_of_lt π p hmono (s := ⟨s, hsN⟩) hps hs
+    have h0 : 0 < u := by omega
+    have hpp : p (π ⟨u - 1, by omega⟩) ≠ p t := fun e => h ⟨h0, e⟩
+    set t'' := π ⟨u - 1, by omega⟩ with ht''
+    have hkt := hkey u huN h0
+    rw [hπu] at hkt
+    have h1 : p s ≤ p t'' := by
+      rcases key_lt_or_eq π p hmono (s := ⟨s, hsN⟩) (v := ⟨u - 1, by omega⟩)
+        (Fin.mk_le_mk.2 (by
+        have := Fin.lt_def.1 hv; change (π.symm ⟨s, hsN⟩ : ℕ) ≤ u - 1; omega)) with hk | hk
+      · exact (hlt' (a := ⟨s, hsN⟩) hk).1
+      · rw [← ht''] at hk
+        rw [show s = (t'' : ℕ) from congrArg Fin.val hk]
+    rw [hps] at h1
+    exact hpp (le_antisymm (hlt' hkt).1 h1)
+
 /-- **The contents of the cell read at time `t`, from the order of the keys `t + M * p t`.** The
 latest earlier visit of the cell is the time just before `t` in the sorted order, when it visits
 the same cell; otherwise no earlier time visits it. -/
@@ -66,84 +151,8 @@ theorem tapeAt_of_sorted (R : ℕ → StepRecord k State) (j : Fin k) {N M : ℕ
     tapeAt R j t ((R t).pos j) =
       if h : 0 < (π.symm t : ℕ) ∧ p (π ⟨π.symm t - 1, by omega⟩) = p t then
         (R (π ⟨π.symm t - 1, by omega⟩)).cellAfter j
-      else none := by
-  set key : ℕ → ℕ := fun s => s + M * p s with hk
-  have hkey' : ∀ u (hu : u < N), 0 < u → key (π ⟨u - 1, by omega⟩) < key (π ⟨u, hu⟩) :=
-    fun u hu h0 => hkey u hu h0
-  have hmono := strictMono_key π key hkey'
-  set u : ℕ := (π.symm t : ℕ) with hu
-  have huN : u < N := (π.symm t).isLt
-  have hπu : π ⟨u, huN⟩ = t := by simp [hu]
-  -- another time visiting the same cell is before `t` exactly when it is sorted before `t`
-  have hbefore : ∀ s : Fin N, p s = p t → (s : ℕ) < t → ((π.symm s : ℕ) < u) := by
-    intro s hps hst
-    by_contra hge
-    rcases Nat.lt_or_ge u (π.symm s) with hlt | hle
-    · have := hmono (show (⟨u, huN⟩ : Fin N) < π.symm s from hlt)
-      beta_reduce at this
-      rw [hπu] at this
-      simp only [Equiv.apply_symm_apply, hk] at this
-      rw [hps] at this
-      omega
-    · have : π.symm s = π.symm t := Fin.ext (by omega)
-      have := π.symm.injective this
-      rw [this] at hst
-      omega
-  split_ifs with h
-  · obtain ⟨h0, hpp⟩ := h
-    set t' := π ⟨u - 1, by omega⟩ with ht'
-    have hkt := hkey' u huN h0
-    rw [hπu] at hkt
-    have hlt : (t' : ℕ) < t :=
-      (lt_of_key_lt (M := M) (lt_of_lt_of_le t'.isLt hNM) (lt_of_lt_of_le t.isLt hNM) hkt).2 hpp
-    refine tapeAt_eq_of_latest hlt ((hp _ t'.isLt _ t.isLt).2 hpp) fun s hs1 hs2 hsame => ?_
-    have hsN : s < N := by omega
-    have hps : p s = p t := (hp _ hsN _ t.isLt).1 hsame
-    have hv := hbefore ⟨s, hsN⟩ hps hs2
-    -- `s` is sorted before `t`, hence at or before the predecessor
-    rcases Nat.lt_or_ge (π.symm ⟨s, hsN⟩) (u - 1) with hv' | hv'
-    · have := hmono (show π.symm ⟨s, hsN⟩ < (⟨u - 1, by omega⟩ : Fin N) from hv')
-      simp only [Equiv.apply_symm_apply, hk] at this
-      rw [← ht', hps, ← hpp] at this
-      omega
-    · have : π.symm ⟨s, hsN⟩ = ⟨u - 1, by omega⟩ :=
-        Fin.ext (by simp only; omega)
-      have hs' : (⟨s, hsN⟩ : Fin N) = t' := by rw [ht', ← this]; simp
-      have := congrArg Fin.val hs'
-      simp only at this
-      omega
-  · refine tapeAt_eq_none fun s hs hsame => ?_
-    have hsN : s < N := lt_trans hs t.isLt
-    have hps : p s = p t := (hp _ hsN _ t.isLt).1 hsame
-    have hv := hbefore ⟨s, hsN⟩ hps hs
-    have h0 : 0 < u := by omega
-    have hpp : p (π ⟨u - 1, by omega⟩) ≠ p t := fun e => h ⟨h0, e⟩
-    set t'' := π ⟨u - 1, by omega⟩ with ht''
-    have hkt := hkey' u huN h0
-    rw [hπu] at hkt
-    have hle : key s ≤ key t'' := by
-      rcases Nat.lt_or_ge (π.symm ⟨s, hsN⟩) (u - 1) with hv' | hv'
-      · have := hmono (show π.symm ⟨s, hsN⟩ < (⟨u - 1, by omega⟩ : Fin N) from hv')
-        simp only [Equiv.apply_symm_apply] at this
-        exact this.le
-      · have : π.symm ⟨s, hsN⟩ = ⟨u - 1, by omega⟩ :=
-        Fin.ext (by simp only; omega)
-        have hs' : (⟨s, hsN⟩ : Fin N) = t'' := by rw [ht'', ← this]; simp
-        rw [← hs']
-    have hsM : s < M := by omega
-    have h1 : p s ≤ p t'' := by
-      rcases Nat.lt_or_ge (key s) (key t'') with hlt | heq
-      · exact (lt_of_key_lt hsM (lt_of_lt_of_le t''.isLt hNM) hlt).1
-      · have he : key s = key t'' := le_antisymm hle heq
-        by_contra hc
-        have h1 : M * (p t'' + 1) ≤ M * p s := Nat.mul_le_mul_left M (by omega)
-        rw [Nat.mul_succ] at h1
-        simp only [hk] at he
-        have := t''.isLt
-        omega
-    have h2 := (lt_of_key_lt (lt_of_lt_of_le t''.isLt hNM) (lt_of_lt_of_le t.isLt hNM) hkt).1
-    rw [hps] at h1
-    exact hpp (le_antisymm h2 h1)
+      else none :=
+  tapeFrom_of_sorted R j (fun _ => none) hNM π p hp hkey t
 
 end StepRecord
 
