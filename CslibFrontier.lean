@@ -10715,6 +10715,7 @@ public import CslibFrontier.Computability.Distributed.ClockSync.ByzantineSync
 public import CslibFrontier.Computability.MCSP.AntiChecker.Oracle.PolyTime
 public import CslibFrontier.Computability.Circuit.SatCount
 public import CslibFrontier.Crypto.Computational.SchnorrSignature.EncodedROM
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.LinearFormula
 public import CslibFrontier.Algorithms.Lean.CSP.WeightCost
 public import CslibFrontier.Probability.Rewinding.Consistency
 public import CslibFrontier.Crypto.Computational.GMW.PolyTime
