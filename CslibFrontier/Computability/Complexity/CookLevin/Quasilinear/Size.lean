@@ -210,7 +210,7 @@ private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
 /-! ### The linear-time layout -/
 
 /-- The linear-time layout: enough time bits for `C * n + C` steps, `τ₀ = ⌈log₂ (C n + C)⌉`. -/
-def linLayout (k : ℕ) (State : Type) [Fintype State] (C n : ℕ) : Layout :=
+@[expose] def linLayout (k : ℕ) (State : Type) [Fintype State] (C n : ℕ) : Layout :=
   ⟨k, stWidth State, n, Nat.clog 2 (C * n + C)⟩
 
 variable {k : ℕ} {State : Type} [Fintype State]
