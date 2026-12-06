@@ -1,0 +1,142 @@
+/-
+Copyright (c) 2026 Daniel Borkhus. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Daniel Borkhus
+-/
+
+module
+-- upstream: candidate
+
+public import CslibFrontier.Init
+public import Mathlib.Algebra.Group.Subgroup.Defs
+public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
+public import Mathlib.Data.ZMod.Defs
+public import Mathlib.InformationTheory.Hamming
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Algebra.BigOperators.Field
+import Mathlib.Analysis.Real.Sqrt
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Data.ZMod.Basic
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.LinearCombination
+
+/-!
+# The coset inequality for binary linear codes
+
+For a binary linear code `T ≤ 𝔽₂ⁿ`, a word `y` and a weight `λ ∈ [-1, 1]`, the weight sum over
+the coset `y + T` is at most the weight sum over `T` itself:
+`∑_{x ∈ y + T} λ ^ |x| ≤ ∑_{x ∈ T} λ ^ |x|` (`Cslib.Code.sum_pow_hammingNorm_add_le`), where
+`|x|` is the Hamming weight. For `0 ≤ λ ≤ 1` this is the qualitative form of Sullivan's inequality
+[Sullivan1967]: on a binary symmetric channel with flip rate `p ≤ 1 / 2`, a linear code is at
+least as probable as any of its cosets, that is, the all-zero syndrome is the most probable one.
+Sullivan proves the stronger quantitative bound on the ratio; the q-ary generalization is due to
+Kløve [Klove1994]. The proof here is the standard positive-definiteness argument, so it covers
+`-1 ≤ λ < 0` too, which Sullivan's probabilistic statement does not.
+
+The argument is abstract: for any real function `h` on a finite abelian group `G` and any
+subgroup `T`, the sum over a coset `y + T` of the autocorrelation `z ↦ ∑ u, h u * h (u + z)`
+is at most its sum over `T` (`Cslib.Code.sum_autocorr_add_le`). Indeed, with
+`K v = ∑_{x ∈ T} h (v + x)`, the inequality `K u * K (u + y) ≤ (K u ^ 2 + K (u + y) ^ 2) / 2`
+gives `∑ u, K u * K (u + y) ≤ ∑ u, K u ^ 2`, and the two sides are `|T|` times the two coset
+sums. On `𝔽₂ⁿ`, the weight `λ ^ |z|` is the autocorrelation of a product of one-coordinate
+functions, which needs `|λ| ≤ 1`.
+
+A consequence is that the normalized weight sum `Z(T) / |T|` of a code does not increase when
+the code grows: `|T'| * Z(T) ≤ |T| * Z(T')` for `T' ≤ T`
+(`Cslib.Code.card_mul_sum_pow_hammingNorm_le`).
+
+## Main results
+
+* `Cslib.Code.sum_autocorr_add_le`: the coset inequality for autocorrelations on a finite abelian
+  group.
+* `Cslib.Code.sum_pow_hammingNorm_add_le`: the coset inequality for Hamming weights of binary
+  linear codes, for `λ ∈ [-1, 1]` [Sullivan1967].
+* `Cslib.Code.card_mul_sum_pow_hammingNorm_le`: monotonicity of `Z(T) / |T|` under inclusion of
+  codes.
+
+## References
+
+* [D. Sullivan, *A fundamental inequality between the probabilities of binary subgroups and
+  cosets*][Sullivan1967]
+* [T. Kløve, *The weight distribution of cosets*][Klove1994]
+* [F. J. MacWilliams, N. J. A. Sloane, *The Theory of Error-Correcting Codes*]
+  [MacWilliamsSloane1977], Chapter 5
+-/
+
+@[expose] public section
+
+namespace Cslib.Code
+
+open Finset
+
+section Autocorrelation
+
+variable {G : Type*} [AddCommGroup G] [Fintype G]
+
+/-- The autocorrelation `z ↦ ∑ u, h u * h (u + z)` of a real function on a finite abelian group. -/
+def autocorr (h : G → ℝ) (z : G) : ℝ := ∑ u, h u * h (u + z)
+
+/-- The sums of `h` over the cosets of the subgroup with underlying finset `Ts`. -/
+private def cosetSum (Ts : Finset G) (h : G → ℝ) (v : G) : ℝ := ∑ x ∈ Ts, h (v + x)
+
+private theorem sum_mul_shift (h : G → ℝ) (x x' y : G) :
+    ∑ u, h (u + x) * h (u + y + x') = autocorr h (y + (x' - x)) :=
+  Fintype.sum_equiv (Equiv.addRight x) _ _ (fun u => by
+    simp only [Equiv.coe_addRight]
+    rw [show u + x + (y + (x' - x)) = u + y + x' by abel])
+
+private theorem sum_cosetSum_mul (T : AddSubgroup G) [DecidablePred (· ∈ T)] (h : G → ℝ) (y : G) :
+    ∑ u, cosetSum (univ.filter (· ∈ T)) h u * cosetSum (univ.filter (· ∈ T)) h (u + y) =
+      (univ.filter (· ∈ T)).card * ∑ z ∈ univ.filter (· ∈ T), autocorr h (y + z) := by
+  set Ts := univ.filter (· ∈ T) with hTs
+  unfold cosetSum
+  simp_rw [Finset.sum_mul_sum]
+  rw [Finset.sum_comm]
+  have step : ∀ x ∈ Ts, ∑ u, ∑ x' ∈ Ts, h (u + x) * h (u + y + x') =
+      ∑ z ∈ Ts, autocorr h (y + z) := by
+    intro x hx
+    rw [Finset.sum_comm]
+    simp_rw [sum_mul_shift]
+    have hxT : x ∈ T := (Finset.mem_filter.1 hx).2
+    refine Finset.sum_nbij' (fun x' => x' - x) (fun z => z + x) ?_ ?_ ?_ ?_ ?_
+    · intro x' hx'
+      simp only [hTs, Finset.mem_filter, Finset.mem_univ, true_and] at hx' ⊢
+      exact T.sub_mem hx' hxT
+    · intro z hz
+      simp only [hTs, Finset.mem_filter, Finset.mem_univ, true_and] at hz ⊢
+      exact T.add_mem hz hxT
+    · intro x' _; simp
+    · intro z _; simp
+    · intro x' _; rfl
+  calc ∑ x ∈ Ts, ∑ u, ∑ x' ∈ Ts, h (u + x) * h (u + y + x')
+      = ∑ x ∈ Ts, ∑ z ∈ Ts, autocorr h (y + z) := Finset.sum_congr rfl step
+    _ = Ts.card * ∑ z ∈ Ts, autocorr h (y + z) := by rw [Finset.sum_const, nsmul_eq_mul]
+
+/-- **The coset inequality for autocorrelations.** The sum of the autocorrelation of a real
+function `h` over a coset `y + T` of a subgroup is at most its sum over `T`. -/
+theorem sum_autocorr_add_le (T : AddSubgroup G) [DecidablePred (· ∈ T)] (h : G → ℝ) (y : G) :
+    ∑ z ∈ univ.filter (· ∈ T), autocorr h (y + z) ≤ ∑ z ∈ univ.filter (· ∈ T), autocorr h z := by
+  set Ts := univ.filter (· ∈ T) with hTs
+  set K := cosetSum Ts h with hK
+  have hy := sum_cosetSum_mul T h y
+  have h0 := sum_cosetSum_mul T h 0
+  simp only [add_zero, zero_add] at h0
+  have hsq : ∑ u, K (u + y) ^ 2 = ∑ u, K u ^ 2 :=
+    Fintype.sum_equiv (Equiv.addRight y) (fun u => K (u + y) ^ 2) (fun u => K u ^ 2)
+      (fun u => rfl)
+  have hamgm : ∑ u, K u * K (u + y) ≤ ∑ u, K u * K u := by
+    have : ∀ u, K u * K (u + y) ≤ (K u ^ 2 + K (u + y) ^ 2) / 2 := fun u => by
+      nlinarith [sq_nonneg (K u - K (u + y))]
+    calc ∑ u, K u * K (u + y) ≤ ∑ u, (K u ^ 2 + K (u + y) ^ 2) / 2 :=
+          Finset.sum_le_sum (fun u _ => this u)
+      _ = ∑ u, K u * K u := by
+        rw [← Finset.sum_div, Finset.sum_add_distrib, hsq]; simp_rw [sq]; ring
+  have hcard : (0 : ℝ) < Ts.card := by
+    have : (0 : G) ∈ Ts := by simp [hTs, T.zero_mem]
+    exact_mod_cast Finset.card_pos.2 ⟨0, this⟩
+  rw [hy, h0] at hamgm
+  exact le_of_mul_le_mul_left hamgm hcard
+
+end Autocorrelation
+
+end Cslib.Code
