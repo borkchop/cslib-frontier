@@ -29,7 +29,6 @@ polylogarithmic, and the workspace does not grow with `k`.
 
 * `Turing.MultiTapeTM.ComputableInBigO.tabulate`.
 * `Turing.MultiTapeTM.ComputableInO.tabulate`: the charged `encList` form.
-* `Turing.MultiTapeTM.ComputableInO.range'`: the counting list `[lo, …, lo + k - 1]`.
 -/
 
 public section
@@ -179,25 +178,5 @@ theorem ComputableInO.tabulate {c : P × ℕ → List β}
   refine ⟨D, (hT.with_output_bound ⟨c₀, fun q => h.length_le q⟩).of_enc_eq fun q => ?_⟩
   rw [encList_flatMap]
   simp [encBits_apply, List.flatMap_def]
-
-private theorem Tabulate.range'_eq_flatMap (lo k : ℕ) :
-    List.range' lo k = (List.range k).flatMap fun r => [lo + r] := by
-  rw [List.range'_eq_map_range]
-  induction (List.range k) with
-  | nil => rfl
-  | cons a l ih => simp [ih]
-
-/-- **The counting list.** `(p, lo, k) ↦ [lo, lo + 1, …, lo + k - 1]`, written in binary with `p`
-ignored, is computable within time and space `(k + 1) · Y ^ D` with `Y = |p| + log (lo + k) + 1`:
-quasi-linear in `k` when `|p|` and `log lo` are `O(log k)`. -/
-theorem ComputableInO.range' :
-    ∃ D, ComputableInO (fun q : (P × ℕ) × ℕ => List.range' q.1.2 q.2)
-      (encProd (encProd encP encNat) encUnary) (encList encNat)
-      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D)
-      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D) := by
-  have hc : ComputableInPolyTime (fun s : P × ℕ => [s.2]) (encProd encP encNat)
-      (encList encNat) := by fun_prop
-  obtain ⟨D, h⟩ := ComputableInO.tabulate hc
-  exact ⟨D, h.of_enc_eq fun q => by rw [Tabulate.range'_eq_flatMap]⟩
 
 end Turing.MultiTapeTM

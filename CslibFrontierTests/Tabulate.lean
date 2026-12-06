@@ -44,36 +44,14 @@ theorem bound_le_quasilinear {ℓ lo k : ℕ} (D : ℕ) (hℓ : ℓ ≤ Nat.size
     omega
   exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) D)
 
-/-- The counting list `[0, …, k - 1]` from the zero parameter and offset is computable within
-time and space `(k + 1) · (3 (log k + 1)) ^ D` on these inputs. -/
-theorem range_bound : ∃ D, ∃ K, ∃ c, ComputableInO (fun q : (ℕ × ℕ) × ℕ => List.range' q.1.2 q.2)
-    (encProd (encProd encNat encNat) encUnary) (encList encNat) c c ∧
-    ∀ k, c ((0, 0), k) ≤ K * ((k + 1) * (3 * (Nat.size k + 1)) ^ D) := by
-  obtain ⟨D, h⟩ := ComputableInO.range' (P := ℕ) (encP := encNat)
-  refine ⟨D, 1, _, h, fun k => ?_⟩
-  have := bound_le_quasilinear (ℓ := (encNat 0).length) (lo := 0) (k := k) D
-    (by simp [encNat]) (Nat.zero_le _)
-  simpa using this
-
 /-- info: 'Turing.MultiTapeTM.ComputableInO.tabulate' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ComputableInO.tabulate
 
-/-- info: 'Turing.MultiTapeTM.ComputableInO.range'' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ComputableInO.range'
-
 /-- info: 'CslibFrontierTests.Tabulate.computableInO_interleave' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms computableInO_interleave
-
-/-- info: 'CslibFrontierTests.Tabulate.range_bound' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms range_bound
-
 
 end CslibFrontierTests.Tabulate
