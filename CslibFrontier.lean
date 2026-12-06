@@ -6911,6 +6911,7 @@ public import CslibFrontier.Computability.Complexity.Classes.EXPSPACE.Separation
 public import CslibFrontier.Computability.WordRAM.PointerMachine.Operations
 public import CslibFrontier.Crypto.Protocols.MPC.SPDZ2k
 public import CslibFrontier.Computability.Complexity.Problems.NAEThreeSAT
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.StreamBlocks
 public import CslibFrontier.Crypto.Protocols.SecretSharing.AccessStructure.Concrete
 public import CslibFrontier.Foundations.NumberTheory.CRTSign
 public import CslibFrontier.Crypto.Computational.Encryption.CCA.NonAdaptive
