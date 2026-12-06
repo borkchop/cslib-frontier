@@ -3475,6 +3475,7 @@ public import CslibFrontier.Computability.Complexity.Problems.PlanarThreeSATThre
 public import CslibFrontier.Computability.DecisionTree.Parity
 public import CslibFrontier.DataStructure.Dictionary.PerfectHashing.WordRAM.Existence
 public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.ModulusGrowth
+public import CslibFrontier.Computability.Complexity.FineGrained.OpenAI.TM2Simulation
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.LogSpace.ConfigurationGraph.FairCoin.Clocked
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Bool
 public import CslibFrontier.Foundations.Data.Code.ListDecoding.CertificateBound
@@ -10408,6 +10409,7 @@ public import CslibFrontier.Foundations.Relation.DerivationHeight
 public import CslibFrontier.Computability.Complexity.Problems.Graph.RotationSystem.Realization.Sectors
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Counting.Composition
 public import CslibFrontier.Computability.Complexity.Problems.SelfClosingDoor.Wiring
+public import CslibFrontier.Computability.Complexity.FineGrained.OpenAI.Defs
 public import CslibFrontier.Languages.Probabilistic.QueryCount
 public import CslibFrontier.Algorithms.WordRAM.Hungarian.Init
 public import CslibFrontier.Algorithms.WordRAM.ExactTriangle.CallableFixedPrime.Flat
