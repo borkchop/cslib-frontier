@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Init
 public import Mathlib.Data.ZMod.Basic
+import CslibFrontier.Foundations.Data.BitString.ZModTwo
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Combinatorics.Hall.Basic
 
@@ -94,23 +95,17 @@ theorem bitGate_apply_of_ne {i j : Fin n} (hj : j ≠ i) (h : (Fin n → ZMod 2)
     (w : Fin n → ZMod 2) : bitGate i h w j = w j :=
   Function.update_of_ne hj _ _
 
-private theorem zmod2_eq_zero_or_eq_one (x : ZMod 2) : x = 0 ∨ x = 1 := by
-  revert x; decide
-
 /-- A gate whose control ignores its target bit is an involution. -/
 theorem bitGate_bitGate {i : Fin n} {h : (Fin n → ZMod 2) → ZMod 2}
     (hh : ∀ w, h (flipBit i w) = h w) (w : Fin n → ZMod 2) :
     bitGate i h (bitGate i h w) = w := by
   have hb : h (bitGate i h w) = h w := by
-    rcases zmod2_eq_zero_or_eq_one (h w) with h0 | h1
+    rcases ZMod.two_eq_zero_or_one (h w) with h0 | h1
     · simp [bitGate, h0, Function.update_eq_self]
     · have : bitGate i h w = flipBit i w := by simp [bitGate, flipBit, h1]
       rw [this, hh]
   rw [bitGate, hb, bitGate, Function.update_idem, Function.update_self, add_assoc,
     CharTwo.add_self_eq_zero, add_zero, Function.update_eq_self]
-
-private theorem zmod2_add_one_ne (x : ZMod 2) : x + 1 ≠ x := by
-  revert x; decide
 
 /-- **The looping coloring** ([Benes1964], [Waksman1968]). For every permutation `π` of words
 and every bit `i`, some coloring differs on each input pair `{w, flipBit i w}` and on each output
@@ -189,7 +184,7 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
       have h1 : flipBit i (π w) = π w := hπv.symm.trans (congrArg π h)
       have := congrFun h1 i
       simp only [flipBit, Function.update_self] at this
-      exact zmod2_add_one_ne _ this
+      exact ZMod.two_add_one_ne _ this
     have key : ∀ x y, z (π x) = z (π y) → c x = 0 → c y = 0 → x = y := by
       intro x y hxy hx hy
       have hzxy : z x = z y := hf ((hmatch x hx).trans (hxy.trans (hmatch y hy).symm))
@@ -197,7 +192,7 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
     -- The two members of an output pair are `π w` and `π v`.
     have hpair : ∀ x, z (π x) = z (π w) → x = w ∨ x = v := by
       intro x hx
-      rcases zmod2_eq_zero_or_eq_one ((π x) i + (π w) i) with h | h
+      rcases ZMod.two_eq_zero_or_one ((π x) i + (π w) i) with h | h
       · left
         apply π.injective
         have hxi : (π x) i = (π w) i := CharTwo.add_eq_zero.mp h
@@ -216,7 +211,7 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
           _ = Function.update (Function.update (π w) i 0) i ((π w) i + 1) := by
             rw [hx, hxi]
           _ = flipBit i (π w) := by rw [Function.update_idem]; rfl
-    rcases zmod2_eq_zero_or_eq_one (c w) with hw | hw
+    rcases ZMod.two_eq_zero_or_one (c w) with hw | hw
     · intro h
       exact hvw (key v w hzv (h.trans hw) hw)
     · -- The matched member of the pair is not `w`, so it is `v`.
@@ -229,9 +224,6 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
         exact absurd hmc one_ne_zero
       · rw [← h, hmc, hw]
         exact zero_ne_one
-
-private theorem zmod2_eq_add_one_of_ne {x y : ZMod 2} (h : x ≠ y) : x = y + 1 := by
-  revert x y; decide
 
 /-- **The looping split** ([Benes1964]; [DeVosVanRentergem2008]). Every permutation `π` of words
 is a gate on bit `i`, then a bijection that keeps bit `i`, then a gate on bit `i`. The middle
@@ -246,12 +238,12 @@ theorem exists_bitGate_split (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
   let hA : (Fin n → ZMod 2) → ZMod 2 := fun y => y i + c (π.symm y)
   have hflip_i : ∀ w, flipBit i w i = w i + 1 := fun w => by simp [flipBit]
   have hCinv : ∀ w, hC (flipBit i w) = hC w := fun w => by
-    simp only [hC, hflip_i, zmod2_eq_add_one_of_ne (hin w)]
+    simp only [hC, hflip_i, ZMod.two_eq_add_one_of_ne (hin w)]
     generalize w i = a; generalize c w = b; revert a b; decide
   have hAinv : ∀ y, hA (flipBit i y) = hA y := fun y => by
     have h := hout (π.symm y)
     rw [Equiv.apply_symm_apply] at h
-    simp only [hA, hflip_i, zmod2_eq_add_one_of_ne h]
+    simp only [hA, hflip_i, ZMod.two_eq_add_one_of_ne h]
     generalize y i = a; generalize c (π.symm y) = b; revert a b; decide
   let A := bitGate i hA
   let C := bitGate i hC
