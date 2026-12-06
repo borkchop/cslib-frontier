@@ -322,6 +322,130 @@ theorem inRow_sound (hT : n + 2 + T ≤ 2 ^ sb) : ∀ t < T, rdv t = sym (pos t)
 
 end Sorted
 
+section Complete
+
+/-- The key of an input row. -/
+theorem key_inRow {w : ℕ} (hw : w < 2 ^ sb) :
+    bitsVal (inRow n T pos rdv sym sb pw w) (sb + pw) = inSlot n w + 2 ^ sb * inPos n T pos w :=
+  bitsVal_encRow_key (inSlot_lt hn hw) (inPos_lt hpw hpos w)
+
+/-- **The input rows have distinct keys.** -/
+theorem key_inRow_inj {s t : ℕ} (hs : s < 2 ^ sb) (ht : t < 2 ^ sb)
+    (h : bitsVal (inRow n T pos rdv sym sb pw s) (sb + pw) =
+      bitsVal (inRow n T pos rdv sym sb pw t) (sb + pw)) : s = t := by
+  rw [key_inRow hn hpw hpos hs, key_inRow hn hpw hpos ht] at h
+  have h1 := inSlot_lt hn hs (n := n)
+  have h2 := inSlot_lt hn ht (n := n)
+  have hM : 0 < 2 ^ sb := Nat.two_pow_pos sb
+  have hslot : inSlot n s = inSlot n t := by
+    have := congrArg (· % 2 ^ sb) h
+    simpa [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2] using this
+  have hpos' : inPos n T pos s = inPos n T pos t := by
+    have := congrArg (· / 2 ^ sb) h
+    simp only [Nat.add_mul_div_left _ _ hM, Nat.div_eq_of_lt h1, Nat.div_eq_of_lt h2,
+      zero_add] at this
+    exact this
+  unfold inSlot at hslot
+  unfold inPos at hpos'
+  split_ifs at hslot hpos' <;> omega
+
+variable {r : ℕ → ℕ → ℕ} {a : ℕ → ℕ → ℕ → ℕ} {f : ℕ → ℕ → ℕ}
+  (hhon : ∀ t < T, rdv t = sym (pos t))
+include hhon
+
+omit hn in
+/-- Honest rows leave the value of their cell. -/
+theorem lfOf_inRows_eq {u : ℕ} (hu : u < 2 ^ sb) :
+    (inputSpec sb pw r a f).lfOf (inRows n T pos rdv sym sb pw π) u =
+      inVal n sym ((inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u) := by
+  rw [lfOf_inRows π hu, posOf_inRows hpw hpos π hu]
+  unfold inLf inPos inVal
+  split_ifs <;> first | exact absurd (hpos _ (by assumption)) (by assumption) | rfl |
+    rw [hhon _ (by assumption)] | omega
+
+omit hn in
+/-- Honest rows other than input records read the value of their cell. -/
+theorem rdOf_inRows_eq {u : ℕ} (hu : u < 2 ^ sb) (hin : ¬ (π ⟨u, hu⟩ : ℕ) < n + 2) :
+    (inputSpec sb pw r a f).rdOf (inRows n T pos rdv sym sb pw π) u =
+      inVal n sym ((inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u) := by
+  rw [rdOf_inRows π hu, posOf_inRows hpw hpos π hu]
+  unfold inRd inPos inVal
+  split_ifs <;> first | exact absurd (hpos _ (by assumption)) (by assumption) | rfl |
+    rw [hhon _ (by assumption)] | omega
+
+omit hhon in
+/-- An input record does not follow a row at its own position. -/
+theorem not_samePos_of_input (hk : KeyInc n T pos rdv sym sb pw π) {u : ℕ} (hu : u < 2 ^ sb)
+    (h0 : 0 < u) (hin : (π ⟨u, hu⟩ : ℕ) < n + 2) :
+    (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) (u - 1) ≠
+      (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u := by
+  intro he
+  rw [posOf_inRows hpw hpos π (by omega), posOf_inRows hpw hpos π hu] at he
+  have hk1 := hk u h0 hu
+  rw [key_inRows hn hpw hpos π (by omega), key_inRows hn hpw hpos π hu, he] at hk1
+  simp only [inSlot, hin, ↓reduceIte] at hk1
+  omega
+
+omit hn hpw hpos hhon in
+/-- An input record reads blank. -/
+theorem rdOf_inRows_input {u : ℕ} (hu : u < 2 ^ sb) (hin : (π ⟨u, hu⟩ : ℕ) < n + 2) :
+    (inputSpec sb pw r a f).rdOf (inRows n T pos rdv sym sb pw π) u = (false, false) := by
+  rw [rdOf_inRows π hu]
+  simp [inRd, hin]
+
+/-- **Completeness of the input pseudo-tape.** Honest rows, in an order with increasing keys,
+pass the sorted check everywhere. -/
+theorem inRow_sortedAt (hk : KeyInc n T pos rdv sym sb pw π) {u : ℕ} (hu : u < 2 ^ sb) :
+    (inputSpec sb pw r a f).SortedAt (inRows n T pos rdv sym sb pw π) u := by
+  have hP := posOf_inRows hpw hpos π (r := r) (a := a) (f := f) (rdv := rdv) (sym := sym) hu
+  by_cases hin : (π ⟨u, hu⟩ : ℕ) < n + 2
+  · have hr := rdOf_inRows_input π (r := r) (a := a) (f := f) (T := T) (pos := pos) (rdv := rdv)
+      (sym := sym) (pw := pw) hu hin
+    simp only [rdOf, Prod.mk.injEq] at hr
+    unfold SortedAt
+    split_ifs with h0
+    · subst h0
+      exact hr
+    · have hne := not_samePos_of_input hn hpw hpos π (r := r) (a := a) (f := f) hk hu
+        (by omega) hin
+      refine ⟨hk u (by omega) hu, fun hs => absurd (samePos_iff.1 hs) hne, fun h => ?_,
+        fun h => ?_⟩ <;> simp_all
+  · have hr := rdOf_inRows_eq hpw hpos π (r := r) (a := a) (f := f) hhon hu hin
+    -- a row reading a nonblank symbol is a step record on the input, after a row at its position
+    have hstep : inPos n T pos (π ⟨u, hu⟩) < n + 2 → 0 < u ∧ (inputSpec sb pw r a f).posOf
+        (inRows n T pos rdv sym sb pw π) (u - 1) =
+          (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u :=
+      prev_of_step hn hpw hpos π hk hu hin
+    have hblank : ¬ inPos n T pos (π ⟨u, hu⟩) < n + 2 →
+        (inputSpec sb pw r a f).rdOf (inRows n T pos rdv sym sb pw π) u = (false, false) :=
+      fun hp => by rw [hr, hP]; simp [inVal, hp]
+    unfold SortedAt
+    split_ifs with h0
+    · by_cases hp : inPos n T pos (π ⟨u, hu⟩) < n + 2
+      · exact absurd (hstep hp).1 (by omega)
+      · have := hblank hp
+        simp only [rdOf, Prod.mk.injEq] at this
+        subst h0
+        exact this
+    · have hread : ∀ i < 2, (inRows n T pos rdv sym sb pw π u
+          ((inputSpec sb pw r a f).rd + i) = true) →
+          (inputSpec sb pw r a f).SamePos (inRows n T pos rdv sym sb pw π) u := fun i hi h => by
+        by_cases hp : inPos n T pos (π ⟨u, hu⟩) < n + 2
+        · exact samePos_iff.2 (hstep hp).2
+        · have := hblank hp
+          simp only [rdOf, Prod.mk.injEq] at this
+          rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl <;> simp_all
+      refine ⟨hk u (by omega) hu, fun hs => ?_, fun h => hread 0 (by omega) h,
+        fun h => hread 1 (by omega) h⟩
+      have hl := lfOf_inRows_eq hpw hpos π (r := r) (a := a) (f := f) hhon (u := u - 1)
+        (by omega)
+      rw [samePos_iff.1 hs] at hl
+      have e := hr.trans hl.symm
+      simp only [rdOf, lfOf, Prod.mk.injEq] at e
+      exact e
+
+end Complete
+
 end Sound
 
 end NetSpec
