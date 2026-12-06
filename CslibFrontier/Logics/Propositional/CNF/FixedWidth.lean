@@ -58,4 +58,21 @@ theorem length_encClause_relabel_add_two_pow {w : ℕ} (c : Clause ℕ)
     simp only [Prod.map_fst, e, Turing.MultiTapeTM.encBool_apply, List.length_cons, List.length_nil]
     ring
 
+/-- **Shifted formulas have fixed width per clause.** If every clause of `φ` has `L` literals
+and every variable is below `2 ^ w`, then after shifting the variables by `2 ^ w` each clause of
+the encoded formula takes `2 * (L * (4 * w + 9)) + 1` bits. -/
+theorem length_encCNFOver_relabel_add_two_pow {w L : ℕ} (φ : CNF ℕ)
+    (hlen : ∀ c ∈ φ, c.length = L) (hv : ∀ c ∈ φ, ∀ l ∈ c, l.1 < 2 ^ w) :
+    (encCNFOver encNat (φ.relabel (· + 2 ^ w))).length =
+      φ.length * (2 * (L * (4 * w + 9)) + 1) := by
+  induction φ with
+  | nil => simp [CNF.relabel]
+  | cons c φ ih =>
+    have hc := length_encClause_relabel_add_two_pow c (hv c (by simp))
+    have ih' := ih (fun c' hc' => hlen c' (by simp [hc'])) fun c' hc' => hv c' (by simp [hc'])
+    simp only [CNF.relabel, List.map_cons, encCNFOver] at ih' hc ⊢
+    rw [encList_cons, List.length_append, length_delimit, hc, ih', hlen c (by simp),
+      List.length_cons]
+    ring
+
 end Cslib.Logic.PL
