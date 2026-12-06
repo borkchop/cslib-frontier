@@ -65,7 +65,8 @@ private theorem toBit_bitVal : ∀ b : Bool, toBit (bitVal (ZMod 2) b) = b := by
   unfold bitVal toBit; decide
 
 omit [Fintype V] [DecidableEq V] in
-private theorem bits_injective : Function.Injective (bits (V := V)) := fun x y h => funext fun v => by
+private theorem bits_injective : Function.Injective (bits (V := V)) :=
+    fun x y h => funext fun v => by
   have := congrFun h v
   simp only [bits] at this
   rw [← toBit_bitVal (x v), this, toBit_bitVal]
@@ -261,7 +262,8 @@ theorem PiSigma.finrank_map_mulLeft_lowDegree_le (f : PiSigma V) (k : ℕ) :
     rintro _ ⟨S, hS, rfl⟩
     change monomial (ZMod 2) S ∘ φ ∈ lowDegree (ZMod 2) (Fin d) k
     let h : V → (Fin d → Bool) → ZMod 2 := fun v =>
-      (fun _ => bits a v) + ∑ i, (bK i : V → ZMod 2) v • fun z : Fin d → Bool => bitVal (ZMod 2) (z i)
+      (fun _ => bits a v) +
+        ∑ i, (bK i : V → ZMod 2) v • fun z : Fin d → Bool => bitVal (ZMod 2) (z i)
     have hprod : monomial (ZMod 2) S ∘ φ = ∏ v ∈ S, h v := by
       funext z
       rw [Function.comp_apply, monomial, Finset.prod_apply]
