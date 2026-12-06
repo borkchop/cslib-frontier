@@ -796,56 +796,80 @@ theorem haltList_eq (b : Bool) :
   · subst hs; simp [finalStk]; rfl
   · simp [finalStk, hs]
 
+/-- **Setup phases.** Copying the input onto the source input tape (phase 0, `|input| + 1` steps)
+and moving it onto the head-and-right stack (phase 1, `|input| + 1` steps) reaches label `2` with
+the stacks representing `M.init input`, the input and output stacks empty and total tape size
+`|input|`. -/
+private theorem simulate_setup (input : List Bool) :
+    ∃ v S, run (input.length + 1 + (input.length + 1))
+        (initList (tm M) input : TCfg (M := M)) = some ⟨some 2, v, S⟩ ∧
+      v.1 = (M.init input).q ∧ Rep (M.init input) S ∧ S (inp M) = [] ∧ S (out M) = [] ∧
+      tsz S = input.length := by
+  obtain ⟨S0, e0, h0i, h0o⟩ := initList_eq M input
+  obtain ⟨v1, S1, r1, hv1, h1i, h1l, h1o⟩ := phase0 input (var0 M) S0 h0i
+  have hl1 : (S1 (lft M M.inputTape) : List M.Γ) = (input.map M.inputSymbol).reverse := by
+    rw [h1l, h0o _ (by simp)]
+    simp
+  obtain ⟨v2, S2, r2, hv2, h2l, h2r, h2o⟩ := phase1 _ v1 S1 hl1
+  rw [List.length_reverse, List.length_map] at r2
+  have hS2 : ∀ s, s ≠ lft M M.inputTape → s ≠ rgt M M.inputTape → s ≠ inp M → S2 s = [] := by
+    intro s a1 a2 a3
+    rw [h2o s a1 a2, h1o s a3 a1, h0o s a3]
+  have h2r' : (S2 (rgt M M.inputTape) : List M.Γ) = input.map M.inputSymbol := by
+    rw [h2r, h1o _ (by simp) (by simp), h0o _ (by simp)]
+    simp
+  have r12 := run_add _ (input.length + 1) _ _ r1
+  rw [r2] at r12
+  refine ⟨v2, S2, by rw [e0]; exact r12, by rw [hv2, hv1]; rfl, fun j => ?_,
+    by rw [h2o _ (by simp) (by simp), h1i], hS2 _ (by simp) (by simp) (by simp), ?_⟩
+  · by_cases hj : j = M.inputTape
+    · subst hj
+      simp only [FiniteMultiTapeMachine.init, Tape.mk₁]
+      rw [h2l, h2r']
+      rfl
+    · simp only [FiniteMultiTapeMachine.init, ite_eq_right hj, Tape.mk₁]
+      rw [hS2 _ (by simp [hj]) (by simp) (by simp), hS2 _ (by simp) (by simp [hj]) (by simp)]
+  · unfold tsz
+    rw [Finset.sum_eq_single M.inputTape]
+    · rw [h2l, h2r']
+      simp
+    · intro j _ hj
+      rw [hS2 _ (by simp [hj]) (by simp) (by simp), hS2 _ (by simp) (by simp [hj]) (by simp)]
+      rfl
+    · intro h
+      exact absurd (Finset.mem_univ _) h
+
+/-- **Linear-overhead simulation.** A run of `M` halting within `t` steps with answer `b` is a run
+of the simulating stack machine `tm M` that outputs `[b]` within `(2 |K| + 4) (t + |input| + 1)`
+steps, where `|K|` is the number of tapes of `M`. -/
 theorem simulate (input : List Bool) (b : Bool) (t : ℕ) (h : MultiTapeHaltsIn M input b t) :
     Nonempty (TM2OutputsInTime (tm M) input (some [b])
       ((2 * Fintype.card M.K + 4) * (t + input.length + 1))) := by
   obtain ⟨k, hk, c, hr, hn, hb⟩ := h
-  obtain ⟨S0, e0, h0i, h0o⟩ := initList_eq M input
-  -- phase 0
-  obtain ⟨v1, S1, r1, hv1, h1i, h1l, h1o⟩ := phase0 input (var0 M) S0 h0i
-  have hl1 : (S1 (lft M M.inputTape) : List M.Γ) = (input.map M.inputSymbol).reverse := by
-    rw [h1l, h0o _ (by simp)]; simp
-  -- phase 1
-  obtain ⟨v2, S2, r2, hv2, h2l, h2r, h2o⟩ := phase1 _ v1 S1 hl1
-  rw [List.length_reverse, List.length_map] at r2
-  have hS2 : ∀ s, s ≠ lft M M.inputTape → s ≠ rgt M M.inputTape → s ≠ inp M → S2 s = [] := by
-    intro s a1 a2 a3; rw [h2o s a1 a2, h1o s a3 a1, h0o s a3]
-  have h2r' : (S2 (rgt M M.inputTape) : List M.Γ) = input.map M.inputSymbol := by
-    rw [h2r, h1o _ (by simp) (by simp), h0o _ (by simp)]; simp
-  have hrep : Rep (M.init input) S2 := by
-    intro j
-    by_cases hj : j = M.inputTape
-    · subst hj
-      simp only [FiniteMultiTapeMachine.init, Tape.mk₁]
-      rw [h2l, h2r']; rfl
-    · simp only [FiniteMultiTapeMachine.init, ite_eq_right hj, Tape.mk₁]
-      rw [hS2 _ (by simp [hj]) (by simp) (by simp), hS2 _ (by simp) (by simp [hj]) (by simp)]
-  -- phase 2
-  obtain ⟨v3, S3, r3, ha3, hi3, hz3⟩ :=
-    sim_loop k (M.init input) c v2 S2 hrep (by rw [hv2, hv1]; rfl) hr hn
-  have hS3i : S3 (inp M) = [] := by rw [hi3 0, h2o _ (by simp) (by simp), h1i]
-  have hS3o : S3 (out M) = [] := by rw [hi3 1, hS2 _ (by simp) (by simp) (by simp)]
-  have htsz2 : tsz S2 = input.length := by
-    unfold tsz
-    rw [Finset.sum_eq_single M.inputTape]
-    · rw [h2l, h2r']; simp
-    · intro j _ hj
-      rw [hS2 _ (by simp [hj]) (by simp) (by simp), hS2 _ (by simp) (by simp [hj]) (by simp)]; rfl
-    · intro h; exact absurd (Finset.mem_univ _) h
-  -- phase 3
+  obtain ⟨v2, S2, r12, hv2, hrep, h2i, h2o, htsz2⟩ := simulate_setup M input
+  -- phase 2: one round per source step
+  obtain ⟨v3, S3, r3, ha3, hi3, hz3⟩ := sim_loop k (M.init input) c v2 S2 hrep hv2 hr hn
+  have hS3i : S3 (inp M) = [] := by
+    rw [hi3 0]
+    exact h2i
+  have hS3o : S3 (out M) = [] := by
+    rw [hi3 1]
+    exact h2o
+  -- phase 3: empty every stack and write the answer
   have r4 := clean (sz S3) v3 S3 rfl hS3o
   have hsz3 : sz S3 ≤ input.length + k * (2 * Fintype.card M.K) := by
-    rw [sz_eq, hS3i, hS3o, ← htsz2]; simp only [List.length_nil, zero_add]; exact hz3
-  -- compose
-  have r12 := run_add _ (input.length + 1) _ _ r1
-  rw [r2] at r12
+    rw [sz_eq, hS3i, hS3o, ← htsz2]
+    simp only [List.length_nil, zero_add]
+    exact hz3
+  -- compose the phases
   have r123 := run_add _ (k + 1) _ _ r12
   rw [r3] at r123
   have r1234 := run_add _ (sz S3 + 1) _ _ r123
   rw [r4] at r1234
   have hrun : run (sz S3 + 1 + (k + 1 + (input.length + 1 + (input.length + 1))))
       (initList (tm M) input : TCfg (M := M)) = some (haltList (tm M) [b]) := by
-    rw [haltList_eq, e0, r1234, ← hb, ← ha3]; rfl
+    rw [haltList_eq, r1234, ← hb, ← ha3]
+    rfl
   have hle : sz S3 + 1 + (k + 1 + (input.length + 1 + (input.length + 1))) ≤
       (2 * Fintype.card M.K + 4) * (t + input.length + 1) := by
     have := Nat.mul_le_mul_right (2 * Fintype.card M.K) hk
