@@ -40,8 +40,10 @@ open Cslib
 
 variable {P : Type} {encP : P ↪ List Bool}
 
+namespace Tabulate
+
 /-- `k` steps of the counter `(p, i) ↦ (p, i + 1)` add `k` to the counter. -/
-theorem iterate_succ_snd {σ : Type*} (s : σ × ℕ) (k : ℕ) :
+private theorem iterate_succ_snd {σ : Type*} (s : σ × ℕ) (k : ℕ) :
     (fun s : σ × ℕ => (s.1, s.2 + 1))^[k] s = (s.1, s.2 + k) := by
   induction k generalizing s with
   | zero => rfl
@@ -49,8 +51,6 @@ theorem iterate_succ_snd {σ : Type*} (s : σ × ℕ) (k : ℕ) :
     rw [Function.iterate_succ_apply, ih]
     simp only [Prod.mk.injEq, true_and]
     omega
-
-namespace Tabulate
 
 private theorem length_encProd_le (p : P) {m n : ℕ} (h : m ≤ n) :
     (encProd encP encNat (p, m)).length ≤ 2 * ((encP p).length + Nat.size n + 1) := by
