@@ -13,9 +13,11 @@ public import CslibFrontier.Computability.PCP.WrappedDeBruijnColoring
 # Routes and wires on the wrapped de Bruijn graph
 
 A route follows a switch setting through the wrapped de Bruijn graph: at every vertex the bit `dir
-v` picks the successor. Routes and wires form the wiring layer of the reduction from circuit
-satisfiability to de Bruijn coloring ([BenSassonSudan2008], §5.2, Definition 5.7 and Theorem 5.8;
-[PolishchukSpielman1994]).
+v` picks the successor. A wire constraint at a vertex passes its color to the successor along the
+wire's edge, so a valid coloring is constant along a wired route, and routes that never share a
+vertex carry independent colors. Routes and wires form the wiring layer of the reduction from
+circuit satisfiability to de Bruijn coloring ([BenSassonSudan2008], §5.2, Definition 5.7 and
+Theorem 5.8; [PolishchukSpielman1994]).
 
 The existence of a routing for every permutation, the gate constraints, the drawing of a circuit
 as a coloring instance, the size bounds and an executable callback remain open under #8457.
@@ -24,6 +26,9 @@ as a coloring instance, the size bounds and an executable callback remain open u
 
 * `Cslib.PCP.wrappedDeBruijnRoute`: the route that follows a switch setting for `t` steps.
 * `Cslib.PCP.wrappedDeBruijnRouteBits`: the edge bits read by a route.
+* `Cslib.PCP.wrappedDeBruijnWireAccepts`: the wire constraint at one vertex.
+* `Cslib.PCP.wrappedDeBruijnWireInstance`: the coloring instance with a wire constraint at every
+  vertex.
 
 ## Main results
 
@@ -32,6 +37,7 @@ as a coloring instance, the size bounds and an executable callback remain open u
   cyclically.
 * `Cslib.PCP.eq_of_wrappedDeBruijnRoute_eq`: routes that start in one layer and meet within
   `depth` steps meet at the same step.
+* `Cslib.PCP.color_wrappedDeBruijnSuccessor_eq`: a wire passes its color one step.
 
 ## References
 
@@ -90,5 +96,32 @@ theorem eq_of_wrappedDeBruijnRoute_eq {k m : ℕ} {dir : WrappedDeBruijnVertex k
     first
     | omega
     | rw [Nat.mod_eq_of_lt (by omega)] at h2; (try rw [Nat.mod_eq_of_lt (by omega)] at h2); omega
+
+/-- The wire constraint: a vertex whose wire leaves along edge bit `d` passes its color to its
+successor along `d`. A vertex with no wire is unconstrained. -/
+@[expose]
+def wrappedDeBruijnWireAccepts {A : Type*} {k m : ℕ}
+    (wire : WrappedDeBruijnVertex k m → Option (ZMod 2)) (v : WrappedDeBruijnVertex k m)
+    (c : Fin 3 → A) : Prop :=
+  ∀ d, wire v = some d → c (if d = 0 then 1 else 2) = c 0
+
+/-- The wire instance: width `k + 1`, `m + 1` layers, and the wire constraint at every vertex. -/
+@[expose]
+def wrappedDeBruijnWireInstance (A : Type*) (k m : ℕ)
+    (wire : WrappedDeBruijnVertex k m → Option (ZMod 2)) : WrappedDeBruijnColoringInstance A :=
+  ⟨k, m, wrappedDeBruijnWireAccepts wire⟩
+
+/-- A wire passes the color one step along its direction. -/
+theorem color_wrappedDeBruijnSuccessor_eq {A : Type*} {k m : ℕ}
+    {wire : WrappedDeBruijnVertex k m → Option (ZMod 2)} {color : WrappedDeBruijnVertex k m → A}
+    {v : WrappedDeBruijnVertex k m} {d : ZMod 2}
+    (hv : (wrappedDeBruijnWireInstance A k m wire).Valid color v) (hd : wire v = some d) :
+    color (wrappedDeBruijnSuccessor d v) = color v := by
+  have h := hv d hd
+  rcases (by decide : ∀ x : ZMod 2, x = 0 ∨ x = 1) d with rfl | rfl
+  · simp only [↓reduceIte, Fin.isValue, Matrix.cons_val_one, Matrix.cons_val_zero] at h
+    exact h
+  · simp only [one_ne_zero, ↓reduceIte, Fin.isValue, Matrix.cons_val, Matrix.cons_val_zero] at h
+    exact h
 
 end Cslib.PCP
