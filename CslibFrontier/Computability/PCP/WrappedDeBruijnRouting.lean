@@ -39,6 +39,8 @@ as a coloring instance, the size bounds and an executable callback remain open u
   `depth` steps meet at the same step.
 * `Cslib.PCP.color_wrappedDeBruijnSuccessor_eq`: a wire passes its color one step.
 * `Cslib.PCP.color_wrappedDeBruijnRoute_eq`: a valid coloring is constant along a wired route.
+* `Cslib.PCP.exists_color_wrappedDeBruijnWireInstance`: vertex-disjoint routes from any
+  sources extend any source colors to a coloring that satisfies every wire constraint.
 
 ## References
 
@@ -140,5 +142,44 @@ theorem color_wrappedDeBruijnRoute_eq {A : Type*} {k m t : ℕ}
   | succ t ih =>
     exact (color_wrappedDeBruijnSuccessor_eq (hvalid t (by omega)) (hwire t (by omega))).trans
       (ih (fun s hs => hwire s (by omega)) (fun s hs => hvalid s (by omega)))
+
+/-- Wire completeness: if the routes from distinct sources never share a vertex within `t`
+steps, and wires sit exactly on the first `t` steps of those routes, then every choice of
+source colors extends to a coloring that satisfies every wire constraint. -/
+theorem exists_color_wrappedDeBruijnWireInstance {A : Type*} [Inhabited A] {ι : Type*}
+    {k m t : ℕ} {wire : WrappedDeBruijnVertex k m → Option (ZMod 2)}
+    {dir : WrappedDeBruijnVertex k m → ZMod 2} {src : ι → WrappedDeBruijnVertex k m}
+    (hdisj : ∀ a b s s', s ≤ t → s' ≤ t →
+      wrappedDeBruijnRoute dir (src a) s = wrappedDeBruijnRoute dir (src b) s' → a = b)
+    (hon : ∀ a, ∀ s < t, wire (wrappedDeBruijnRoute dir (src a) s) =
+      some (dir (wrappedDeBruijnRoute dir (src a) s)))
+    (hoff : ∀ u, wire u ≠ none → ∃ a, ∃ s < t, wrappedDeBruijnRoute dir (src a) s = u)
+    (val : ι → A) :
+    ∃ color : WrappedDeBruijnVertex k m → A, (∀ a, color (src a) = val a) ∧
+      ∀ v, (wrappedDeBruijnWireInstance A k m wire).Valid color v := by
+  classical
+  let color : WrappedDeBruijnVertex k m → A := fun u =>
+    if h : ∃ a, ∃ s ≤ t, wrappedDeBruijnRoute dir (src a) s = u then val h.choose else default
+  have hcolor : ∀ a, ∀ s ≤ t, color (wrappedDeBruijnRoute dir (src a) s) = val a := by
+    intro a s hs
+    have h : ∃ b, ∃ r ≤ t,
+        wrappedDeBruijnRoute dir (src b) r = wrappedDeBruijnRoute dir (src a) s :=
+      ⟨a, s, hs, rfl⟩
+    obtain ⟨s', hs', he⟩ := h.choose_spec
+    have hb : h.choose = a := hdisj _ _ _ _ hs' hs he
+    simp only [color, dite_eq_left_of_eq_true (eq_true h), hb]
+  refine ⟨color, fun a => hcolor a 0 (Nat.zero_le _), fun u d hd => ?_⟩
+  obtain ⟨a, s, hs, rfl⟩ := hoff u (by simp [hd])
+  rw [hon a s hs, Option.some_inj] at hd
+  subst hd
+  have h1 := hcolor a (s + 1) hs
+  have h0 := hcolor a s hs.le
+  rw [wrappedDeBruijnRoute] at h1
+  rcases (by decide : ∀ x : ZMod 2, x = 0 ∨ x = 1) (dir (wrappedDeBruijnRoute dir (src a) s))
+    with h | h <;> rw [h] at h1 ⊢
+  · simp only [h0, ↓reduceIte, Fin.isValue, Matrix.cons_val_one, Matrix.cons_val_zero]
+    exact h1
+  · simp only [h0, one_ne_zero, ↓reduceIte, Fin.isValue, Matrix.cons_val, Matrix.cons_val_zero]
+    exact h1
 
 end Cslib.PCP
