@@ -14,7 +14,6 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Li
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Unary
 import Cslib.Computability.Machines.Turing.MultiTape.Combinators.AlmostConstant
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.Streaming
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Basic
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Binary
 
 /-!
