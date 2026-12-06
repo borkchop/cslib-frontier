@@ -10,6 +10,7 @@ module
 public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.PigeonLinear
 public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaRestriction
 public import Mathlib.Analysis.SpecialFunctions.Exp
+import CslibFrontier.Foundations.LinearAlgebra.FinrankMap
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Data.Nat.Choose.Bounds
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
@@ -49,17 +50,6 @@ public section
 namespace Cslib.Logic.PL.SemanticPC
 
 open Finset Module Cslib.BitString
-
-/-- Rank–nullity on a subspace: `dim K ≤ dim (K ∩ ker φ) + dim φ(K)`. -/
-private theorem finrank_le_inf_ker_add_map {F M N : Type*} [Field F] [AddCommGroup M] [Module F M]
-    [FiniteDimensional F M] [AddCommGroup N] [Module F N] (K : Submodule F M) (φ : M →ₗ[F] N) :
-    finrank F K ≤ finrank F (K ⊓ LinearMap.ker φ : Submodule F M) + finrank F (K.map φ) := by
-  have h := LinearMap.finrank_range_add_finrank_ker (φ.domRestrict K)
-  rw [LinearMap.range_domRestrict, LinearMap.ker_domRestrict] at h
-  have h' : finrank F ((LinearMap.ker φ).comap K.subtype) =
-      finrank F (K ⊓ LinearMap.ker φ : Submodule F M) := by
-    rw [← Submodule.map_comap_subtype, Submodule.finrank_map_subtype_eq]
-  omega
 
 /-- The rank of a `ΠΣ` circuit is at most the number of variables. -/
 theorem PiSigma.rank_le_card {V : Type*} [Fintype V] (f : PiSigma V) :
@@ -210,7 +200,7 @@ theorem exists_pigeonLinear_annihilator {m ℓ k : ℕ} (S : Finset (PiSigma (Fi
       intro hTS
       have ih := ih ((Finset.subset_insert f T).trans hTS)
       have hf : f ∈ S := hTS (Finset.mem_insert_self f T)
-      have hstep := finrank_le_inf_ker_add_map (Kt T) (φ f)
+      have hstep := LinearMap.finrank_map_add_finrank_inf_ker (φ f) (Kt T)
       have hle : Kt T ⊓ LinearMap.ker (φ f) = Kt (insert f T) := by
         simp only [Kt, Finset.inf_insert]
         rw [inf_comm (LinearMap.ker (φ f)), inf_assoc, inf_assoc, inf_comm (LinearMap.ker (φ f))]

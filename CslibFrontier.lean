@@ -9525,6 +9525,7 @@ public import CslibFrontier.Languages.Probabilistic.BitString
 public import CslibFrontier.Foundations.Data.MvPolynomial.ShiftDerivatives
 public import CslibFrontier.Crypto.Computational.Pseudoentropy.WordReduction
 public import CslibFrontier.Computability.Communication.PartitionJoin
+public import CslibFrontier.Foundations.LinearAlgebra.FinrankMap
 public import CslibFrontier.Crypto.Game.Forgery.VerificationQueries
 public import CslibFrontier.Computability.Complexity.Problems.Graph.PerfectMatching
 public import CslibFrontier.Computability.Complexity.Problems.STCON.SeedScheduler.Correct

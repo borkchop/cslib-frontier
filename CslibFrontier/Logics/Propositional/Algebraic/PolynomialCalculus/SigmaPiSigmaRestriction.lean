@@ -11,6 +11,7 @@ public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Si
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 public import Mathlib.Data.Fintype.Pi
 public import Mathlib.LinearAlgebra.Matrix.Rank
+import CslibFrontier.Foundations.LinearAlgebra.FinrankMap
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Algebra.CharP.Two
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
@@ -169,23 +170,6 @@ theorem PiSigma.rank_le_rank_mat [Finite V] (f : PiSigma V) (hf : f.eval ≠ 0) 
     rw [← rank_transpose, ← finrank_range_mulVecLin]
   omega
 
-/-- If a linear map vanishes wherever another one does on a subspace, its image of the subspace has
-no larger dimension. -/
-private theorem finrank_map_le_of_ker {K M N₁ N₂ : Type*} [Field K] [AddCommGroup M] [Module K M]
-    [FiniteDimensional K M] [AddCommGroup N₁] [Module K N₁] [AddCommGroup N₂] [Module K N₂]
-    (W : Submodule K M) (φ₁ : M →ₗ[K] N₁) (φ₂ : M →ₗ[K] N₂)
-    (h : ∀ w ∈ W, φ₂ w = 0 → φ₁ w = 0) :
-    finrank K (W.map φ₁) ≤ finrank K (W.map φ₂) := by
-  rw [← LinearMap.range_domRestrict, ← LinearMap.range_domRestrict]
-  have h1 := LinearMap.finrank_range_add_finrank_ker (φ₁.domRestrict W)
-  have h2 := LinearMap.finrank_range_add_finrank_ker (φ₂.domRestrict W)
-  have h3 : LinearMap.ker (φ₂.domRestrict W) ≤ LinearMap.ker (φ₁.domRestrict W) := by
-    intro w hw
-    rw [LinearMap.mem_ker, LinearMap.domRestrict_apply] at hw ⊢
-    exact h w w.property hw
-  have h4 := Submodule.finrank_mono h3
-  omega
-
 omit [DecidableEq V] in
 /-- **Multiplying by a `ΠΣ` circuit has small rank on low-degree functions.** Multiplication by
 `f` maps the functions of degree at most `k` onto a space of dimension at most the number of sets
@@ -270,9 +254,20 @@ theorem PiSigma.finrank_map_mulLeft_lowDegree_le (f : PiSigma V) (k : ℕ) :
       have := congrFun hq z
       simp only [C, LinearMap.funLeft_apply, Pi.zero_apply] at this
       rw [this, mul_zero]
+  -- Multiplication by `f` loses no more than `C` does: its kernel on the low-degree functions is
+  -- at least as large.
+  have hmap : finrank (ZMod 2)
+      ((lowDegree (ZMod 2) V k).map (LinearMap.mulLeft (ZMod 2) f.eval)) ≤
+      finrank (ZMod 2) ((lowDegree (ZMod 2) V k).map C) := by
+    have h1 := LinearMap.finrank_map_add_finrank_inf_ker
+      (LinearMap.mulLeft (ZMod 2) f.eval) (lowDegree (ZMod 2) V k)
+    have h2 := LinearMap.finrank_map_add_finrank_inf_ker C (lowDegree (ZMod 2) V k)
+    have h3 := Submodule.finrank_mono (show lowDegree (ZMod 2) V k ⊓ LinearMap.ker C ≤
+      lowDegree (ZMod 2) V k ⊓ LinearMap.ker (LinearMap.mulLeft (ZMod 2) f.eval) from
+        fun q hq => ⟨hq.1, LinearMap.mem_ker.mpr (hker q hq.1 (LinearMap.mem_ker.mp hq.2))⟩)
+    omega
   calc finrank (ZMod 2) ((lowDegree (ZMod 2) V k).map (LinearMap.mulLeft (ZMod 2) f.eval))
-      ≤ finrank (ZMod 2) ((lowDegree (ZMod 2) V k).map C) :=
-        finrank_map_le_of_ker _ _ _ hker
+      ≤ finrank (ZMod 2) ((lowDegree (ZMod 2) V k).map C) := hmap
     _ ≤ finrank (ZMod 2) (lowDegree (ZMod 2) (Fin d) k) := Submodule.finrank_mono hdeg
     _ ≤ #{T : Finset (Fin d) | #T ≤ k} := finrank_lowDegree_le k
     _ ≤ #{T : Finset (Fin (Fintype.card V - f.rank)) | #T ≤ k} :=
