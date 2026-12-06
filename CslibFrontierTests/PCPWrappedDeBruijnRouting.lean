@@ -36,21 +36,18 @@ example : ∃ v u : V, v.2 ≠ u.2 ∧
     wrappedDeBruijnRoute zeroDir v 1 = wrappedDeBruijnRoute zeroDir u 0 := by
   decide
 
--- The zero routes from the two sources are injective at every step up to one, so
--- `wrappedDeBruijnRoute_disjoint_of_injective` makes them disjoint, and wires on their first
--- step let the two sources take different colors.
+-- The zero routes from the two sources are injective at every step up to one, so wires on their
+-- first step let the two sources take different colors.
 example : ∃ color : V → Bool, color (src false) = false ∧ color (src true) = true ∧
     ∀ v, (wrappedDeBruijnWireInstance Bool 0 1 fun v => if v.2 = 0 then some 0 else none).Valid
       color v := by
-  have hdisj := wrappedDeBruijnRoute_disjoint_of_injective (dir := zeroDir) (src := src)
-    (t := 1) le_rfl (by decide) (by decide)
   obtain ⟨color, hsrc, hvalid⟩ := exists_color_wrappedDeBruijnWireInstance
     (A := Bool) (wire := fun v => if v.2 = 0 then some 0 else none) (dir := zeroDir)
-    (src := src) (t := 1) hdisj (by decide) (by decide) id
+    (src := src) (t := 1) le_rfl (by decide) (by decide) (by decide) (by decide) id
   exact ⟨color, hsrc false, hsrc true, hvalid⟩
 
 -- Two wires that enter one vertex force equal colors, so source colors are not free without the
--- disjointness hypothesis of `exists_color_wrappedDeBruijnWireInstance`.
+-- injectivity hypothesis of `exists_color_wrappedDeBruijnWireInstance`.
 example (color : V → Bool)
     (hvalid : ∀ v, (wrappedDeBruijnWireInstance Bool 0 1
       fun v => if v.2 = 0 then some (if v.1 0 = 0 then 0 else 1) else none).Valid color v) :

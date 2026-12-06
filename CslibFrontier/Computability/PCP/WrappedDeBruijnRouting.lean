@@ -41,10 +41,9 @@ as a coloring instance, the size bounds and an executable callback remain open u
   a vertex exactly when each wire passes its color one step.
 * `Cslib.PCP.color_wrappedDeBruijnSuccessor_eq`: a wire passes its color one step.
 * `Cslib.PCP.color_wrappedDeBruijnRoute_eq`: a valid coloring is constant along a wired route.
-* `Cslib.PCP.exists_color_wrappedDeBruijnWireInstance`: vertex-disjoint routes from any
-  sources extend any source colors to a coloring that satisfies every wire constraint.
-* `Cslib.PCP.wrappedDeBruijnRoute_disjoint_of_injective`: routes from one layer that are
-  disjoint at every step stay disjoint across steps, up to `depth` steps.
+* `Cslib.PCP.exists_color_wrappedDeBruijnWireInstance`: routes from one layer that are injective
+  at every step, up to `depth` steps, extend any source colors to a coloring that satisfies
+  every wire constraint.
 
 ## References
 
@@ -147,14 +146,17 @@ theorem color_wrappedDeBruijnRoute_eq {A : Type*} {k m t : ℕ}
     exact (color_wrappedDeBruijnSuccessor_eq (hvalid t (by omega)) (hwire t (by omega))).trans
       (ih (fun s hs => hwire s (by omega)) (fun s hs => hvalid s (by omega)))
 
-/-- Wire completeness: if the routes from distinct sources never share a vertex within `t`
-steps, and wires sit exactly on the first `t` steps of those routes, then every choice of
-source colors extends to a coloring that satisfies every wire constraint. -/
+/-- Wire completeness: if the sources lie in one layer, the routes from them run at most `m`
+steps and are injective in the source at every step, and wires sit exactly on the first `t`
+steps of those routes, then every choice of source colors extends to a coloring that satisfies
+every wire constraint. Injectivity at every step makes the routes vertex-disjoint across steps
+too, because routes from one layer meet only at equal steps
+(`eq_of_wrappedDeBruijnRoute_eq`). -/
 theorem exists_color_wrappedDeBruijnWireInstance {A : Type*} [Inhabited A] {ι : Type*}
     {k m t : ℕ} {wire : WrappedDeBruijnVertex k m → Option (ZMod 2)}
     {dir : WrappedDeBruijnVertex k m → ZMod 2} {src : ι → WrappedDeBruijnVertex k m}
-    (hdisj : ∀ a b s s', s ≤ t → s' ≤ t →
-      wrappedDeBruijnRoute dir (src a) s = wrappedDeBruijnRoute dir (src b) s' → a = b)
+    (ht : t ≤ m) (hlayer : ∀ a b, (src a).2 = (src b).2)
+    (hinj : ∀ s ≤ t, Function.Injective fun a => wrappedDeBruijnRoute dir (src a) s)
     (hon : ∀ a, ∀ s < t, wire (wrappedDeBruijnRoute dir (src a) s) =
       some (dir (wrappedDeBruijnRoute dir (src a) s)))
     (hoff : ∀ u, wire u ≠ none → ∃ a, ∃ s < t, wrappedDeBruijnRoute dir (src a) s = u)
@@ -162,6 +164,11 @@ theorem exists_color_wrappedDeBruijnWireInstance {A : Type*} [Inhabited A] {ι :
     ∃ color : WrappedDeBruijnVertex k m → A, (∀ a, color (src a) = val a) ∧
       ∀ v, (wrappedDeBruijnWireInstance A k m wire).Valid color v := by
   classical
+  have hdisj : ∀ a b s s', s ≤ t → s' ≤ t →
+      wrappedDeBruijnRoute dir (src a) s = wrappedDeBruijnRoute dir (src b) s' → a = b := by
+    intro a b s s' hs hs' h
+    obtain rfl := eq_of_wrappedDeBruijnRoute_eq (hlayer a b) (hs.trans ht) (hs'.trans ht) h
+    exact hinj s hs h
   let color : WrappedDeBruijnVertex k m → A := fun u =>
     if h : ∃ a, ∃ s ≤ t, wrappedDeBruijnRoute dir (src a) s = u then val h.choose else default
   have hcolor : ∀ a, ∀ s ≤ t, color (wrappedDeBruijnRoute dir (src a) s) = val a := by
@@ -179,17 +186,5 @@ theorem exists_color_wrappedDeBruijnWireInstance {A : Type*} [Inhabited A] {ι :
   rw [hon a s hs, Option.some_inj] at hd
   subst hd
   exact (hcolor a (s + 1) hs).trans (hcolor a s hs.le).symm
-
-/-- Routes from one layer that are disjoint at every step stay disjoint across steps, as
-long as they run at most `m` steps. -/
-theorem wrappedDeBruijnRoute_disjoint_of_injective {ι : Type*} {k m t : ℕ}
-    {dir : WrappedDeBruijnVertex k m → ZMod 2} {src : ι → WrappedDeBruijnVertex k m}
-    (ht : t ≤ m) (hlayer : ∀ a b, (src a).2 = (src b).2)
-    (hinj : ∀ s ≤ t, Function.Injective fun a => wrappedDeBruijnRoute dir (src a) s) :
-    ∀ a b s s', s ≤ t → s' ≤ t →
-      wrappedDeBruijnRoute dir (src a) s = wrappedDeBruijnRoute dir (src b) s' → a = b := by
-  intro a b s s' hs hs' h
-  obtain rfl := eq_of_wrappedDeBruijnRoute_eq (hlayer a b) (hs.trans ht) (hs'.trans ht) h
-  exact hinj s hs h
 
 end Cslib.PCP
