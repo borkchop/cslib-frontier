@@ -928,7 +928,7 @@ private theorem exists_berlekamp_ker_of_not_irreducible {l : List Bool} (hl : 2 
   set h := u - C (u.coeff 0)
   have hh_ne : h ≠ 0 := fun hh => by
     have heq := sub_eq_zero.mp hh
-    rcases (by decide : ∀ x : ZMod 2, x = 0 ∨ x = 1) (u.coeff 0) with hc | hc
+    rcases ZMod.two_eq_zero_or_one (u.coeff 0) with hc | hc
     · exact hu0 (by simpa [hc] using heq)
     · exact hu1 (by simpa [hc] using heq)
   have hh_deg : h.natDegree < l.length := (natDegree_sub_le u _).trans_lt (by simpa using hu_deg)
