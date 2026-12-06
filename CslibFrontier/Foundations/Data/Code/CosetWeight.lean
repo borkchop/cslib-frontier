@@ -79,6 +79,14 @@ def autocorr (h : G → ℝ) (z : G) : ℝ := ∑ u, h u * h (u + z)
 /-- The sums of `h` over the cosets of the subgroup with underlying finset `Ts`. -/
 private def cosetSum (Ts : Finset G) (h : G → ℝ) (v : G) : ℝ := ∑ x ∈ Ts, h (v + x)
 
+/-- Translating by an element of `T` permutes `T`, so it does not change a sum over `T`. -/
+private theorem sum_filter_mem_add {M : Type*} [AddCommMonoid M] (T : AddSubgroup G)
+    [DecidablePred (· ∈ T)] (f : G → M) {x : G} (hx : x ∈ T) :
+    ∑ y ∈ univ.filter (· ∈ T), f (y + x) = ∑ y ∈ univ.filter (· ∈ T), f y := by
+  rw [Finset.sum_subtype (p := (· ∈ T)) _ (fun _ => by simp) (fun y => f (y + x)),
+    Finset.sum_subtype (p := (· ∈ T)) _ (fun _ => by simp) f]
+  exact Fintype.sum_equiv (Equiv.addRight (⟨x, hx⟩ : T)) _ _ (fun _ => rfl)
+
 private theorem sum_mul_shift (h : G → ℝ) (x x' y : G) :
     ∑ u, h (u + x) * h (u + y + x') = autocorr h (y + (x' - x)) :=
   Fintype.sum_equiv (Equiv.addRight x) _ _ (fun u => by
@@ -97,17 +105,8 @@ private theorem sum_cosetSum_mul (T : AddSubgroup G) [DecidablePred (· ∈ T)] 
     intro x hx
     rw [Finset.sum_comm]
     simp_rw [sum_mul_shift]
-    have hxT : x ∈ T := (Finset.mem_filter.1 hx).2
-    refine Finset.sum_nbij' (fun x' => x' - x) (fun z => z + x) ?_ ?_ ?_ ?_ ?_
-    · intro x' hx'
-      simp only [hTs, Finset.mem_filter, Finset.mem_univ, true_and] at hx' ⊢
-      exact T.sub_mem hx' hxT
-    · intro z hz
-      simp only [hTs, Finset.mem_filter, Finset.mem_univ, true_and] at hz ⊢
-      exact T.add_mem hz hxT
-    · intro x' _; simp
-    · intro z _; simp
-    · intro x' _; rfl
+    simp_rw [sub_eq_add_neg]
+    exact sum_filter_mem_add T (fun z => autocorr h (y + z)) (T.neg_mem (Finset.mem_filter.1 hx).2)
   calc ∑ x ∈ Ts, ∑ u, ∑ x' ∈ Ts, h (u + x) * h (u + y + x')
       = ∑ x ∈ Ts, ∑ z ∈ Ts, autocorr h (y + z) := Finset.sum_congr rfl step
     _ = Ts.card * ∑ z ∈ Ts, autocorr h (y + z) := by rw [Finset.sum_const, nsmul_eq_mul]
@@ -200,21 +199,8 @@ private theorem sum_sum_add_eq (T T' : AddSubgroup G) [DecidablePred (· ∈ T)]
     ∑ y ∈ univ.filter (· ∈ T), ∑ x' ∈ univ.filter (· ∈ T'), f (y + x') =
       (univ.filter (· ∈ T')).card * ∑ y ∈ univ.filter (· ∈ T), f y := by
   rw [Finset.sum_comm]
-  have : ∀ x' ∈ univ.filter (· ∈ T'),
-      ∑ y ∈ univ.filter (· ∈ T), f (y + x') = ∑ y ∈ univ.filter (· ∈ T), f y := by
-    intro x' hx'
-    have hxT : x' ∈ T := hle (Finset.mem_filter.1 hx').2
-    refine Finset.sum_nbij' (fun y => y + x') (fun z => z - x') ?_ ?_ ?_ ?_ ?_
-    · intro y hy
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy ⊢
-      exact T.add_mem hy hxT
-    · intro z hz
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hz ⊢
-      exact T.sub_mem hz hxT
-    · intro y _; simp
-    · intro z _; simp
-    · intro y _; rfl
-  rw [Finset.sum_congr rfl this, Finset.sum_const, nsmul_eq_mul]
+  rw [Finset.sum_congr rfl fun x' hx' => sum_filter_mem_add T f (hle (Finset.mem_filter.1 hx').2),
+    Finset.sum_const, nsmul_eq_mul]
 
 /-- **Monotonicity of the normalized sum.** If every coset sum of a subgroup `T'` is at most
 its sum over `T'`, then for `T' ≤ T` the average of `f` over `T` is at most its average over
