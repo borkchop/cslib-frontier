@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Foundations.Data.BitString.ZModSpace
 public import Mathlib.InformationTheory.Hamming
+import CslibFrontier.Foundations.Data.Code.CosetWeight
 import CslibFrontier.Foundations.LinearAlgebra.Matrix.Lindsey
 
 /-!
@@ -92,11 +93,8 @@ private theorem sum_neg_one_pow_val_dotProduct_mem (C : Submodule (ZMod 2) (ι �
       · exact absurd h hne
       · exact h
     have hshift : ∑ x ∈ univ.filter (· ∈ C), (-1 : ℝ) ^ ((x + x₀) ⬝ᵥ z).val =
-        ∑ x ∈ univ.filter (· ∈ C), (-1 : ℝ) ^ (x ⬝ᵥ z).val := by
-      rw [Finset.sum_subtype (p := (· ∈ C)) _ (fun _ => by simp)
-          (fun x => (-1 : ℝ) ^ ((x + x₀) ⬝ᵥ z).val),
-        Finset.sum_subtype (p := (· ∈ C)) _ (fun _ => by simp) (fun x => (-1 : ℝ) ^ (x ⬝ᵥ z).val)]
-      exact Fintype.sum_equiv (Equiv.addRight (⟨x₀, hx₀⟩ : C)) _ _ (fun _ => rfl)
+        ∑ x ∈ univ.filter (· ∈ C), (-1 : ℝ) ^ (x ⬝ᵥ z).val :=
+      sum_filter_mem_add C.toAddSubgroup (fun x => (-1 : ℝ) ^ (x ⬝ᵥ z).val) hx₀
     simp_rw [add_dotProduct, ZMod.neg_one_pow_val_add, h1, ZMod.val_one, pow_one,
       ← Finset.sum_mul] at hshift
     linarith
