@@ -23,11 +23,12 @@ at openai/math revision `3344da59991ed94f9ba711217b29c1d760badfa6` (file SHA-256
 License 2.0. The declarations keep their namespaces `OAI.*` and names, so that a statement about
 `OAI.Computability.MultitapeWeakETH.WeakETH` here is literally about OpenAI's definition.
 
-The only change inside the excerpt is a closing `end OAI.Computability`, added because the
-excerpt stops before the source closes that namespace. Outside the excerpt, the source's
-`import Mathlib` is replaced by the three Mathlib modules the definitions use, and the
-declarations are public and exposed so that the equivalence proofs can unfold them. The rest of
-the source file (the integer-multiplication statements) is not reproduced.
+The only change inside the excerpt is a closing `end OAI.Computability`, added because the excerpt
+stops before the source closes that namespace. Docstrings for the excerpt's declarations are
+attached after it with `add_decl_doc`, leaving the excerpt itself unchanged. Outside the excerpt,
+the source's `import Mathlib` is replaced by the three Mathlib modules the definitions use, and the
+declarations are public and exposed so that the equivalence proofs can unfold them. The rest of the
+source file (the integer-multiplication statements) is not reproduced.
 
 ## Main definitions
 
@@ -203,3 +204,148 @@ def WeakETH : Prop := ¬ PowerSavingDecision satAnswer
 end MultitapeWeakETH
 
 end OAI.Computability
+
+/-! ### Docstrings
+
+The excerpt above is reproduced without docstrings; they are attached here with `add_decl_doc`,
+so that the excerpt itself stays verbatim. -/
+
+/-- `n` steps of a partial step function `step`, starting from `c`: `none` once a step fails. -/
+add_decl_doc OAI.DepthThreeLowerBound.runSteps
+
+/-- A head move of a multitape machine: left, stay or right. -/
+add_decl_doc OAI.DepthThreeLowerBound.HeadMove
+
+/-- Moves a Mathlib tape according to a head move. -/
+add_decl_doc OAI.DepthThreeLowerBound.HeadMove.apply
+
+/-- A multitape configuration: a control state and one bidirectional tape per tape index. -/
+add_decl_doc OAI.DepthThreeLowerBound.MultiTapeCfg
+
+/-- The control state. -/
+add_decl_doc OAI.DepthThreeLowerBound.MultiTapeCfg.q
+
+/-- The tape of each tape index. -/
+add_decl_doc OAI.DepthThreeLowerBound.MultiTapeCfg.tapes
+
+/-- A multitape transition function: from the state and the symbols under all heads, either halt
+(`none`) or give the next state, the symbol written on each tape and each head move. -/
+add_decl_doc OAI.DepthThreeLowerBound.MultiTapeCode
+
+/-- Writes `writes k` on each tape `k`, moves each head by `moves k` and enters state `q`. -/
+add_decl_doc OAI.DepthThreeLowerBound.multiTapeUpdate
+
+/-- One step of a multitape machine with transition function `code`: `none` when it halts. -/
+add_decl_doc OAI.DepthThreeLowerBound.multiTapeStep
+
+/-- A multitape Turing machine with finitely many tapes, tape symbols and states, a designated input
+tape, an injective non-blank encoding of input bits and an accepting predicate on states. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine
+
+/-- The tape indices. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.K
+
+/-- The tape holding the input. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.inputTape
+
+/-- The tape alphabet; its default element is the blank. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.Γ
+
+/-- The control states. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.Q
+
+/-- The initial control state. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.initialState
+
+/-- The tape symbol encoding each input bit. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.inputSymbol
+
+/-- The transition function. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.code
+
+/-- The output read off the halting state. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.accept
+
+/-- The configurations of a finite multitape machine. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.Cfg
+
+/-- One step of a finite multitape machine: `none` when it halts. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.step
+
+/-- The initial configuration on an input: the encoded input on the input tape, every other tape
+blank, all heads on the first cell. -/
+add_decl_doc OAI.DepthThreeLowerBound.FiniteMultiTapeMachine.init
+
+/-- `M` halts on `input` within `time` steps with output `output`. -/
+add_decl_doc OAI.DepthThreeLowerBound.MultiTapeHaltsIn
+
+/-- A truth assignment to the variables `V`. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.Assignment
+
+/-- A literal: a variable with a sign. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.Literal
+
+/-- The variable of the literal. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.Literal.«variable»
+
+/-- Whether the literal is the variable itself (`true`) or its negation (`false`). -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.Literal.positive
+
+/-- A clause: a finite set of literals. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.Clause
+
+/-- A CNF formula: a finite set of clauses. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.CNF
+
+/-- The value of a literal under an assignment. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.Literal.eval
+
+/-- The value of a clause under an assignment: some literal is true. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.Clause.eval
+
+/-- The value of a CNF formula under an assignment: every clause is true. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.CNF.eval
+
+/-- A CNF formula is satisfiable when some assignment makes it true. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.Satisfiable
+
+/-- Every clause has at most `k` literals. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost
+
+/-- The unary encoding of a natural number: `n` ones followed by a zero. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.Encoding.encodeNat
+
+/-- A self-delimiting encoding of a bit string: each bit preceded by a one, then a final zero. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.Encoding.frame
+
+/-- Encodes a list by framing the encoding of each element, with a one before each element and a
+final zero. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.Encoding.encodeList
+
+/-- The code of a literal over `Fin n`: twice its variable index, plus one if it is positive. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.Encoding.literalCode
+
+/-- The sorted list of the codes of the literals of a clause. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.Encoding.clauseNumbers
+
+/-- The sorted list of the code lists of the clauses of a CNF formula. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.Encoding.cnfNumbers
+
+/-- The encoding of the clauses of a CNF formula. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.Encoding.encodeCNFBody
+
+/-- The binary encoding of a CNF formula over `Fin n`: the variable count in unary, then the
+clauses. -/
+add_decl_doc OAI.Algorithms.SubexponentialSAT.Encoding.encodeCNF
+
+/-- Some finite multitape machine computes `answer` on every 3-CNF formula with `v` variables within
+`2 ^ (C v ^ (1 - η)) (1 + v + |encoding|) ^ d` steps, for some `0 < η < 1`: a power saving in the
+variable count. -/
+add_decl_doc OAI.Computability.MultitapeWeakETH.PowerSavingDecision
+
+/-- The satisfiability of a CNF formula, as a Boolean. -/
+add_decl_doc OAI.Computability.MultitapeWeakETH.satAnswer
+
+/-- **The multitape Weak Exponential Time Hypothesis**: 3-SAT has no power-saving multitape
+decision procedure. -/
+add_decl_doc OAI.Computability.MultitapeWeakETH.WeakETH
