@@ -110,12 +110,14 @@ theorem PiSigma.eval_eq_one_iff (f : PiSigma V) (x : V → Bool) :
 
 private theorem eq_one_of_ne_zero : ∀ a : ZMod 2, a ≠ 0 → a = 1 := by decide
 
+omit [Fintype V] in
 /-- **Rank against the matrix of linear parts.** For a nonzero `ΠΣ` circuit, a relation among the
 linear parts is a relation among the functions `L + 1`, so its rank is at most the rank of the
 matrix of linear parts. -/
-theorem PiSigma.rank_le_rank_mat (f : PiSigma V) (hf : f.eval ≠ 0) :
+theorem PiSigma.rank_le_rank_mat [Finite V] (f : PiSigma V) (hf : f.eval ≠ 0) :
     f.rank ≤ Matrix.rank f.mat := by
   classical
+  have : Fintype V := Fintype.ofFinite V
   have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
   obtain ⟨a, ha⟩ : ∃ a, f.eval a ≠ 0 := by
     by_contra h; push Not at h; exact hf (funext h)
