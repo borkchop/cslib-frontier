@@ -18,15 +18,17 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.Degree.P
 /-!
 # Tabulating a polynomial-time callback in quasi-linear time
 
-`ComputableInO.tabulate`: for a callback `c : P × ℕ → List β` computable in polynomial time, the
-list `c (p, lo) ++ c (p, lo + 1) ++ ⋯ ++ c (p, lo + k - 1)` is computable within time and space
-`(k + 1) · Y ^ D`, where `Y = |p| + log (lo + k) + 1` and `D` depends only on `c`. The count `k`
-is given in unary; each block is written to the output once and never copied, so the cost is
-quasi-linear in the number of blocks when `|p|` is polylogarithmic.
+`ComputableInBigO.tabulate`: for an emitter `emit : P × ℕ → List Bool` computable in polynomial
+time, the word `emit (p, lo) ++ emit (p, lo + 1) ++ ⋯ ++ emit (p, lo + k - 1) ++ finish` is
+computable within time `(k + 1) · Y ^ D` and workspace `Y ^ D`, where `Y = |p| + log (lo + k) + 1`
+and `D` depends only on `emit`. The count `k` is given in unary; each block is written to the output
+once and never copied, so the cost is quasi-linear in the number of blocks when `|p|` is
+polylogarithmic, and the workspace does not grow with `k`.
 
 ## Main results
 
-* `Turing.MultiTapeTM.ComputableInO.tabulate`.
+* `Turing.MultiTapeTM.ComputableInBigO.tabulate`.
+* `Turing.MultiTapeTM.ComputableInO.tabulate`: the charged `encList` form.
 * `Turing.MultiTapeTM.ComputableInO.range'`: the counting list `[lo, …, lo + k - 1]`.
 -/
 
@@ -83,38 +85,38 @@ private theorem pow_le (p : P) {m n Y d D : ℕ} (h : m ≤ n)
     _ = 3 ^ d * Y ^ d := Nat.mul_pow _ _ _
     _ ≤ 3 ^ d * Y ^ D := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hY1 hd)
 
-/-- The final arithmetic of `ComputableInO.tabulate`. -/
+/-- The time arithmetic of `ComputableInBigO.tabulate`. -/
 private theorem key (a M k Y Z t : ℕ) (hYZ : Y ≤ Z) (ht : t ≤ k * (M * Z)) :
     a + t + 2 * Y + 1 ≤ (a + M + 10) * ((k + 1) * Z + 1) := by
   nlinarith [Nat.zero_le (a * ((k + 1) * Z)), Nat.zero_le (M * Z)]
 
-/-- The space arithmetic of `ComputableInO.tabulate`. -/
-private theorem key' (a M k Y Z : ℕ) (hYZ : Y ≤ Z) :
-    M * Z + 2 * Y + 1 ≤ (a + M + 10) * ((k + 1) * Z + 1) := by
-  nlinarith [Nat.zero_le (a * ((k + 1) * Z)), Nat.zero_le (k * (M * Z)), Nat.zero_le (k * Z)]
+/-- The space arithmetic of `ComputableInBigO.tabulate`. -/
+private theorem space_le (M Y Z : ℕ) (hYZ : Y ≤ Z) : M * Z + 2 * Y + 1 ≤ (M + 3) * (Z + 1) := by
+  nlinarith
 
 end Tabulate
 
 open Tabulate in
-/-- **Tabulating a polynomial-time callback.** If `c : P × ℕ → List β` is computable in polynomial
-time, then `(p, lo, k) ↦ c (p, lo) ++ ⋯ ++ c (p, lo + k - 1)` is computable within time and space
-`(k + 1) · Y ^ D` with `Y = |p| + log (lo + k) + 1`, for some `D` depending only on `c`. The count
-`k` is read in unary; each block is written once to the output and never copied. -/
-theorem ComputableInO.tabulate {c : P × ℕ → List β}
-    (hc : ComputableInPolyTime c (encProd encP encNat) (encList enc)) :
-    ∃ D, ComputableInO
-      (fun q : (P × ℕ) × ℕ => (List.range q.2).flatMap fun r => c (q.1.1, q.1.2 + r))
-      (encProd (encProd encP encNat) encUnary) (encList enc)
+/-- **Tabulating a polynomial-time emitter.** If `emit : P × ℕ → List Bool` is computable in
+polynomial time, then `(p, lo, k) ↦ emit (p, lo) ++ ⋯ ++ emit (p, lo + k - 1) ++ finish` is
+computable within time `(k + 1) · Y ^ D` and workspace `Y ^ D`, with
+`Y = |p| + log (lo + k) + 1`, for some `D` depending only on `emit`. The count `k` is read in
+unary; each block is written once to the output and never copied, so the workspace does not grow
+with `k`. -/
+theorem ComputableInBigO.tabulate {emit : P × ℕ → List Bool}
+    (hemit : ComputableInPolyTime emit (encProd encP encNat) encBits) (finish : List Bool) :
+    ∃ D, ComputableInBigO
+      (fun q : (P × ℕ) × ℕ =>
+        (List.range q.2).flatMap (fun r => emit (q.1.1, q.1.2 + r)) ++ finish)
+      (encProd (encProd encP encNat) encUnary) encBits
       (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D)
-      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D) := by
+      (fun q => ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D) := by
   obtain ⟨dN, _, hN⟩ := (computableInPolyTime_tick (P := P) (encP := encP)).exists_degree
   obtain ⟨tN, sN, ⟨cN, htN⟩, ⟨cN', hsN⟩, hN⟩ := hN.1
-  obtain ⟨dE, _, hE⟩ := hc.exists_degree
-  obtain ⟨tE, sE, ⟨cE, htE⟩, ⟨cE', hsE⟩, hE⟩ :=
-    (ComputableInDegree.of_enc_eq hE (encOut := encBits) (g := fun s => encList enc (c s))
-      fun _ => rfl).1
+  obtain ⟨dE, _, hE⟩ := hemit.exists_degree
+  obtain ⟨tE, sE, ⟨cE, htE⟩, ⟨cE', hsE⟩, hE⟩ := hE.1
   obtain ⟨cF, hF⟩ := computableInTimeAndSpace_of_const (α := P × ℕ)
-    (encIn := encProd encP encNat) (encOut := encBits) ([] : List Bool)
+    (encIn := encProd encP encNat) (encOut := encBits) finish
   let Y : (P × ℕ) × ℕ → ℕ := fun x => (encP x.1.1).length + Nat.size (x.1.2 + x.2) + 1
   let D := dN + dE + 1
   let M := cN * 3 ^ dN + cE * 3 ^ dE + cN' * 3 ^ dN + cE' * 3 ^ dE + 5
@@ -146,22 +148,43 @@ theorem ComputableInO.tabulate {c : P × ℕ → List β}
       have := hM x
       omega)
     (fun x i hi => hst x i hi)
-  have htime (x : (P × ℕ) × ℕ) :
-      k * (cF + (∑ i ∈ Finset.range x.2, M * Y x ^ D) + 2 * Y x + 1) ≤
-        k * (cF + M + 10) * ((x.2 + 1) * Y x ^ D + 1) := by
-    rw [Nat.mul_assoc]
-    refine Nat.mul_le_mul_left _ (key _ _ _ _ _ _ (hYD x) ?_)
-    simp
-  refine ⟨D, ComputableInO.of_enc_eq (ComputableInO.of_bounds h (k * (cF + M + 10))
-    (fun x => htime x) (fun x => ?_) (fun x => (h.length_le x).trans (htime x))) fun q => ?_⟩
+  have he (x : (P × ℕ) × ℕ) : ((List.range x.2).map fun i => emit (tick^[i] x.1)).flatten ++
+      Function.const (P × ℕ) finish (tick^[x.2] x.1) =
+      (List.range x.2).flatMap (fun r => emit (x.1.1, x.1.2 + r)) ++ finish := by
+    simp [iterate_tick, List.flatMap_def]
+  rw [show (fun x : (P × ℕ) × ℕ => ((List.range x.2).map fun i => emit (tick^[i] x.1)).flatten ++
+      Function.const (P × ℕ) finish (tick^[x.2] x.1)) = _ from funext he] at h
+  refine ⟨D, ComputableInBigO.of_bounds h ⟨k * (cF + M + 10), fun x => ?_⟩
+    ⟨k * (M + 3), fun x => ?_⟩⟩
   · rw [Nat.mul_assoc]
-    refine Nat.mul_le_mul_left _ ?_
-    have := key' cF M x.2 (Y x) (Y x ^ D) (hYD x)
-    change _ ≤ (cF + M + 10) * ((x.2 + 1) * Y x ^ D + 1)
-    omega
-  · rw [encList_flatMap]
-    simp [iterate_tick, encBits_apply]
+    refine Nat.mul_le_mul_left _ (key _ _ _ _ _ _ (hYD x) ?_)
+    simp [Y]
+  · rw [Nat.mul_assoc]
+    exact Nat.mul_le_mul_left _ (by simpa using space_le M (Y x) (Y x ^ D) (hYD x))
 
+open Tabulate in
+/-- **Tabulating a polynomial-time callback**, with charged output: the `encList` form of
+`ComputableInBigO.tabulate`, within time and space `(k + 1) · Y ^ D`. -/
+theorem ComputableInO.tabulate {c : P × ℕ → List β}
+    (hc : ComputableInPolyTime c (encProd encP encNat) (encList enc)) :
+    ∃ D, ComputableInO
+      (fun q : (P × ℕ) × ℕ => (List.range q.2).flatMap fun r => c (q.1.1, q.1.2 + r))
+      (encProd (encProd encP encNat) encUnary) (encList enc)
+      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D)
+      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D) := by
+  obtain ⟨D, c₀, h⟩ := ComputableInBigO.tabulate
+    (hc.of_enc_eq (encD := encBits) (g := fun s => encList enc (c s)) fun _ => rfl) []
+  have hT : ComputableInBigO
+      (fun q : (P × ℕ) × ℕ =>
+        (List.range q.2).flatMap (fun r => encList enc (c (q.1.1, q.1.2 + r))) ++ [])
+      (encProd (encProd encP encNat) encUnary) encBits
+      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D)
+      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D) :=
+    ⟨c₀, h.mono (fun _ => le_rfl) fun q => Nat.mul_le_mul_left _ (Nat.add_le_add_right
+      (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)) 1)⟩
+  refine ⟨D, (hT.with_output_bound ⟨c₀, fun q => h.length_le q⟩).of_enc_eq fun q => ?_⟩
+  rw [encList_flatMap]
+  simp [encBits_apply, List.flatMap_def]
 
 private theorem Tabulate.range'_eq_flatMap (lo k : ℕ) :
     List.range' lo k = (List.range k).flatMap fun r => [lo + r] := by
