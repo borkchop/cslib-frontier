@@ -191,7 +191,7 @@ private theorem finrank_map_le_of_ker {K M N₁ N₂ : Type*} [Field K] [AddComm
   have h3 : LinearMap.ker (φ₂.domRestrict W) ≤ LinearMap.ker (φ₁.domRestrict W) := by
     intro w hw
     rw [LinearMap.mem_ker, LinearMap.domRestrict_apply] at hw ⊢
-    exact h w w.2 hw
+    exact h w w.property hw
   have h4 := Submodule.finrank_mono h3
   omega
 
