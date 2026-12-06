@@ -169,12 +169,9 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
     rw [← he (z x), ← (hc0 x).mp hx, hupd_z]
   refine ⟨c, fun w => ?_, fun w => ?_⟩
   · change (flipBit i w) i + e (z (flipBit i w)) ≠ w i + e (z w)
-    rw [hz_flip]
-    simp only [flipBit, Function.update_self]
-    generalize w i = a
-    generalize e (z w) = b
-    revert a b
-    decide
+    rw [hz_flip, flipBit_apply_self]
+    intro h
+    exact one_ne_zero (α := ZMod 2) (by linear_combination h)
   · -- In the output pair of `π w`, exactly the matched member has color `0`.
     set v := π.symm (flipBit i (π w)) with hv
     have hπv : π v = flipBit i (π w) := by rw [hv, Equiv.apply_symm_apply]
@@ -201,11 +198,10 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
           _ = π w := hupd_z _
       · right
         apply π.injective
-        have hxi : (π x) i = (π w) i + 1 := by
-          generalize (π x) i = a at h ⊢
-          generalize (π w) i = b at h ⊢
-          revert a b
-          decide
+        have hxi : (π x) i = (π w) i + 1 :=
+          ZMod.two_eq_add_one_of_ne fun h' => by
+            rw [h', CharTwo.add_self_eq_zero] at h
+            exact zero_ne_one h
         rw [hπv]
         calc π x = Function.update (z (π x)).val i ((π x) i) := (hupd_z _).symm
           _ = Function.update (Function.update (π w) i 0) i ((π w) i + 1) := by
@@ -238,13 +234,13 @@ theorem exists_bitGate_split (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
   let hA : (Fin n → ZMod 2) → ZMod 2 := fun y => y i + c (π.symm y)
   have hflip_i : ∀ w, flipBit i w i = w i + 1 := fun w => by simp [flipBit]
   have hCinv : ∀ w, hC (flipBit i w) = hC w := fun w => by
-    simp only [hC, hflip_i, ZMod.two_eq_add_one_of_ne (hin w)]
-    generalize w i = a; generalize c w = b; revert a b; decide
+    have h := ZMod.two_eq_add_one_of_ne (hin w)
+    simp only [hC, hflip_i, h]
+    linear_combination CharTwo.add_self_eq_zero (1 : ZMod 2)
   have hAinv : ∀ y, hA (flipBit i y) = hA y := fun y => by
-    have h := hout (π.symm y)
-    rw [Equiv.apply_symm_apply] at h
-    simp only [hA, hflip_i, ZMod.two_eq_add_one_of_ne h]
-    generalize y i = a; generalize c (π.symm y) = b; revert a b; decide
+    have h := ZMod.two_eq_add_one_of_ne (Equiv.apply_symm_apply π y ▸ hout (π.symm y))
+    simp only [hA, hflip_i, h]
+    linear_combination CharTwo.add_self_eq_zero (1 : ZMod 2)
   let A := bitGate i hA
   let C := bitGate i hC
   let B : (Fin n → ZMod 2) → Fin n → ZMod 2 := fun w => A (π (C w))
