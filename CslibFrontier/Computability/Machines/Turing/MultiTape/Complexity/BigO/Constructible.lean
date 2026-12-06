@@ -40,6 +40,8 @@ linear in the counted value.
 ## Main results
 
 * `Turing.MultiTapeTM.two_pow_length_encNat_le`: the binary digits of `m` are logarithmic.
+* `Turing.MultiTapeTM.polylog_pow_le`: every power `g` of `(n + 1) (log n + 1) ^ a` is
+  `O((n + 1) ^ (g + 1))`.
 * `Turing.MultiTapeTM.exists_pow_length_encNat_le`: every power of the number of binary digits of
   `m` is `O(m + 1)`.
 * `Turing.MultiTapeTM.ComputableInO.unary_halvings`: halving a unary number once per round and
@@ -78,6 +80,20 @@ theorem exists_pow_length_encNat_le (d : ℕ) :
   calc C * 2 ^ (encNat m).length ≤ C * (2 * (m + 1)) :=
         Nat.mul_le_mul_left _ (two_pow_length_encNat_le m)
     _ = 2 * C * (m + 1) := by ring
+
+/-- **Quasi-linear bounds are below every power above one.** For every `a` and `g`, the `g`-th
+power of `(n + 1) · (log n + 1) ^ a` is `O((n + 1) ^ (g + 1))`. -/
+theorem polylog_pow_le (a g : ℕ) :
+    ∃ K, ∀ n, ((n + 1) * (Nat.size n + 1) ^ a) ^ g ≤ K * (n + 1) ^ (g + 1) := by
+  obtain ⟨C, hC⟩ := exists_pow_length_encNat_le (a * g)
+  refine ⟨C, fun n => ?_⟩
+  have h : (Nat.size n + 1) ^ (a * g) ≤ C * (n + 1) := by
+    have e : (encNat n).length = Nat.size n := Nat.size_eq_bits_len n
+    simpa only [e] using hC n
+  calc ((n + 1) * (Nat.size n + 1) ^ a) ^ g = (n + 1) ^ g * (Nat.size n + 1) ^ (a * g) := by
+        rw [mul_pow, ← pow_mul]
+    _ ≤ (n + 1) ^ g * (C * (n + 1)) := Nat.mul_le_mul_left _ h
+    _ = C * (n + 1) ^ (g + 1) := by ring
 
 /-! ### Conversions between unary and binary, in linear time -/
 
