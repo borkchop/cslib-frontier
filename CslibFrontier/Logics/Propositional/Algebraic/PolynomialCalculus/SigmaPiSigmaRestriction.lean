@@ -35,8 +35,6 @@ among the linear parts gives the same relation among the functions `L_j + 1`.
 ## Main results
 
 * `Cslib.Logic.PL.SemanticPC.PiSigma.finrank_map_mulLeft_lowDegree_le`.
-* `Cslib.Logic.PL.SemanticPC.card_filter_card_le_mono`: sets of at most `k` of `d ≤ e` coordinates
-  are no more numerous than of `e`.
 
 ## References
 
@@ -188,16 +186,6 @@ private theorem finrank_map_le_of_ker {K M N₁ N₂ : Type*} [Field K] [AddComm
   have h4 := Submodule.finrank_mono h3
   omega
 
-/-- Sets of at most `k` coordinates out of `d` are no more numerous than out of `e ≥ d`. -/
-theorem card_filter_card_le_mono {d e : ℕ} (hde : d ≤ e) (k : ℕ) :
-    #{T : Finset (Fin d) | #T ≤ k} ≤ #{T : Finset (Fin e) | #T ≤ k} := by
-  refine card_le_card_of_injOn (fun T => T.map (Fin.castLEEmb hde)) ?_ ?_
-  · intro T hT
-    simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hT ⊢
-    rwa [card_map]
-  · intro T _ T' _ h
-    exact Finset.map_injective _ h
-
 omit [DecidableEq V] in
 /-- **Multiplying by a `ΠΣ` circuit has small rank on low-degree functions.** Multiplication by
 `f` maps the functions of degree at most `k` onto a space of dimension at most the number of sets
@@ -288,6 +276,6 @@ theorem PiSigma.finrank_map_mulLeft_lowDegree_le (f : PiSigma V) (k : ℕ) :
     _ ≤ finrank (ZMod 2) (lowDegree (ZMod 2) (Fin d) k) := Submodule.finrank_mono hdeg
     _ ≤ #{T : Finset (Fin d) | #T ≤ k} := finrank_lowDegree_le k
     _ ≤ #{T : Finset (Fin (Fintype.card V - f.rank)) | #T ≤ k} :=
-        card_filter_card_le_mono hdle k
+        card_filter_card_le_mono (by simpa using hdle) k
 
 end Cslib.Logic.PL.SemanticPC

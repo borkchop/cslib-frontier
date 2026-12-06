@@ -17,6 +17,8 @@ public import Mathlib.RingTheory.MvPolynomial.Basic
 import CslibFrontier.Foundations.Data.Nat.Choose.Sum
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Data.Fintype.Powerset
+import Mathlib.Data.Nat.Choose.Vandermonde
+import Mathlib.Algebra.BigOperators.NatAntidiagonal
 
 /-!
 # Low-degree functions on the Boolean cube
@@ -55,6 +57,9 @@ These are the polynomials of Razborov's and Smolensky's approximation method
 * `Cslib.BitString.finrank_lowDegree_le`: the dimension of the functions of degree at most `D`.
 * `Cslib.BitString.card_filter_card_le_le_pow`: there are at most `(n + 1) ^ D` sets of at most
   `D` of `n` coordinates.
+* `Cslib.BitString.card_filter_card_le_eq_sum_choose`, `Cslib.BitString.card_filter_card_le_mono`,
+  `Cslib.BitString.card_filter_card_le_le_add_choose`: the same count as `∑_{i ≤ D} C(n, i)`, its
+  monotonicity in `n`, and the bound `C(n + D, D)`.
 
 ## References
 
@@ -262,17 +267,37 @@ theorem finrank_lowDegree_le [StrongRankCondition R] (D : ℕ) :
   rw [lowDegree, ← coe_filter_univ, ← coe_image]
   exact (finrank_span_finset_le_card _).trans card_image_le
 
-/-- There are at most `(n + 1) ^ D` sets of at most `D` of the `n` coordinates. -/
-theorem card_filter_card_le_le_pow (D : ℕ) :
-    #{S : Finset ι | #S ≤ D} ≤ (Fintype.card ι + 1) ^ D := by
+/-- The sets of at most `D` of the `n` coordinates, counted by size: `∑_{i ≤ D} C(n, i)`. -/
+theorem card_filter_card_le_eq_sum_choose (D : ℕ) :
+    #{S : Finset ι | #S ≤ D} = ∑ i ∈ range (D + 1), (Fintype.card ι).choose i := by
   classical
   rw [card_eq_sum_card_fiberwise (t := range (D + 1)) fun S hS =>
     mem_coe.2 (mem_range.2 (Nat.lt_succ_of_le (mem_filter.1 (mem_coe.1 hS)).2))]
-  refine (sum_congr rfl fun i hi => ?_).trans_le (Cslib.sum_range_choose_le_add_one_pow _ D)
+  refine sum_congr rfl fun i hi => ?_
   rw [← card_univ, ← card_powersetCard]
   refine congrArg card (ext fun S => ?_)
   simp only [mem_filter, mem_univ, true_and, mem_powersetCard, subset_univ]
   exact ⟨And.right, fun h => ⟨h ▸ Nat.le_of_lt_succ (mem_range.1 hi), h⟩⟩
+
+/-- There are at most `(n + 1) ^ D` sets of at most `D` of the `n` coordinates. -/
+theorem card_filter_card_le_le_pow (D : ℕ) :
+    #{S : Finset ι | #S ≤ D} ≤ (Fintype.card ι + 1) ^ D :=
+  (card_filter_card_le_eq_sum_choose D).trans_le (Cslib.sum_range_choose_le_add_one_pow _ D)
+
+/-- More coordinates give at least as many sets of at most `D` of them. -/
+theorem card_filter_card_le_mono {κ : Type*} [Fintype κ] (h : Fintype.card ι ≤ Fintype.card κ)
+    (D : ℕ) : #{S : Finset ι | #S ≤ D} ≤ #{S : Finset κ | #S ≤ D} := by
+  rw [card_filter_card_le_eq_sum_choose, card_filter_card_le_eq_sum_choose]
+  exact sum_le_sum fun i _ => Nat.choose_le_choose i h
+
+/-- There are at most `C(n + D, D)` sets of at most `D` of the `n` coordinates: each term of
+`∑_{i ≤ D} C(n, i)` is at most the matching term `C(n, i) C(D, D - i)` of Vandermonde's identity. -/
+theorem card_filter_card_le_le_add_choose (D : ℕ) :
+    #{S : Finset ι | #S ≤ D} ≤ (Fintype.card ι + D).choose D := by
+  rw [card_filter_card_le_eq_sum_choose, Nat.add_choose_eq,
+    Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+      (fun i j => (Fintype.card ι).choose i * D.choose j)]
+  exact sum_le_sum fun i _ => Nat.le_mul_of_pos_right _ (Nat.choose_pos (Nat.sub_le D i))
 
 /-- The empty set has at most `D` coordinates, so there is at least one such set. -/
 theorem card_filter_card_le_pos (D : ℕ) : 0 < #{S : Finset ι | #S ≤ D} :=

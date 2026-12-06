@@ -61,48 +61,6 @@ private theorem finrank_le_inf_ker_add_map {F M N : Type*} [Field F] [AddCommGro
     rw [← Submodule.map_comap_subtype, Submodule.finrank_map_subtype_eq]
   omega
 
-/-- Sets of at most `k` of `D` coordinates number at most `C(D + k, k)`: pad each set with
-`k - #T` of `k` extra coordinates. -/
-private theorem card_filter_card_le_le_choose (D k : ℕ) :
-    #{T : Finset (Fin D) | #T ≤ k} ≤ (D + k).choose k := by
-  classical
-  let pad : Finset (Fin D) → Finset (Fin (D + k)) := fun T =>
-    T.map (Fin.castAddEmb k) ∪ ({j : Fin k | j.val < k - #T} : Finset (Fin k)).map (Fin.natAddEmb D)
-  have hdisj (T : Finset (Fin D)) : Disjoint (T.map (Fin.castAddEmb k))
-      (({j : Fin k | j.val < k - #T} : Finset (Fin k)).map (Fin.natAddEmb D)) := by
-    rw [Finset.disjoint_left]
-    intro x hx hx'
-    obtain ⟨i, -, rfl⟩ := mem_map.mp hx
-    obtain ⟨j, -, hj⟩ := mem_map.mp hx'
-    have := congrArg Fin.val hj
-    simp only [Fin.natAddEmb_apply, Fin.val_natAdd, Fin.castAddEmb_apply, Fin.val_castAdd] at this
-    omega
-  have hcard_extra (T : Finset (Fin D)) (hT : #T ≤ k) :
-      #({j : Fin k | j.val < k - #T} : Finset (Fin k)) = k - #T := by
-    have : ({j : Fin k | j.val < k - #T} : Finset (Fin k)) =
-        (range (k - #T)).attachFin (fun i hi => by simp at hi; omega) := by
-      ext j; simp
-    rw [this, card_attachFin, card_range]
-  refine (card_le_card_of_injOn (t := powersetCard k (univ : Finset (Fin (D + k)))) pad
-    (fun T hT => ?_) (fun T hT T' hT' h => ?_)).trans (by simp)
-  · simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hT
-    rw [mem_coe, mem_powersetCard]
-    refine ⟨subset_univ _, ?_⟩
-    rw [card_union_of_disjoint (hdisj T), card_map, card_map, hcard_extra T hT]
-    omega
-  · -- The first `D` coordinates of `pad T` are `T`.
-    ext i
-    have key (U : Finset (Fin D)) : Fin.castAdd k i ∈ pad U ↔ i ∈ U := by
-      simp only [pad, mem_union, mem_map, Fin.castAddEmb_apply, Fin.natAddEmb_apply]
-      constructor
-      · rintro (⟨i', hi', he⟩ | ⟨j, -, he⟩)
-        · rwa [Fin.castAdd_inj.mp he] at hi'
-        · have := congrArg Fin.val he
-          simp only [Fin.val_natAdd, Fin.val_castAdd] at this
-          omega
-      · exact fun hi => Or.inl ⟨i, hi, rfl⟩
-    rw [← key T, ← key T', h]
-
 /-- The rank of a `ΠΣ` circuit is at most the number of variables. -/
 theorem PiSigma.rank_le_card {V : Type*} [Fintype V] (f : PiSigma V) :
     f.rank ≤ Fintype.card V := by
@@ -230,7 +188,12 @@ theorem exists_pigeonLinear_annihilator {m ℓ k : ℕ} (S : Finset (PiSigma (Fi
           Submodule.finrank_mono (Submodule.map_mono (hK.trans (pigeonLinear_le_lowDegree m ℓ k)))
       _ ≤ #{T : Finset (Fin (Fintype.card (Fin m × Fin ℓ) - f.rank)) | #T ≤ k} :=
           f.finrank_map_mulLeft_lowDegree_le k
-      _ ≤ c := card_filter_card_le_mono (by rw [hcardV]; have := hrank f hf; omega) k
+      _ ≤ c := by
+        refine card_filter_card_le_mono ?_ k
+        simp only [Fintype.card_fin]
+        rw [hcardV]
+        have := hrank f hf
+        omega
   -- Intersecting the kernels loses at most `c` dimensions per circuit.
   let Kt : Finset (PiSigma (Fin m × Fin ℓ)) → Submodule (ZMod 2) _ := fun T =>
     T.inf (fun f => LinearMap.ker (φ f)) ⊓ H
@@ -258,7 +221,8 @@ theorem exists_pigeonLinear_annihilator {m ℓ k : ℕ} (S : Finset (PiSigma (Fi
   have hmain := hKt S subset_rfl
   -- The dimension count leaves a nonzero vector.
   have hlt : #S * c < finrank (ZMod 2) H :=
-    (Nat.mul_le_mul_left _ (card_filter_card_le_le_choose D k)).trans_lt
+    (Nat.mul_le_mul_left _
+      (by simpa using card_filter_card_le_le_add_choose (ι := Fin D) k)).trans_lt
       (card_mul_choose_lt hℓ hm (choose_mul_pow_le_finrank_pigeonLinear m ℓ k) hS)
   have hne : Kt S ≠ ⊥ := by
     intro h
