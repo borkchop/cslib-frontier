@@ -9652,6 +9652,7 @@ public import CslibFrontier.Probability.PMF.BindCompare
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.BlockComputation.ScheduleReadRow
 public import CslibFrontier.Computability.Complexity.Classes.Constructible.UnaryClock
 public import CslibFrontier.DataStructure.ObliviousSequence
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.NetworkComplete
 public import CslibFrontier.Computability.PolyTime.ParityFactorEval
 public import CslibFrontier.Crypto.Protocols.MPC.OTCommitment.CompleteSender
 public import CslibFrontier.Algorithms.WordRAM.TrimmedYates.Instance
