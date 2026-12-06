@@ -5,7 +5,7 @@ Authors: Daniel M. Borkhus
 -/
 
 module
--- upstream: Mathlib (finrank form of `LinearMap.rank_map_add_rank_inf_ker`)
+-- upstream: candidate (Mathlib, finrank form of `LinearMap.rank_map_add_rank_inf_ker`)
 
 public import CslibFrontier.Init
 public import Mathlib.LinearAlgebra.Dimension.Finrank
