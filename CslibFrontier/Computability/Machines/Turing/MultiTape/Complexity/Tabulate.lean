@@ -30,7 +30,6 @@ polylogarithmic, and the workspace does not grow with `k`.
 ## Main results
 
 * `Turing.MultiTapeTM.ComputableInBigO.tabulate`.
-* `Turing.MultiTapeTM.ComputableInO.tabulate`: the charged `encList` form.
 -/
 
 public section
@@ -39,7 +38,7 @@ namespace Turing.MultiTapeTM
 
 open Cslib
 
-variable {P β : Type} {encP : P ↪ List Bool} {enc : β ↪ List Bool}
+variable {P : Type} {encP : P ↪ List Bool}
 
 /-- `k` steps of the counter `(p, i) ↦ (p, i + 1)` add `k` to the counter. -/
 theorem iterate_succ_snd {σ : Type*} (s : σ × ℕ) (k : ℕ) :
@@ -52,12 +51,6 @@ theorem iterate_succ_snd {σ : Type*} (s : σ × ℕ) (k : ℕ) :
     omega
 
 namespace Tabulate
-
-private theorem encList_flatMap {γ : Type*} (l : List γ) (g : γ → List β) :
-    encList enc (l.flatMap g) = (l.map fun x => encList enc (g x)).flatten := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => simp [List.flatMap_cons, encList_append, ih]
 
 private theorem length_encProd_le (p : P) {m n : ℕ} (h : m ≤ n) :
     (encProd encP encNat (p, m)).length ≤ 2 * ((encP p).length + Nat.size n + 1) := by
@@ -156,29 +149,5 @@ theorem ComputableInBigO.tabulate {emit : P × ℕ → List Bool}
     simp [Y]
   · rw [Nat.mul_assoc]
     exact Nat.mul_le_mul_left _ (by simpa using space_le M (Y x) (Y x ^ D) (hYD x))
-
-open Tabulate in
-/-- **Tabulating a polynomial-time callback**, with charged output: the `encList` form of
-`ComputableInBigO.tabulate`, within time and space `(k + 1) · Y ^ D`. -/
-theorem ComputableInO.tabulate {c : P × ℕ → List β}
-    (hc : ComputableInPolyTime c (encProd encP encNat) (encList enc)) :
-    ∃ D, ComputableInO
-      (fun q : (P × ℕ) × ℕ => (List.range q.2).flatMap fun r => c (q.1.1, q.1.2 + r))
-      (encProd (encProd encP encNat) encUnary) (encList enc)
-      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D)
-      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D) := by
-  obtain ⟨D, c₀, h⟩ := ComputableInBigO.tabulate
-    (hc.of_enc_eq (encD := encBits) (g := fun s => encList enc (c s)) fun _ => rfl) []
-  have hT : ComputableInBigO
-      (fun q : (P × ℕ) × ℕ =>
-        (List.range q.2).flatMap (fun r => encList enc (c (q.1.1, q.1.2 + r))) ++ [])
-      (encProd (encProd encP encNat) encUnary) encBits
-      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D)
-      (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D) :=
-    ⟨c₀, h.mono (fun _ => le_rfl) fun q => Nat.mul_le_mul_left _ (Nat.add_le_add_right
-      (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)) 1)⟩
-  refine ⟨D, (hT.with_output_bound ⟨c₀, fun q => h.length_le q⟩).of_enc_eq fun q => ?_⟩
-  rw [encList_flatMap]
-  simp [encBits_apply, List.flatMap_def]
 
 end Turing.MultiTapeTM
