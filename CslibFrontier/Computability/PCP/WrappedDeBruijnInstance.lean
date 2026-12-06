@@ -24,6 +24,10 @@ layer count to a power of two above five times the width; here both are paramete
 hypothesis shape of `Cslib.PCP.exists_wrappedDeBruijnColoringPolynomial`, whose `accepts`
 argument is exactly an instance's `accepts` when the instance has `orderOf g + 1` layers.
 
+Routing a circuit through the graph rests on the de Bruijn property proved here: from any word,
+the `k + 1` edge bits of a walk determine its endpoint, and every endpoint is reached by exactly
+one bit sequence. After `k + 1` steps the word is the starting word plus the reversed bits.
+
 Gate and wire constraints, permutation routing, the drawing of a CNF and its size bound remain
 open under #8457. Dinur's Lemma 8.3 ([Dinur2007], §8.2) also composes the resulting verifier
 with an assignment tester of polynomial size for polylogarithmic-bit alphabets. The library's
@@ -44,6 +48,8 @@ bit count, so that composition step needs a separate tester.
 * `Cslib.PCP.val_wrappedDeBruijnWalk_snd`: a walk of length `t` advances the layer by `t`.
 * `Cslib.PCP.wrappedDeBruijnWalk_fst`: after `k + 1` steps the word is the starting word plus
   the reversed bits.
+* `Cslib.PCP.existsUnique_wrappedDeBruijnWalk`: between two vertices `k + 1` layers apart there
+  is exactly one walk of length `k + 1`.
 
 ## References
 
@@ -150,4 +156,20 @@ theorem wrappedDeBruijnWalk_fst {k m : ℕ} (v : WrappedDeBruijnVertex k m)
   funext j
   rw [wrappedDeBruijnWalk_fst_apply le_rfl, dite_eq_left_of_eq_true (eq_true j.isLt), Pi.add_apply]
   congr 1 <;> congr 1 <;> simp [Fin.ext_iff, Fin.val_rev]
+/-- The de Bruijn routing property: between two vertices `k + 1` layers apart there is exactly
+one walk of length `k + 1`. -/
+theorem existsUnique_wrappedDeBruijnWalk {k m : ℕ} (v u : WrappedDeBruijnVertex k m)
+    (hu : (u.2 : ℕ) = (v.2 + (k + 1)) % (m + 1)) :
+    ∃! bits : Fin (k + 1) → ZMod 2, wrappedDeBruijnWalk v bits = u := by
+  refine ⟨fun i => u.1 i.rev - v.1 i.rev, ?_, fun bits hbits => ?_⟩
+  · refine Prod.ext ?_ ?_
+    · rw [wrappedDeBruijnWalk_fst]
+      funext j
+      simp
+    · rw [Fin.ext_iff, val_wrappedDeBruijnWalk_snd, hu]
+  · funext i
+    have h := congrFun (congrArg Prod.fst hbits) i.rev
+    rw [wrappedDeBruijnWalk_fst, Pi.add_apply, Fin.rev_rev] at h
+    rw [← h]
+    ring
 end Cslib.PCP
