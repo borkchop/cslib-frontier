@@ -19,9 +19,19 @@ For a binary linear code `C ≤ 𝔽₂ⁿ` and any real `λ`, the weight sum of
 dual code `C⊥ = orthogonal C`:
 `∑_{x ∈ C} λ ^ |x| = |C| · ∑_{z ∈ C⊥} ((1 + λ) / 2) ^ (n - |z|) · ((1 - λ) / 2) ^ |z|`
 (`Cslib.Code.sum_pow_hammingNorm_eq_card_mul_sum_orthogonal`), where `|x|` is the Hamming weight.
-This is the MacWilliams identity [MacWilliams1963] in the form of a one-variable weight
-enumerator; substituting `λ = y / x` and clearing denominators gives the familiar homogeneous form
-`W_C(x, y) = |C| / 2 ^ n · W_{C⊥}(x + y, x - y)` [MacWilliamsSloane1977, Chapter 5, Theorem 1].
+This is the binary case of the MacWilliams identity, evaluated at a real `λ`. It is Remark i
+after Theorem 1 of [MacWilliams1963, §I, p. 81] with `q = 2`. In the homogeneous weight
+enumerators `W_C(x, y) = ∑_{c ∈ C} x ^ (n - |c|) y ^ |c|`, Theorem 1 of
+[MacWilliamsSloane1977, §5.2, pp. 127–129, eq. (6)] (see also Problem 2 there) reads
+`W_{C⊥}(x, y) = |C|⁻¹ W_C(x + y, x - y)`. Swapping the code and its dual, which is harmless because
+`C⊥⊥ = C`, and using `|C⊥|⁻¹ = |C| / 2 ^ n`, this is
+`W_C(x, y) = |C| / 2 ^ n · W_{C⊥}(x + y, x - y)`. Our sum is `W_C(1, λ)`, and the identity reads
+`W_C(1, λ) = |C| · W_{C⊥}((1 + λ) / 2, (1 - λ) / 2)`.
+
+The homogeneous form is not formalized here. For `x ≠ 0`, substituting `λ = y / x` and multiplying
+by `x ^ n` gives it, since `W_C` and `W_{C⊥}` are homogeneous of degree `n`. For `x = 0` it follows
+because both sides are polynomials in `(x, y)` that agree wherever `x ≠ 0`, hence everywhere (by
+continuity, or by the identity theorem for polynomials).
 
 The proof is the standard Fourier argument. Pointwise, `λ ^ |x|` is a product of one-coordinate
 factors, and each factor `[b = 0] + λ [b ≠ 0]` expands in the two characters of `𝔽₂`, so
@@ -37,9 +47,9 @@ otherwise. As in `CslibFrontier/Foundations/Data/Code/CosetWeight.lean`, a binar
 ## References
 
 * [F. J. MacWilliams, *A theorem on the distribution of weights in a systematic code*]
-  [MacWilliams1963]
+  [MacWilliams1963], §I, Theorem 1 and Remark i, p. 81
 * [F. J. MacWilliams, N. J. A. Sloane, *The Theory of Error-Correcting Codes*]
-  [MacWilliamsSloane1977], Chapter 5
+  [MacWilliamsSloane1977], §5.2, Theorem 1, pp. 127–129, eq. (6) and Problem 2
 -/
 
 public section
@@ -112,7 +122,8 @@ private theorem prod_ite_eq_pow_mul_pow (a b : ℝ) (z : ι → ZMod 2) :
   congr 2
   omega
 
-/-- **The MacWilliams identity** [MacWilliams1963]. For a binary linear code `C ≤ 𝔽₂ⁿ` and any
+/-- **The MacWilliams identity** [MacWilliams1963, §I, Theorem 1, p. 81] [MacWilliamsSloane1977,
+§5.2, Theorem 1, pp. 127–129], evaluated at a real `λ`. For a binary linear code `C ≤ 𝔽₂ⁿ` and any
 real `λ`, `∑_{x ∈ C} λ ^ |x| = |C| · ∑_{z ∈ C⊥} ((1 + λ) / 2) ^ (n - |z|) · ((1 - λ) / 2) ^ |z|`,
 where `C⊥ = orthogonal C` is the dual code. -/
 theorem sum_pow_hammingNorm_eq_card_mul_sum_orthogonal (C : Submodule (ZMod 2) (ι → ZMod 2))
