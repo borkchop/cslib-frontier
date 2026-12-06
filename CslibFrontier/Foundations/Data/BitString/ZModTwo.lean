@@ -33,6 +33,8 @@ identifies `ZMod 2` with `Bool`; it equals Mathlib's `ZMod.ringEquivOfPrime`
 * `Cslib.BitString.bitVal_zmod_two_injective`, `Cslib.BitString.bitVal_zmod_two_surjective`:
   reading bits in `𝔽₂` via `bitVal (ZMod 2)` is bijective.
 * `Cslib.BitString.bitEquiv_symm_foldl_xor`: `bitEquiv.symm` turns a fold over `xor` into a sum.
+* `ZMod.two_eq_zero_or_one`, `ZMod.two_add_one_ne`, `ZMod.two_eq_add_one_of_ne`: the case
+  analysis on elements of `ZMod 2`, for rewriting and `rcases`.
 
 ## References
 
@@ -89,3 +91,22 @@ theorem bitEquiv_symm_foldl_xor (l : List Bool) :
   simp [List.sum_eq_foldl, Bool.add_eq_xor, Bool.zero_eq_false]
 
 end Cslib.BitString
+
+namespace ZMod
+
+/-- An element of `ZMod 2` is `0` or `1`. -/
+theorem two_eq_zero_or_one (x : ZMod 2) : x = 0 ∨ x = 1 := by
+  revert x
+  decide
+
+/-- Adding `1` changes an element of `ZMod 2`. -/
+theorem two_add_one_ne (x : ZMod 2) : x + 1 ≠ x := by
+  revert x
+  decide
+
+/-- Two different elements of `ZMod 2` differ by `1`. -/
+theorem two_eq_add_one_of_ne {x y : ZMod 2} (h : x ≠ y) : x = y + 1 := by
+  revert x y
+  decide
+
+end ZMod
