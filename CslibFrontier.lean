@@ -2411,6 +2411,7 @@ public import CslibFrontier.Foundations.Data.MvPolynomial.Bihomogeneous
 public import CslibFrontier.Logics.Propositional.Algebraic.IPS.ExtendedFrege
 public import CslibFrontier.Algorithms.WordRAM.ThreeSum.Decision.One9992
 public import CslibFrontier.Computability.PolyTime.CSP.Edge.Solver.Initialization
+public import CslibFrontier.Foundations.Data.Code.MacWilliams
 public import CslibFrontier.Crypto.Protocols.ProxySignature.Concrete
 public import CslibFrontier.Computability.Circuit.Arithmetic.VandermondeDictionary.CertifiedSources
 public import CslibFrontier.Logics.Propositional.CSP.Edge.Walk.Boundary
