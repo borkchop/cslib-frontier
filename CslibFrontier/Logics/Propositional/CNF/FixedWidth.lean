@@ -42,4 +42,20 @@ namespace Cslib.Logic.PL
 
 open Cslib.Encoding Turing.MultiTapeTM
 
+/-- **Shifted clauses have fixed width.** If every variable of `c` is below `2 ^ w`, then after
+shifting the variables by `2 ^ w` each literal encodes to `4 * w + 9` bits. -/
+theorem length_encClause_relabel_add_two_pow {w : ℕ} (c : Clause ℕ)
+    (hc : ∀ l ∈ c, l.1 < 2 ^ w) :
+    (encClause encNat (c.relabel (· + 2 ^ w))).length = c.length * (4 * w + 9) := by
+  induction c with
+  | nil => simp [Clause.relabel]
+  | cons l c ih =>
+    have e : (encNat (l.1 + 2 ^ w)).length = w + 1 :=
+      (Nat.size_eq_bits_len _).trans (Nat.size_add_two_pow (hc l (by simp)))
+    have ih' := ih fun l' hl' => hc l' (by simp [hl'])
+    simp only [Clause.relabel, List.map_cons, encClause] at ih' ⊢
+    rw [encList_cons, List.length_append, length_delimit, length_encProd, ih']
+    simp only [Prod.map_fst, e, Turing.MultiTapeTM.encBool_apply, List.length_cons, List.length_nil]
+    ring
+
 end Cslib.Logic.PL
