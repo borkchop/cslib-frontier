@@ -153,6 +153,7 @@ public import CslibFrontier.Computability.Probabilistic.Oracle.Time
 public import CslibFrontier.Computability.WordRAM.ListArray
 public import CslibFrontier.Foundations.Data.BitString.DeltaMatroid.Operations
 public import CslibFrontier.Computability.Circuit.Arithmetic.Dictionary
+public import CslibFrontier.Foundations.BooleanAnalysis.ParityLaw
 public import CslibFrontier.Foundations.Data.Finset.Quotient
 public import CslibFrontier.Logics.FirstOrder.Ordered.Basic
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.UCSymmetricAE
