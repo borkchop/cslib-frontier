@@ -11,6 +11,7 @@ public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Si
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 public import Mathlib.Data.Fintype.Pi
 public import Mathlib.LinearAlgebra.Matrix.Rank
+import CslibFrontier.Foundations.Data.BitString.ZModTwo
 import CslibFrontier.Foundations.LinearAlgebra.FinrankMap
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Algebra.CharP.Two
@@ -55,21 +56,9 @@ variable {V : Type*} [Fintype V] [DecidableEq V]
 /-- The bits of a point of the cube, read as a vector over `𝔽₂`. -/
 def bits (x : V → Bool) : V → ZMod 2 := fun v => bitVal (ZMod 2) (x v)
 
-/-- An element of `𝔽₂` read back as a bit. -/
-private def toBit (c : ZMod 2) : Bool := decide (c = 1)
-
-private theorem bitVal_toBit : ∀ c : ZMod 2, bitVal (ZMod 2) (toBit c) = c := by
-  unfold bitVal toBit; decide
-
-private theorem toBit_bitVal : ∀ b : Bool, toBit (bitVal (ZMod 2) b) = b := by
-  unfold bitVal toBit; decide
-
 omit [Fintype V] [DecidableEq V] in
 private theorem bits_injective : Function.Injective (bits (V := V)) :=
-    fun x y h => funext fun v => by
-  have := congrFun h v
-  simp only [bits] at this
-  rw [← toBit_bitVal (x v), this, toBit_bitVal]
+  fun _ _ h => funext fun v => bitVal_zmod_two_injective (congrFun h v)
 
 /-- The linear part of an affine form, as a vector over `𝔽₂`. -/
 def AffineForm.row (L : AffineForm V) : V → ZMod 2 := fun v => if v ∈ L.support then 1 else 0
@@ -201,10 +190,10 @@ theorem PiSigma.finrank_map_mulLeft_lowDegree_le (f : PiSigma V) (k : ℕ) :
   let bK := Module.finBasis (ZMod 2) Kr
   -- The affine parametrisation of `{f = 1}` by the cube of dimension `d`.
   let φ : (Fin d → Bool) → V → Bool := fun z v =>
-    toBit (bits a v + ∑ i, bitVal (ZMod 2) (z i) * (bK i : V → ZMod 2) v)
+    bitEquiv (bits a v + ∑ i, bitVal (ZMod 2) (z i) * (bK i : V → ZMod 2) v)
   have hbitsφ (z : Fin d → Bool) (v : V) :
       bits (φ z) v = bits a v + ∑ i, bitVal (ZMod 2) (z i) * (bK i : V → ZMod 2) v := by
-    simp only [bits, φ, bitVal_toBit]
+    simp only [bits, φ, ← bitEquiv_symm_apply, RingEquiv.symm_apply_apply]
   -- Every point of `{f = 1}` is reached.
   have hsurj (x : V → Bool) (hx : f.eval x ≠ 0) : ∃ z, φ z = x := by
     have hx1 := eq_one_of_ne_zero _ hx
@@ -212,9 +201,9 @@ theorem PiSigma.finrank_map_mulLeft_lowDegree_le (f : PiSigma V) (k : ℕ) :
       rw [hKr, LinearMap.mem_ker, map_sub, Matrix.mulVecLin_apply, Matrix.mulVecLin_apply,
         (PiSigma.eval_eq_one_iff f x).mp hx1, (PiSigma.eval_eq_one_iff f a).mp ha1, sub_self]
     let w : Kr := ⟨bits x - bits a, hmem⟩
-    refine ⟨fun i => toBit (bK.repr w i), bits_injective (funext fun v => ?_)⟩
+    refine ⟨fun i => bitEquiv (bK.repr w i), bits_injective (funext fun v => ?_)⟩
     rw [hbitsφ]
-    simp only [bitVal_toBit]
+    simp only [← bitEquiv_symm_apply, RingEquiv.symm_apply_apply]
     have hsum := congrArg (fun u : Kr => (u : V → ZMod 2) v) (bK.sum_repr w)
     simp only [Submodule.coe_sum, Submodule.coe_smul, Finset.sum_apply, Pi.smul_apply,
       smul_eq_mul] at hsum
