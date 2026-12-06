@@ -104,8 +104,9 @@ private theorem card_filter_card_le_le_choose (D k : ℕ) :
     rw [← key T, ← key T', h]
 
 /-- The rank of a `ΠΣ` circuit is at most the number of variables. -/
-theorem PiSigma.rank_le_card {V : Type*} [Fintype V] [DecidableEq V] (f : PiSigma V) :
+theorem PiSigma.rank_le_card {V : Type*} [Fintype V] (f : PiSigma V) :
     f.rank ≤ Fintype.card V := by
+  classical
   have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
   by_cases hf : f.eval = 0
   · simp [PiSigma.rank, hf]
