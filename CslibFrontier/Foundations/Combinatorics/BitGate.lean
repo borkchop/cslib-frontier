@@ -109,4 +109,125 @@ theorem bitGate_bitGate {i : Fin n} {h : (Fin n → ZMod 2) → ZMod 2}
   rw [bitGate, hb, bitGate, Function.update_idem, Function.update_self, add_assoc,
     CharTwo.add_self_eq_zero, add_zero, Function.update_eq_self]
 
+private theorem zmod2_add_one_ne (x : ZMod 2) : x + 1 ≠ x := by
+  revert x; decide
+
+/-- **The looping coloring** ([Benes1964], [Waksman1968]). For every permutation `π` of words
+and every bit `i`, some coloring differs on each input pair `{w, flipBit i w}` and on each output
+pair `{π w, flipBit i (π w)}`, pulled back along `π`. The coloring comes from a perfect matching
+between input pairs and output pairs, given by Hall's marriage theorem ([Hall1935]). -/
+theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
+    ∃ c : (Fin n → ZMod 2) → ZMod 2,
+      (∀ w, c (flipBit i w) ≠ c w) ∧ (∀ w, c (π.symm (flipBit i (π w))) ≠ c w) := by
+  classical
+  -- Pairs are named by their member with bit `i` equal to zero.
+  let P := {w : Fin n → ZMod 2 // w i = 0}
+  let z : (Fin n → ZMod 2) → P := fun w => ⟨Function.update w i 0, by simp⟩
+  let r : P → P → Prop := fun p q => ∃ e : ZMod 2, z (π (Function.update p.val i e)) = q
+  have hz_flip : ∀ w, z (flipBit i w) = z w := fun w => by
+    simp [z, flipBit, Function.update_idem]
+  have hupd_z : ∀ w, Function.update (z w).val i (w i) = w := fun w => by
+    simp [z, Function.update_idem, Function.update_eq_self]
+  have hz_upd : ∀ (p : P) e, z (Function.update p.val i e) = p := fun p e => by
+    apply Subtype.ext
+    funext j
+    by_cases hj : j = i
+    · subst hj; simp [z, p.property]
+    · simp [z, hj]
+  have hall :
+      ∀ A : Finset P, A.card ≤ (Finset.univ.filter fun q => ∃ p ∈ A, r p q).card := by
+    intro A
+    set N := Finset.univ.filter fun q => ∃ p ∈ A, r p q
+    let T : Finset (Fin n → ZMod 2) :=
+      (N ×ˢ (Finset.univ : Finset (ZMod 2))).image fun qe => Function.update qe.fst.val i qe.snd
+    have h1 : (A ×ˢ (Finset.univ : Finset (ZMod 2))).card ≤ T.card := by
+      refine Finset.card_le_card_of_injOn (fun pe => π (Function.update pe.fst.val i pe.snd))
+        ?_ ?_
+      · intro pe hpe
+        simp only [Finset.coe_product, Set.mem_prod, Finset.mem_coe] at hpe
+        simp only [T, Finset.coe_image, Set.mem_image, Finset.mem_coe, Finset.mem_product,
+          Finset.mem_univ, and_true, Prod.exists]
+        refine ⟨z (π (Function.update pe.fst.val i pe.snd)),
+          π (Function.update pe.fst.val i pe.snd) i, ?_, hupd_z _⟩
+        simp only [N, Finset.mem_filter, Finset.mem_univ, true_and]
+        exact ⟨pe.fst, hpe.left, pe.snd, rfl⟩
+      · intro pe _ pe' _ h
+        have h' := π.injective h
+        have he : pe.snd = pe'.snd := by
+          simpa using congrFun h' i
+        have hp : pe.fst = pe'.fst := by
+          have := congrArg z h'
+          rwa [hz_upd, hz_upd] at this
+        exact Prod.ext hp he
+    have h2 : T.card ≤ (N ×ˢ (Finset.univ : Finset (ZMod 2))).card := Finset.card_image_le
+    simp only [Finset.card_product] at h1 h2
+    have := h1.trans h2
+    exact Nat.le_of_mul_le_mul_right this (by simp)
+  obtain ⟨f, hf, hfr⟩ := (Fintype.all_card_le_filter_rel_iff_exists_injective r).mp hall
+  have hfb : Function.Bijective f := (Fintype.bijective_iff_injective_and_card f).mpr ⟨hf, rfl⟩
+  choose e he using hfr
+  -- The chosen member of each input pair gets color `0`, the other gets color `1`.
+  let c : (Fin n → ZMod 2) → ZMod 2 := fun w => w i + e (z w)
+  have hc0 : ∀ w, c w = 0 ↔ w i = e (z w) := fun w => CharTwo.add_eq_zero
+  have hmatch : ∀ x, c x = 0 → f (z x) = z (π x) := by
+    intro x hx
+    rw [← he (z x), ← (hc0 x).mp hx, hupd_z]
+  refine ⟨c, fun w => ?_, fun w => ?_⟩
+  · change (flipBit i w) i + e (z (flipBit i w)) ≠ w i + e (z w)
+    rw [hz_flip]
+    simp only [flipBit, Function.update_self]
+    generalize w i = a
+    generalize e (z w) = b
+    revert a b
+    decide
+  · -- In the output pair of `π w`, exactly the matched member has color `0`.
+    set v := π.symm (flipBit i (π w)) with hv
+    have hπv : π v = flipBit i (π w) := by rw [hv, Equiv.apply_symm_apply]
+    have hzv : z (π v) = z (π w) := by rw [hπv, hz_flip]
+    have hvw : v ≠ w := by
+      intro h
+      have h1 : flipBit i (π w) = π w := hπv.symm.trans (congrArg π h)
+      have := congrFun h1 i
+      simp only [flipBit, Function.update_self] at this
+      exact zmod2_add_one_ne _ this
+    have key : ∀ x y, z (π x) = z (π y) → c x = 0 → c y = 0 → x = y := by
+      intro x y hxy hx hy
+      have hzxy : z x = z y := hf ((hmatch x hx).trans (hxy.trans (hmatch y hy).symm))
+      rw [← hupd_z x, ← hupd_z y, (hc0 x).mp hx, (hc0 y).mp hy, hzxy]
+    -- The two members of an output pair are `π w` and `π v`.
+    have hpair : ∀ x, z (π x) = z (π w) → x = w ∨ x = v := by
+      intro x hx
+      rcases zmod2_eq_zero_or_eq_one ((π x) i + (π w) i) with h | h
+      · left
+        apply π.injective
+        have hxi : (π x) i = (π w) i := CharTwo.add_eq_zero.mp h
+        calc π x = Function.update (z (π x)).val i ((π x) i) := (hupd_z _).symm
+          _ = Function.update (z (π w)).val i ((π w) i) := by rw [hx, hxi]
+          _ = π w := hupd_z _
+      · right
+        apply π.injective
+        have hxi : (π x) i = (π w) i + 1 := by
+          generalize (π x) i = a at h ⊢
+          generalize (π w) i = b at h ⊢
+          revert a b
+          decide
+        rw [hπv]
+        calc π x = Function.update (z (π x)).val i ((π x) i) := (hupd_z _).symm
+          _ = Function.update (Function.update (π w) i 0) i ((π w) i + 1) := by
+            rw [hx, hxi]
+          _ = flipBit i (π w) := by rw [Function.update_idem]; rfl
+    rcases zmod2_eq_zero_or_eq_one (c w) with hw | hw
+    · intro h
+      exact hvw (key v w hzv (h.trans hw) hw)
+    · -- The matched member of the pair is not `w`, so it is `v`.
+      obtain ⟨p, hp⟩ := hfb.surjective (z (π w))
+      have hm : z (π (Function.update p.val i (e p))) = z (π w) := (he p).trans hp
+      have hmc : c (Function.update p.val i (e p)) = 0 := by
+        rw [hc0, hz_upd, Function.update_self]
+      rcases hpair _ hm with h | h
+      · rw [h, hw] at hmc
+        exact absurd hmc one_ne_zero
+      · rw [← h, hmc, hw]
+        exact zero_ne_one
+
 end Cslib
