@@ -24,8 +24,8 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime
 time, the word `emit (p, lo) ++ emit (p, lo + 1) ++ ⋯ ++ emit (p, lo + k - 1) ++ finish` is
 computable within time `(k + 1) · Y ^ D` and workspace `Y ^ D`, where `Y = |p| + log (lo + k) + 1`
 and `D` depends only on `emit`. The count `k` is given in unary; each block is written to the output
-once and never copied, so the cost is quasi-linear in the number of blocks when `|p|` is
-polylogarithmic, and the workspace does not grow with `k`.
+once and never copied, so the cost is quasi-linear in the number of blocks when `|p|` and
+`log lo` are polylogarithmic, and the workspace does not grow with `k`.
 
 ## Main results
 
