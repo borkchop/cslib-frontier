@@ -4,6 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Erik Demaine, Daniel M. Borkhus
 -/
 
+module
+-- upstream: local-only (tests)
+
 import CslibFrontier.Computability.PCP.WrappedDeBruijnColoring
 
 /-! Checked clients for wrapped de Bruijn coloring instances and their unique walks. -/
