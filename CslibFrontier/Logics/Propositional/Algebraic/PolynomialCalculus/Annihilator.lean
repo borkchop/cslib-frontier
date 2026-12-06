@@ -44,7 +44,7 @@ Unlike the paper, no hypothesis `1 ≤ k ≤ m` is needed: when no circuit of ra
   Definition 3.4 and Lemma 3.6 (pp. 21–22).
 -/
 
-@[expose] public section
+public section
 
 namespace Cslib.Logic.PL.SemanticPC
 
