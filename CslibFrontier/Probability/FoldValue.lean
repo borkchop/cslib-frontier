@@ -112,6 +112,18 @@ theorem foldl_ofFn_sup_span_singleton (m : ℕ) (S : Submodule K V) (ω : Fin m 
       exact congrArg Set.range (Fin.cons_self_tail ω).symm
     rw [List.ofFn_succ, List.foldl_cons, ih, hr, Submodule.span_insert, sup_assoc]
 
+/-- **The law of the span of independent random vectors.** For vectors `ω_j` drawn independently
+with weights `Q j`, the weighted sum of any function `φ` of their span is the subspace recursion
+`foldValue (fun S v => S ⊔ K ∙ v) φ Q m ⊥`. Taking `φ` the indicator of a dimension gives the rank
+law of a random matrix with independent columns. -/
+theorem sum_prod_mul_span_range_eq_foldValue [Fintype V] (φ : Submodule K V → ℝ) (m : ℕ)
+    (Q : ℕ → V → ℝ) :
+    ∑ ω : Fin m → V, (∏ j : Fin m, Q j (ω j)) * φ (Submodule.span K (Set.range ω)) =
+      foldValue (fun S v => S ⊔ K ∙ v) φ Q m ⊥ := by
+  rw [← sum_prod_mul_foldl_ofFn_eq_foldValue]
+  refine Finset.sum_congr rfl fun ω _ => ?_
+  rw [foldl_ofFn_sup_span_singleton, bot_sup_eq]
+
 end Span
 
 end Cslib.Probability
