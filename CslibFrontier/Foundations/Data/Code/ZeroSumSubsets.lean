@@ -27,8 +27,7 @@ Fourier formula:
 `𝔼 #{a | ∑_{k ∈ a} s_k = 0} = 2 ^ (-n) ∑_φ ∏_k (1 + ν̂_k(φ))`, where
 `ν̂_k(φ) = ∑_v ν_k(v) (-1) ^ (φ ⬝ᵥ v)` is the Fourier transform (bias) of `ν_k` at `φ`
 (`Cslib.Code.sum_prod_mul_card_filter_sum_eq_zero`). For identically distributed vectors with
-law `μ` the product is `(1 + μ̂(φ)) ^ |κ|`
-(`Cslib.Code.sum_prod_mul_card_filter_sum_eq_zero_of_eq`).
+law `μ`, take `ν_k = μ` for every `k`; the product is then `(1 + μ̂(φ)) ^ |κ|`.
 
 The proof writes the indicator of `∑_{k ∈ a} s_k = 0` with character orthogonality
 (`Matrix.sum_neg_one_pow_val_dotProduct`), factors each character over the independent vectors,
@@ -42,7 +41,6 @@ field the expected kernel size is `Cslib.Probability.expect_card_ker_mulVecLin`.
 ## Main results
 
 * `Cslib.Code.sum_prod_mul_card_filter_sum_eq_zero`: the Fourier formula for independent vectors.
-* `Cslib.Code.sum_prod_mul_card_filter_sum_eq_zero_of_eq`: the identically distributed case.
 -/
 
 public section
@@ -110,17 +108,5 @@ theorem sum_prod_mul_card_filter_sum_eq_zero (ν : κ → (ι → ZMod 2) → �
   rw [← Finset.sum_div]
   congr 1
   exact sum_prod_mul_prod_ite ν hν φ a
-
-/-- **Expected number of zero-sum subsets, identically distributed vectors.** For independent
-random vectors `s_k ∈ 𝔽₂ⁿ`, `k ∈ κ`, all with law `μ`, the expected number of subsets with sum
-zero is `2 ^ (-n) ∑_φ (1 + μ̂(φ)) ^ |κ|`. -/
-theorem sum_prod_mul_card_filter_sum_eq_zero_of_eq (μ : (ι → ZMod 2) → ℝ)
-    (hμ : ∑ v, μ v = 1) :
-    ∑ s : κ → ι → ZMod 2, (∏ k, μ (s k)) *
-        ((univ.filter fun a : Finset κ => ∑ k ∈ a, s k = 0).card : ℝ) =
-      (∑ φ : ι → ZMod 2, (1 + ∑ v, μ v * (-1 : ℝ) ^ (φ ⬝ᵥ v).val) ^ Fintype.card κ) /
-        2 ^ Fintype.card ι := by
-  rw [sum_prod_mul_card_filter_sum_eq_zero (fun _ => μ) (fun _ => hμ)]
-  simp only [Finset.prod_const, Finset.card_univ]
 
 end Cslib.Code

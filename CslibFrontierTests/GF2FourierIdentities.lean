@@ -44,8 +44,8 @@ example {ι : Type*} [Fintype ι] [DecidableEq ι] (lam : ℝ) :
 example (m n : ℕ) :
     ∑ s : Fin m → Fin n → ZMod 2, (∏ k, (if s k = 0 then (1 : ℝ) else 0)) *
         ((univ.filter fun a : Finset (Fin m) => ∑ k ∈ a, s k = 0).card : ℝ) = 2 ^ m := by
-  rw [sum_prod_mul_card_filter_sum_eq_zero_of_eq (κ := Fin m)
-    (fun v : Fin n → ZMod 2 => if v = 0 then (1 : ℝ) else 0) (by simp)]
+  rw [sum_prod_mul_card_filter_sum_eq_zero (fun _ : Fin m => fun v : Fin n → ZMod 2 =>
+    if v = 0 then (1 : ℝ) else 0) (by simp)]
   simp only [ite_mul, one_mul, zero_mul, sum_ite_eq', mem_univ, ↓reduceIte, dotProduct_zero,
     Fintype.card_fin, sum_const, card_univ, Fintype.card_pi, ZMod.card, prod_const, nsmul_eq_mul,
     Nat.cast_pow, Nat.cast_ofNat, ne_eq, pow_eq_zero_iff', OfNat.ofNat_ne_zero, false_and,
