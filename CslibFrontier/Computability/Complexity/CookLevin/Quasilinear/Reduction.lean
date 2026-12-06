@@ -190,7 +190,7 @@ public theorem exists_polySuccinctReduction {H : Set (List Bool)}
   set D := machineData ntm with hD
   obtain ⟨c, hc⟩ := Layout.exists_addressBits_le k (stWidth State) κ D.pairs.length
   obtain ⟨c', hc'⟩ := Layout.exists_variableBits_le k (stWidth State) κ D.pairs.length
-  have hfits : ∀ n, D.Fits (layoutOf k State κ n) := fun n => machineData_fits ntm κ n
+  have hfits : ∀ n, D.Fits (layoutOf k State κ n) := fun n => machineData_fits ntm n (n + κ)
   have htime : ∀ n, c₁ * 2 ^ n + c₂ < (layoutOf k State κ n).N := by
     intro n
     change c₁ * 2 ^ n + c₂ < 2 ^ (n + κ + 1)
@@ -221,6 +221,7 @@ public theorem exists_polySuccinctReduction {H : Set (List Bool)}
       rw [hmem]
       change ntm.Accepts x ↔ (Layout.formula (layoutOf k State κ x.length) D x).Satisfiable
       rw [Layout.satisfiable_formula_iff _ _ _ (hfits _)]
-      exact (Layout.sat_iff_accepts hrun (htime x.length)).symm }⟩
+      exact (Layout.sat_iff_accepts (Layout.layoutOf_room κ).1 (Layout.layoutOf_room κ).2 hrun
+        (htime x.length)).symm }⟩
 
 end Cslib.Complexity.CookLevin.Quasilinear

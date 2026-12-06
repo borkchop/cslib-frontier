@@ -108,19 +108,19 @@ end Layout
 
 section Machine
 
-variable {k : ℕ} {State : Type} [Fintype State] {ntm : MultiTapeNTM k Bool State} {κ : ℕ}
+variable {k : ℕ} {State : Type} [Fintype State] {ntm : MultiTapeNTM k Bool State} {τ₀ : ℕ}
   {x : List Bool}
 
-local notation "Λ" => layoutOf k State κ x.length
+local notation "Λ" => layoutT k State x.length τ₀
 local notation "D" => machineData ntm
 
 namespace Layout
 
 /-- **A valid sequence of records gives a satisfying assignment.** -/
-theorem exists_sat_of_valid {R : ℕ → StepRecord k State}
-    (hR : StepRecord.Valid ntm x (layoutOf k State κ x.length).N R) :
+theorem exists_sat_of_valid (hI : x.length + 2 < 2 ^ (Λ).I) (hnN : x.length + 2 ≤ (Λ).N)
+    {R : ℕ → StepRecord k State} (hR : StepRecord.Valid ntm x (Λ).N R) :
     ∃ σ : ℕ → Bool, (Λ).Sat D x σ := by
-  have hD := machineData_fits ntm κ x.length
+  have hD := machineData_fits ntm x.length τ₀
   obtain ⟨σ, hσ1, hσ2⟩ := exists_extension ((Λ).σ₀ x R) ((Λ).dfnOf D x) id
     fun v g h => (Λ).dfnOf_spec D x hD h
   have hσ : ∀ v < (Λ).AUX, σ v = (Λ).σ₀ x R v := fun v hv => hσ1 v ((Λ).dfnOf_eq_none D x hv)
@@ -130,15 +130,28 @@ theorem exists_sat_of_valid {R : ℕ → StepRecord k State}
   rcases List.mem_append.1 hg with hg | hg
   · exact hdefs g hg
   · exact ((Λ).forall_famCons_iff D x σ fam inst hdefs fun _ => ⟨σ_vTT hσ, σ_vFF hσ⟩).2
-      (meaning_of_valid hR hσ hinst) g hg
+      (meaning_of_valid hR hσ hI hnN hinst) g hg
 
 /-- **The quasilinear formula is satisfiable exactly when the machine accepts**, for a machine
 running within fewer than `N` steps. -/
-theorem sat_iff_accepts {T : ℕ} (hT : ntm.RunsInTime x T) (hTN : T < (Λ).N) :
+theorem sat_iff_accepts (hI : x.length + 2 < 2 ^ (Λ).I) (hnN : x.length + 2 ≤ (Λ).N) {T : ℕ}
+    (hT : ntm.RunsInTime x T) (hTN : T < (Λ).N) :
     (∃ σ : ℕ → Bool, (Λ).Sat D x σ) ↔ ntm.Accepts x :=
-  ⟨fun ⟨_, h⟩ => accepts_of_sat h, fun hacc => by
+  ⟨fun ⟨_, h⟩ => accepts_of_sat hI hnN h, fun hacc => by
     obtain ⟨R, hR⟩ := StepRecord.exists_valid_of_accepts hT hTN hacc
-    exact exists_sat_of_valid hR⟩
+    exact exists_sat_of_valid hI hnN hR⟩
+
+/-- The exponential-time layout has room for the input. -/
+theorem layoutOf_room (κ : ℕ) :
+    x.length + 2 < 2 ^ (layoutOf k State κ x.length).I ∧
+      x.length + 2 ≤ (layoutOf k State κ x.length).N := by
+  have h : x.length + 1 < 2 ^ (x.length + 1) := Nat.lt_two_pow_self
+  have h2 : 2 ^ (x.length + 1) ≤ 2 ^ (x.length + κ + 1) :=
+    Nat.pow_le_pow_right (by norm_num) (by omega)
+  have h3 : 2 ^ (x.length + κ + 1 + 2) = 4 * 2 ^ (x.length + κ + 1) := by
+    rw [pow_add]; ring
+  exact ⟨by change _ < 2 ^ (x.length + κ + 1 + 2); omega,
+    by change _ ≤ 2 ^ (x.length + κ + 1); omega⟩
 
 end Layout
 

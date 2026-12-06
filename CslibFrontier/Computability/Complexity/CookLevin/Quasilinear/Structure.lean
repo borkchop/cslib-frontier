@@ -541,8 +541,8 @@ end Layout
 
 /-- The data read from a machine fits the layout of the machine. -/
 theorem machineData_fits {k : ℕ} {State : Type} [Fintype State]
-    (ntm : Turing.MultiTapeNTM k Bool State) (κ n : ℕ) :
-    (machineData ntm).Fits (layoutOf k State κ n) where
+    (ntm : Turing.MultiTapeNTM k Bool State) (n τ₀ : ℕ) :
+    (machineData ntm).Fits (layoutT k State n τ₀) where
   q0 := by
     change ((List.range (stWidth State)).map _).length = stWidth State
     simp
