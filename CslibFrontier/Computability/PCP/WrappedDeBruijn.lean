@@ -911,7 +911,11 @@ theorem wrappedDeBruijnEmbedding_evaluationDomain {p q : (ZMod 2)[X]}
 The successor uses one of sixteen shifts because the clock includes zero. This repairs
 the count of distinct nonzero clock powers in [BenSassonSudan2008], Propositions 5.10–5.11.
 The target quotient need not be a field, and callers supply a primitive clock root
-when they need all elements of the smaller field as layer labels. -/
+when they need all elements of the smaller field as layer labels.
+The left side embeds `wrappedDeBruijnSuccessor b (w, i)`. Induction on the walk would give a
+polynomial-side form of `wrappedDeBruijnWalk`: the embedded endpoint is the starting point
+times a power of the root, plus a combination of the shifts along the way. It is not stated
+here. -/
 theorem wrappedDeBruijnEmbedding_step {p q : (ZMod 2)[X]} [Fact (Irreducible p)]
     (g : (AdjoinRoot p)ˣ) (hg : (g : AdjoinRoot p) = AdjoinRoot.root p)
     {k : ℕ} (w : Fin (k + 1) → ZMod 2) (i : Fin (orderOf g + 1)) (b : ZMod 2) :
