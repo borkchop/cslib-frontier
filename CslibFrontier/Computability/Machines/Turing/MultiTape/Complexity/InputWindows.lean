@@ -20,7 +20,9 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime
 position `0` and a blank after it: window `m` holds the cells `2 m` and `2 m + 1`
 (`getElem_inputWindows`), where cell `p` is `bitAt x p`, which is `none` at `0` and past the input
 and `x[p - 1]` otherwise. A formula generator that reads the input two cells at a time streams
-these windows to `ComputableInO.streamBlocks`.
+these windows to `ComputableInO.streamBlocks`. Only the `(n + 2) / 2` windows that touch the input
+are listed; the all-blank windows past them are not missing, but are emitted by the generator's
+blank tail segment (`ComputableInO.tabulate`), which avoids the cubic bound of `List.replicate`.
 
 ## Main definitions
 
