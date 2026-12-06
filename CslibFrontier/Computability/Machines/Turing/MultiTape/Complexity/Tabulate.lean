@@ -7,7 +7,7 @@ Authors: Samuel Schlesinger, Daniel M. Borkhus
 module
 -- upstream: candidate
 
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO.Bounds
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.PolyTime
 public import Cslib.Computability.Encoding.Basic
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.List
