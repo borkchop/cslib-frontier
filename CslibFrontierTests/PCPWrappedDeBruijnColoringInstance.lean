@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Erik Demaine, Daniel M. Borkhus
 -/
 
-import CslibFrontier.Computability.PCP.WrappedDeBruijnInstance
+import CslibFrontier.Computability.PCP.WrappedDeBruijnColoring
 
 /-! Checked clients for wrapped de Bruijn coloring instances and their unique walks. -/
 
-namespace CslibFrontierTests.PCPWrappedDeBruijnInstance
+namespace CslibFrontierTests.PCPWrappedDeBruijnColoringInstance
 
 open Cslib.PCP
 
@@ -69,4 +69,4 @@ example : ∀ w₀ w₁ w₂ b₀ b₁ b₂ c₀ c₁ c₂ : ZMod 2,
       b₀ = c₀ ∧ b₁ = c₁ ∧ b₂ = c₂ := by
   decide
 
-end CslibFrontierTests.PCPWrappedDeBruijnInstance
+end CslibFrontierTests.PCPWrappedDeBruijnColoringInstance

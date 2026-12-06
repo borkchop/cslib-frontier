@@ -29,6 +29,13 @@ queries: the identity, translation back to the vertex image, and sixteen success
 * `Cslib.PCP.exists_wrappedDeBruijnColoringPolynomial`: vanishing on the evaluation
   subspace characterizes colorings satisfying the given local constraints.
 
+## Main definitions
+
+* `Cslib.PCP.WrappedDeBruijnColoringInstance`: a width, a layer count and a local predicate
+  ([BenSassonSudan2008], Definition 5.7).
+* `Cslib.PCP.WrappedDeBruijnColoringInstance.Satisfiable`: some coloring meets every local
+  predicate.
+
 ## References
 
 * [E. Ben-Sasson and M. Sudan, *Short PCPs with Polylog Query Complexity*][BenSassonSudan2008],
@@ -38,6 +45,35 @@ queries: the identity, translation back to the vertex image, and sixteen success
 public section
 
 namespace Cslib.PCP
+
+/-- A wrapped de Bruijn coloring instance ([BenSassonSudan2008], Definition 5.7): words of width
+`width + 1`, `depth + 1` cyclic layers, and at each vertex a predicate on the vertex's color
+followed by the colors of its zero and one successors. -/
+structure WrappedDeBruijnColoringInstance (A : Type*) where
+  /-- Words have `width + 1` bits. -/
+  width : ℕ
+  /-- There are `depth + 1` cyclic layers. -/
+  depth : ℕ
+  /-- The local predicate at a vertex. -/
+  accepts : WrappedDeBruijnVertex width depth → (Fin 3 → A) → Prop
+
+namespace WrappedDeBruijnColoringInstance
+
+variable {A : Type*} (I : WrappedDeBruijnColoringInstance A)
+
+/-- The local predicate at `v` holds for `color`. -/
+@[expose]
+def Valid (color : WrappedDeBruijnVertex I.width I.depth → A)
+    (v : WrappedDeBruijnVertex I.width I.depth) : Prop :=
+  I.accepts v ![color v, color (wrappedDeBruijnSuccessor 0 v),
+    color (wrappedDeBruijnSuccessor 1 v)]
+
+/-- Some coloring satisfies the local predicate at every vertex. -/
+@[expose]
+def Satisfiable : Prop :=
+  ∃ color : WrappedDeBruijnVertex I.width I.depth → A, ∀ v, I.Valid color v
+
+end WrappedDeBruijnColoringInstance
 
 open Polynomial MvPolynomial
 
