@@ -53,21 +53,13 @@ open Finset Matrix
 
 variable {ι κ : Type*} [Fintype ι] [DecidableEq ι] [Fintype κ] [DecidableEq κ]
 
-/-- The sign of a sum in `𝔽₂` is the product of the signs. -/
-private theorem neg_one_pow_val_sum'' {α : Type*} (s : Finset α) (a : α → ZMod 2) :
-    (-1 : ℝ) ^ (∑ i ∈ s, a i).val = ∏ i ∈ s, (-1 : ℝ) ^ (a i).val := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s hi ih => rw [sum_insert hi, prod_insert hi, ZMod.neg_one_pow_val_add, ih]
-
 omit [DecidableEq ι] in
 /-- The character of a subset sum factors over the members of the subset. -/
 private theorem neg_one_pow_val_dotProduct_sum (φ : ι → ZMod 2) (s : κ → ι → ZMod 2)
     (a : Finset κ) :
     (-1 : ℝ) ^ (φ ⬝ᵥ ∑ k ∈ a, s k).val =
       ∏ k, if k ∈ a then (-1 : ℝ) ^ (φ ⬝ᵥ s k).val else 1 := by
-  rw [dotProduct_sum, neg_one_pow_val_sum'', Finset.prod_ite_mem, Finset.univ_inter]
+  rw [dotProduct_sum, ZMod.neg_one_pow_val_sum, Finset.prod_ite_mem, Finset.univ_inter]
 
 /-- Averaging the factored character of `a` over independent vectors gives the product of the
 Fourier coefficients of the laws in `a`. -/

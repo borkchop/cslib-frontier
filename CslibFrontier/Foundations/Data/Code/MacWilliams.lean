@@ -49,14 +49,6 @@ open Finset Matrix Cslib.BitString
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
-/-- The sign of a sum in `𝔽₂` is the product of the signs. -/
-private theorem neg_one_pow_val_sum' {α : Type*} (s : Finset α) (a : α → ZMod 2) :
-    (-1 : ℝ) ^ (∑ i ∈ s, a i).val = ∏ i ∈ s, (-1 : ℝ) ^ (a i).val := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s hi ih => rw [sum_insert hi, prod_insert hi, ZMod.neg_one_pow_val_add, ih]
-
 /-- The one-coordinate expansion `[b = 0] + λ [b ≠ 0] = ∑_c w(c) (-1) ^ (b c)`. -/
 private theorem ite_eq_sum_neg_one_pow (lam : ℝ) (b : ZMod 2) :
     (if b = 0 then (1 : ℝ) else lam) =
@@ -79,7 +71,7 @@ private theorem pow_hammingNorm_eq_sum (lam : ℝ) (x : ι → ZMod 2) :
   simp_rw [ite_eq_sum_neg_one_pow lam]
   rw [Finset.prod_univ_sum]
   refine Finset.sum_congr rfl fun z _ => ?_
-  rw [dotProduct, neg_one_pow_val_sum', ← Finset.prod_mul_distrib]
+  rw [dotProduct, ZMod.neg_one_pow_val_sum, ← Finset.prod_mul_distrib]
 
 /-- **Character sums over a binary linear code**: `∑_{x ∈ C} (-1) ^ (x ⬝ᵥ z)` is `|C|` when
 `z ∈ C⊥` and `0` otherwise. -/
