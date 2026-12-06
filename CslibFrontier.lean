@@ -1725,6 +1725,7 @@ public import CslibFrontier.Algorithms.WordRAM.Dijkstra.FibonacciStatement
 public import CslibFrontier.Tactic.WramOmega.Init
 public import CslibFrontier.Algorithms.Lean.StableMatching.Adachi
 public import CslibFrontier.Computability.WordRAM.Multiword.Digits
+public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Annihilator
 public import CslibFrontier.Languages.Electrical.ScatteringChecks
 public import CslibFrontier.Computability.WordRAM.Subroutine
 public import CslibFrontier.Crypto.Computational.ElGamal.KeyDerivation
@@ -4212,6 +4213,7 @@ public import CslibFrontier.DataStructure.Dictionary.WordRAM.SuccinctWhpFastOpPr
 public import CslibFrontier.Probability.IID.FunctionCollision
 public import CslibFrontier.Probability.HashStep
 public import CslibFrontier.Computability.Circuit.Arithmetic.Gradient
+public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.PigeonLinear
 public import CslibFrontier.Foundations.Data.BitString.BinaryOrder
 public import CslibFrontier.Probability.Conditioning
 public import CslibFrontier.Foundations.Computability.StateTransition.Steps
@@ -11872,6 +11874,7 @@ public import CslibFrontier.Crypto.Protocols.FRI.BatchJohnsonSoundness.Helpers
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.BlockComputation.QueryReplaySupplierChunkTable
 public import CslibFrontier.Foundations.FieldTheory.Finite.Trinomial
 public import CslibFrontier.DataStructure.Dictionary.WordRAM.ResizableSuccinct.Migration.Exec.Witness
+public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaRestriction
 public import CslibFrontier.Computability.Complexity.Classes.AverageCase.MildHardness
 public import CslibFrontier.Foundations.BooleanAnalysis.LowDegree.Dimension
 public import CslibFrontier.Foundations.Analysis.MvPolynomial.RelativeCandidateCoverage
@@ -12658,6 +12661,7 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.L
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.Degree.Option
 public import CslibFrontier.Languages.Imp.Compiler
 public import CslibFrontier.Crypto.Protocols.PIR.Block
+public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigma
 public import CslibFrontier.Computability.PCP.RegularConstraintGraph
 public import CslibFrontier.Computability.CellProbe.OfWordRAM
 public import CslibFrontier.Crypto.Computational.CollisionResistant.Birthday
