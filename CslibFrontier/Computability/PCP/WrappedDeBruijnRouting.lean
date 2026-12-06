@@ -38,6 +38,7 @@ as a coloring instance, the size bounds and an executable callback remain open u
 * `Cslib.PCP.eq_of_wrappedDeBruijnRoute_eq`: routes that start in one layer and meet within
   `depth` steps meet at the same step.
 * `Cslib.PCP.color_wrappedDeBruijnSuccessor_eq`: a wire passes its color one step.
+* `Cslib.PCP.color_wrappedDeBruijnRoute_eq`: a valid coloring is constant along a wired route.
 
 ## References
 
@@ -123,5 +124,21 @@ theorem color_wrappedDeBruijnSuccessor_eq {A : Type*} {k m : ℕ}
     exact h
   · simp only [one_ne_zero, ↓reduceIte, Fin.isValue, Matrix.cons_val, Matrix.cons_val_zero] at h
     exact h
+
+/-- Wire soundness: along a route whose vertices carry wires in the route's direction, a
+valid coloring is constant. -/
+theorem color_wrappedDeBruijnRoute_eq {A : Type*} {k m t : ℕ}
+    {wire : WrappedDeBruijnVertex k m → Option (ZMod 2)} {color : WrappedDeBruijnVertex k m → A}
+    {dir : WrappedDeBruijnVertex k m → ZMod 2} {v : WrappedDeBruijnVertex k m}
+    (hwire : ∀ s < t,
+      wire (wrappedDeBruijnRoute dir v s) = some (dir (wrappedDeBruijnRoute dir v s)))
+    (hvalid : ∀ s < t,
+      (wrappedDeBruijnWireInstance A k m wire).Valid color (wrappedDeBruijnRoute dir v s)) :
+    color (wrappedDeBruijnRoute dir v t) = color v := by
+  induction t with
+  | zero => rfl
+  | succ t ih =>
+    exact (color_wrappedDeBruijnSuccessor_eq (hvalid t (by omega)) (hwire t (by omega))).trans
+      (ih (fun s hs => hwire s (by omega)) (fun s hs => hvalid s (by omega)))
 
 end Cslib.PCP
