@@ -39,10 +39,13 @@ the wrapped de Bruijn graph, and routing every permutation remain open under #84
 * `Cslib.flipBit`: flip one bit of a word.
 * `Cslib.bitGate`: the single-target gate on bit `i` with a given control.
 * `Cslib.IsBitGate`: a map is a single-target gate on bit `i` whose control ignores bit `i`.
+* `Cslib.pairBase`: the name of the pair `{w, flipBit i w}`, the word with bit `i` cleared.
 
 ## Main results
 
 * `Cslib.bitGate_bitGate`: a gate whose control ignores its target bit is an involution.
+* `Cslib.eq_or_eq_flipBit_of_pairBase_eq`: words with the same pair name are equal or differ by
+  `flipBit i`.
 * `Cslib.exists_looping_coloring`: the looping two-coloring, from Hall's theorem.
 * `Cslib.exists_bitGate_split`: every permutation of words is a gate on bit `i`, then a bijection
   that keeps bit `i` and every bit the permutation keeps, then a gate on bit `i`.
@@ -107,6 +110,95 @@ theorem bitGate_bitGate {i : Fin n} {h : (Fin n → ZMod 2) → ZMod 2}
   rw [bitGate, hb, bitGate, Function.update_idem, Function.update_self, add_assoc,
     CharTwo.add_self_eq_zero, add_zero, Function.update_eq_self]
 
+/-- The word `w` with bit `i` cleared: the name of the pair `{w, flipBit i w}`. -/
+def pairBase (i : Fin n) (w : Fin n → ZMod 2) : Fin n → ZMod 2 :=
+  Function.update w i 0
+
+@[simp]
+theorem pairBase_flipBit (i : Fin n) (w : Fin n → ZMod 2) :
+    pairBase i (flipBit i w) = pairBase i w := by
+  simp [pairBase, flipBit, Function.update_idem]
+
+@[simp]
+theorem pairBase_apply_self (i : Fin n) (w : Fin n → ZMod 2) : pairBase i w i = 0 :=
+  Function.update_self _ _ _
+
+/-- Setting bit `i` of the pair name to `a` gives the member of the pair with bit `i` equal to
+`a`. -/
+theorem update_pairBase (i : Fin n) (w : Fin n → ZMod 2) (a : ZMod 2) :
+    Function.update (pairBase i w) i a = Function.update w i a :=
+  Function.update_idem _ _ _
+
+private theorem pairBase_update (i : Fin n) (w : Fin n → ZMod 2) (a : ZMod 2) :
+    pairBase i (Function.update w i a) = pairBase i w :=
+  Function.update_idem _ _ _
+
+/-- Words with the same pair name are equal or differ by flipping bit `i`. -/
+theorem eq_or_eq_flipBit_of_pairBase_eq {i : Fin n} {u v : Fin n → ZMod 2}
+    (h : pairBase i u = pairBase i v) : u = v ∨ u = flipBit i v := by
+  have hu : u = Function.update (pairBase i u) i (u i) := by
+    rw [update_pairBase, Function.update_eq_self]
+  by_cases hi : u i = v i
+  · left
+    rw [hu, h, update_pairBase, hi, Function.update_eq_self]
+  · right
+    rw [hu, h, update_pairBase, ZMod.two_eq_add_one_of_ne hi]
+    rfl
+
+/-- The pair names are the words with bit `i` equal to `0`. -/
+private abbrev PairBase (i : Fin n) : Type := {w : Fin n → ZMod 2 // w i = 0}
+
+private def toPairBase (i : Fin n) (w : Fin n → ZMod 2) : PairBase i :=
+  ⟨pairBase i w, pairBase_apply_self i w⟩
+
+private theorem update_toPairBase (i : Fin n) (w : Fin n → ZMod 2) :
+    Function.update (toPairBase i w).val i (w i) = w := by
+  rw [toPairBase, update_pairBase, Function.update_eq_self]
+
+private theorem toPairBase_update (i : Fin n) (p : PairBase i) (a : ZMod 2) :
+    toPairBase i (Function.update p.val i a) = p :=
+  Subtype.ext <| by
+    change pairBase i (Function.update p.val i a) = p.val
+    rw [pairBase_update]
+    exact Function.update_eq_iff.2 ⟨p.property.symm, fun _ _ => rfl⟩
+
+/-- **Hall's condition for the looping step.** Each input pair is matched with an output pair,
+and a member of the input pair that reaches the output pair. -/
+private theorem exists_pair_matching (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
+    ∃ e : PairBase i → ZMod 2, Function.Bijective fun p =>
+      toPairBase i (π (Function.update p.val i (e p))) := by
+  classical
+  let r : PairBase i → PairBase i → Prop := fun p q =>
+    ∃ a : ZMod 2, toPairBase i (π (Function.update p.val i a)) = q
+  have hall :
+      ∀ A : Finset (PairBase i),
+        A.card ≤ (Finset.univ.filter fun q => ∃ p ∈ A, r p q).card := by
+    intro A
+    set N := Finset.univ.filter fun q => ∃ p ∈ A, r p q
+    have h1 : (A ×ˢ (Finset.univ : Finset (ZMod 2))).card ≤
+        ((N ×ˢ (Finset.univ : Finset (ZMod 2))).image
+          fun qa => Function.update qa.fst.val i qa.snd).card := by
+      refine Finset.card_le_card_of_injOn (fun pa => π (Function.update pa.fst.val i pa.snd))
+        ?_ fun pa _ pa' _ h => ?_
+      · intro pa hpa
+        simp only [Finset.coe_product, Set.mem_prod, Finset.mem_coe] at hpa
+        simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe, Finset.mem_product,
+          Finset.mem_univ, and_true, Prod.exists]
+        refine ⟨toPairBase i (π (Function.update pa.fst.val i pa.snd)),
+          π (Function.update pa.fst.val i pa.snd) i, ?_, update_toPairBase _ _⟩
+        simp only [N, Finset.mem_filter, Finset.mem_univ, true_and]
+        exact ⟨pa.fst, hpa.left, pa.snd, rfl⟩
+      · have h' := π.injective h
+        refine Prod.ext ?_ (by simpa using congrFun h' i)
+        simpa [toPairBase_update] using congrArg (toPairBase i) h'
+    have h2 := h1.trans Finset.card_image_le
+    simp only [Finset.card_product] at h2
+    exact Nat.le_of_mul_le_mul_right h2 (by simp)
+  obtain ⟨f, hf, hfr⟩ := (Fintype.all_card_le_filter_rel_iff_exists_injective r).mp hall
+  choose a ha using hfr
+  refine ⟨a, ?_⟩
+  simpa [funext ha] using (Fintype.bijective_iff_injective_and_card f).mpr ⟨hf, rfl⟩
+
 /-- **The looping coloring** ([Benes1964], [Waksman1968]). For every permutation `π` of words
 and every bit `i`, some coloring differs on each input pair `{w, flipBit i w}` and on each output
 pair `{π w, flipBit i (π w)}`, pulled back along `π`. The coloring comes from a perfect matching
@@ -114,111 +206,43 @@ between input pairs and output pairs, given by Hall's marriage theorem ([Hall193
 theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
     ∃ c : (Fin n → ZMod 2) → ZMod 2,
       (∀ w, c (flipBit i w) ≠ c w) ∧ (∀ w, c (π.symm (flipBit i (π w))) ≠ c w) := by
-  classical
-  -- Pairs are named by their member with bit `i` equal to zero.
-  let P := {w : Fin n → ZMod 2 // w i = 0}
-  let z : (Fin n → ZMod 2) → P := fun w => ⟨Function.update w i 0, by simp⟩
-  let r : P → P → Prop := fun p q => ∃ e : ZMod 2, z (π (Function.update p.val i e)) = q
-  have hz_flip : ∀ w, z (flipBit i w) = z w := fun w => by
-    simp [z, flipBit, Function.update_idem]
-  have hupd_z : ∀ w, Function.update (z w).val i (w i) = w := fun w => by
-    simp [z, Function.update_idem, Function.update_eq_self]
-  have hz_upd : ∀ (p : P) e, z (Function.update p.val i e) = p := fun p e => by
-    apply Subtype.ext
-    funext j
-    by_cases hj : j = i
-    · subst hj; simp [z, p.property]
-    · simp [z, hj]
-  have hall :
-      ∀ A : Finset P, A.card ≤ (Finset.univ.filter fun q => ∃ p ∈ A, r p q).card := by
-    intro A
-    set N := Finset.univ.filter fun q => ∃ p ∈ A, r p q
-    let T : Finset (Fin n → ZMod 2) :=
-      (N ×ˢ (Finset.univ : Finset (ZMod 2))).image fun qe => Function.update qe.fst.val i qe.snd
-    have h1 : (A ×ˢ (Finset.univ : Finset (ZMod 2))).card ≤ T.card := by
-      refine Finset.card_le_card_of_injOn (fun pe => π (Function.update pe.fst.val i pe.snd))
-        ?_ ?_
-      · intro pe hpe
-        simp only [Finset.coe_product, Set.mem_prod, Finset.mem_coe] at hpe
-        simp only [T, Finset.coe_image, Set.mem_image, Finset.mem_coe, Finset.mem_product,
-          Finset.mem_univ, and_true, Prod.exists]
-        refine ⟨z (π (Function.update pe.fst.val i pe.snd)),
-          π (Function.update pe.fst.val i pe.snd) i, ?_, hupd_z _⟩
-        simp only [N, Finset.mem_filter, Finset.mem_univ, true_and]
-        exact ⟨pe.fst, hpe.left, pe.snd, rfl⟩
-      · intro pe _ pe' _ h
-        have h' := π.injective h
-        have he : pe.snd = pe'.snd := by
-          simpa using congrFun h' i
-        have hp : pe.fst = pe'.fst := by
-          have := congrArg z h'
-          rwa [hz_upd, hz_upd] at this
-        exact Prod.ext hp he
-    have h2 : T.card ≤ (N ×ˢ (Finset.univ : Finset (ZMod 2))).card := Finset.card_image_le
-    simp only [Finset.card_product] at h1 h2
-    have := h1.trans h2
-    exact Nat.le_of_mul_le_mul_right this (by simp)
-  obtain ⟨f, hf, hfr⟩ := (Fintype.all_card_le_filter_rel_iff_exists_injective r).mp hall
-  have hfb : Function.Bijective f := (Fintype.bijective_iff_injective_and_card f).mpr ⟨hf, rfl⟩
-  choose e he using hfr
-  -- The chosen member of each input pair gets color `0`, the other gets color `1`.
-  let c : (Fin n → ZMod 2) → ZMod 2 := fun w => w i + e (z w)
-  have hc0 : ∀ w, c w = 0 ↔ w i = e (z w) := fun w => CharTwo.add_eq_zero
-  have hmatch : ∀ x, c x = 0 → f (z x) = z (π x) := by
-    intro x hx
-    rw [← he (z x), ← (hc0 x).mp hx, hupd_z]
+  obtain ⟨e, he⟩ := exists_pair_matching π i
+  -- The member of each input pair that the matching chooses gets color `0`.
+  let c : (Fin n → ZMod 2) → ZMod 2 := fun w => w i + e (toPairBase i w)
+  have hc0 : ∀ w, c w = 0 ↔ w i = e (toPairBase i w) := fun w => CharTwo.add_eq_zero
+  have hchosen : ∀ x, c x = 0 →
+      toPairBase i (π (Function.update (toPairBase i x).val i (e (toPairBase i x)))) =
+        toPairBase i (π x) := fun x hx => by
+    rw [← (hc0 x).mp hx, update_toPairBase]
+  have key : ∀ x y, toPairBase i (π x) = toPairBase i (π y) → c x = 0 → c y = 0 → x = y :=
+    fun x y hxy hx hy => by
+      have hb : toPairBase i x = toPairBase i y :=
+        he.1 ((hchosen x hx).trans (hxy.trans (hchosen y hy).symm))
+      have hxi : x i = y i := by rw [(hc0 x).mp hx, (hc0 y).mp hy, hb]
+      rw [← update_toPairBase i x, ← update_toPairBase i y, hb, hxi]
   refine ⟨c, fun w => ?_, fun w => ?_⟩
-  · change (flipBit i w) i + e (z (flipBit i w)) ≠ w i + e (z w)
-    rw [hz_flip, flipBit_apply_self]
-    intro h
-    exact one_ne_zero (α := ZMod 2) (by linear_combination h)
-  · -- In the output pair of `π w`, exactly the matched member has color `0`.
+  · change (flipBit i w) i + e (toPairBase i (flipBit i w)) ≠ w i + e (toPairBase i w)
+    have hb : toPairBase i (flipBit i w) = toPairBase i w := Subtype.ext (pairBase_flipBit i w)
+    rw [hb, flipBit_apply_self]
+    exact fun h => one_ne_zero (α := ZMod 2) (by linear_combination h)
+  · -- The output pair of `π w` has the members `π w` and `π v`, and exactly one is matched.
     set v := π.symm (flipBit i (π w)) with hv
-    have hπv : π v = flipBit i (π w) := by rw [hv, Equiv.apply_symm_apply]
-    have hzv : z (π v) = z (π w) := by rw [hπv, hz_flip]
-    have hvw : v ≠ w := by
-      intro h
-      have h1 : flipBit i (π w) = π w := hπv.symm.trans (congrArg π h)
-      have := congrFun h1 i
-      simp only [flipBit, Function.update_self] at this
+    have hπv : π v = flipBit i (π w) := Equiv.apply_symm_apply _ _
+    have hvw : v ≠ w := fun h => by
+      have := congrFun (hπv.symm.trans (congrArg π h)) i
+      rw [flipBit_apply_self] at this
       exact ZMod.two_add_one_ne _ this
-    have key : ∀ x y, z (π x) = z (π y) → c x = 0 → c y = 0 → x = y := by
-      intro x y hxy hx hy
-      have hzxy : z x = z y := hf ((hmatch x hx).trans (hxy.trans (hmatch y hy).symm))
-      rw [← hupd_z x, ← hupd_z y, (hc0 x).mp hx, (hc0 y).mp hy, hzxy]
-    -- The two members of an output pair are `π w` and `π v`.
-    have hpair : ∀ x, z (π x) = z (π w) → x = w ∨ x = v := by
-      intro x hx
-      rcases ZMod.two_eq_zero_or_one ((π x) i + (π w) i) with h | h
-      · left
-        apply π.injective
-        have hxi : (π x) i = (π w) i := CharTwo.add_eq_zero.mp h
-        calc π x = Function.update (z (π x)).val i ((π x) i) := (hupd_z _).symm
-          _ = Function.update (z (π w)).val i ((π w) i) := by rw [hx, hxi]
-          _ = π w := hupd_z _
-      · right
-        apply π.injective
-        have hxi : (π x) i = (π w) i + 1 :=
-          ZMod.two_eq_add_one_of_ne fun h' => by
-            rw [h', CharTwo.add_self_eq_zero] at h
-            exact zero_ne_one h
-        rw [hπv]
-        calc π x = Function.update (z (π x)).val i ((π x) i) := (hupd_z _).symm
-          _ = Function.update (Function.update (π w) i 0) i ((π w) i + 1) := by
-            rw [hx, hxi]
-          _ = flipBit i (π w) := by rw [Function.update_idem]; rfl
     rcases ZMod.two_eq_zero_or_one (c w) with hw | hw
-    · intro h
-      exact hvw (key v w hzv (h.trans hw) hw)
-    · -- The matched member of the pair is not `w`, so it is `v`.
-      obtain ⟨p, hp⟩ := hfb.surjective (z (π w))
-      have hm : z (π (Function.update p.val i (e p))) = z (π w) := (he p).trans hp
-      have hmc : c (Function.update p.val i (e p)) = 0 := by
-        rw [hc0, hz_upd, Function.update_self]
-      rcases hpair _ hm with h | h
-      · rw [h, hw] at hmc
-        exact absurd hmc one_ne_zero
-      · rw [← h, hmc, hw]
+    · refine fun h => hvw (key v w ?_ (h.trans hw) hw)
+      rw [hπv]
+      exact Subtype.ext (pairBase_flipBit i (π w))
+    · obtain ⟨p, hp⟩ := he.2 (toPairBase i (π w))
+      set m := Function.update p.val i (e p) with hm
+      have hmc : c m = 0 := (hc0 m).mpr (by simp [hm, toPairBase_update])
+      have hmπ : pairBase i (π m) = pairBase i (π w) := congrArg Subtype.val hp
+      rcases eq_or_eq_flipBit_of_pairBase_eq hmπ with h | h
+      · exact absurd (by rwa [π.injective h, hw] at hmc) one_ne_zero
+      · rw [← π.injective (h.trans hπv.symm), hmc, hw]
         exact zero_ne_one
 
 /-- A gate whose control is the target bit plus `k` sets the target bit to `k`. -/
