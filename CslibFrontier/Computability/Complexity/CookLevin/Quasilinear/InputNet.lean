@@ -207,42 +207,30 @@ def inVal (n : ℕ) (sym : ℕ → Bool × Bool) (p : ℕ) : Bool × Bool :=
   if p < n + 2 then sym p else (false, false)
 
 variable {r : ℕ → ℕ → ℕ} {a : ℕ → ℕ → ℕ → ℕ} {f : ℕ → ℕ → ℕ}
-  (hs : ∀ u < 2 ^ sb, (inputSpec sb pw r a f).SortedAt (inRows n T pos rdv sym sb pw π) u)
-include hs
+
+/-- The keys of the input rows increase along the order `π`. -/
+def KeyInc (n T : ℕ) (pos : ℕ → ℕ) (rdv sym : ℕ → Bool × Bool) (sb pw : ℕ)
+    (π : Equiv.Perm (Fin (2 ^ sb))) : Prop :=
+  ∀ w, 0 < w → w < 2 ^ sb → bitsVal (inRows n T pos rdv sym sb pw π (w - 1)) (sb + pw) <
+    bitsVal (inRows n T pos rdv sym sb pw π w) (sb + pw)
 
 omit hn hpw hpos in
-/-- Along sorted rows the keys increase. -/
-theorem key_lt_key {u v : ℕ} (huv : u < v) (hv : v < 2 ^ sb) :
+/-- Along rows with increasing keys, a later row has a larger key. -/
+theorem key_lt_key (hk : KeyInc n T pos rdv sym sb pw π) {u v : ℕ} (huv : u < v)
+    (hv : v < 2 ^ sb) :
     bitsVal (inRows n T pos rdv sym sb pw π u) (sb + pw) <
       bitsVal (inRows n T pos rdv sym sb pw π v) (sb + pw) := by
-  have hstep : ∀ w, 0 < w → w < 2 ^ sb →
-      bitsVal (inRows n T pos rdv sym sb pw π (w - 1)) (sb + pw) <
-        bitsVal (inRows n T pos rdv sym sb pw π w) (sb + pw) := fun w h0 hw => by
-    have := hs w hw
-    unfold SortedAt at this
-    rw [ite_eq_right (by omega)] at this
-    exact this.1
   induction v, huv using Nat.le_induction with
-  | base => simpa using hstep (u + 1) (by omega) hv
-  | succ v hle ih => exact (ih (by omega)).trans (by simpa using hstep (v + 1) (by omega) hv)
+  | base => simpa using hk (u + 1) (by omega) hv
+  | succ v hle ih => exact (ih (by omega)).trans (by simpa using hk (v + 1) (by omega) hv)
 
-/-- The first row at a position below `n + 2` is the input record there. -/
-theorem inVal_first {u : ℕ} (hu : u < 2 ^ sb)
-    (hfst : u = 0 ∨ (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) (u - 1) ≠
-      (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u)
-    (hns : ¬ (π ⟨u, hu⟩ : ℕ) < n + 2) :
-    inVal n sym ((inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u) =
-      (false, false) := by
-  rw [posOf_inRows hpw hpos π hu]
+/-- **A step record at a position on the input follows a row at the same position**: the input
+record there has a smaller key, so it, or a row between, comes just before. -/
+theorem prev_of_step (hk : KeyInc n T pos rdv sym sb pw π) {u : ℕ} (hu : u < 2 ^ sb)
+    (hns : ¬ (π ⟨u, hu⟩ : ℕ) < n + 2) (hp : inPos n T pos (π ⟨u, hu⟩) < n + 2) :
+    0 < u ∧ (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) (u - 1) =
+      (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u := by
   set w : ℕ := ((π ⟨u, hu⟩ : Fin (2 ^ sb)) : ℕ) with hw
-  unfold inVal
-  split_ifs with hp
-  swap; · rfl
-  exfalso
-  have hwT : w - (n + 2) < T := by
-    by_contra h
-    simp only [inPos, hns, h, ↓reduceIte] at hp
-    omega
   set p := inPos n T pos w with hpdef
   have hpN : p < 2 ^ sb := by omega
   set u' : ℕ := ((π.symm ⟨p, hpN⟩ : Fin (2 ^ sb)) : ℕ) with hu'def
@@ -261,23 +249,52 @@ theorem inVal_first {u : ℕ} (hu : u < 2 ^ sb)
       have := congrArg Fin.val this
       simp only at this
       omega
-    · have := key_lt_key π hs h hu'
+    · have := key_lt_key π hk h hu'
       rw [hKu, hKu'] at this
       omega
   have hK1 : bitsVal (inRows n T pos rdv sym sb pw π u') (sb + pw) ≤
       bitsVal (inRows n T pos rdv sym sb pw π (u - 1)) (sb + pw) := by
     rcases Nat.lt_or_ge u' (u - 1) with h | h
-    · exact (key_lt_key π hs h (by omega)).le
+    · exact (key_lt_key π hk h (by omega)).le
     · rw [show u' = u - 1 by omega]
-  have hK2 := key_lt_key π hs (u := u - 1) (v := u) (by omega) hu
+  have hK2 := key_lt_key π hk (u := u - 1) (v := u) (by omega) hu
   have hK3 := key_inRows hn hpw hpos π (rdv := rdv) (sym := sym) (u := u - 1) (by omega)
   rw [hKu', hK3] at hK1
   rw [hK3, hKu] at hK2
   have := div_eq_of_between (Nat.two_pow_pos sb) hslot (inSlot_lt hn (π _).isLt) hK1 hK2
-  rcases hfst with h0 | hne
+  refine ⟨by omega, ?_⟩
+  rw [posOf_inRows hpw hpos π (by omega), posOf_inRows hpw hpos π hu, this]
+
+section Sorted
+
+variable (hs : ∀ u < 2 ^ sb, (inputSpec sb pw r a f).SortedAt (inRows n T pos rdv sym sb pw π) u)
+include hs
+
+omit hn hpw hpos in
+/-- Sorted rows have increasing keys. -/
+theorem keyInc_of_sorted : KeyInc n T pos rdv sym sb pw π := fun w h0 hw => by
+  have := hs w hw
+  unfold SortedAt at this
+  rw [ite_eq_right (by omega)] at this
+  exact this.1
+
+/-- The first row at a position below `n + 2` is the input record there. -/
+theorem inVal_first {u : ℕ} (hu : u < 2 ^ sb)
+    (hfst : u = 0 ∨ (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) (u - 1) ≠
+      (inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u)
+    (hns : ¬ (π ⟨u, hu⟩ : ℕ) < n + 2) :
+    inVal n sym ((inputSpec sb pw r a f).posOf (inRows n T pos rdv sym sb pw π) u) =
+      (false, false) := by
+  have hpos' := posOf_inRows hpw hpos π (r := r) (a := a) (f := f) (rdv := rdv) (sym := sym) hu
+  unfold inVal
+  split_ifs with hp
+  swap; · rfl
+  rw [hpos'] at hp
+  obtain ⟨h0, he⟩ := prev_of_step hn hpw hpos π (r := r) (a := a) (f := f)
+    (keyInc_of_sorted π hs) hu hns hp
+  rcases hfst with h | h
   · omega
-  · apply hne
-    rw [posOf_inRows hpw hpos π (by omega), posOf_inRows hpw hpos π hu, this]
+  · exact absurd he h
 
 /-- **Soundness of the input pseudo-tape.** If the input rows, in the order `π`, pass the sorted
 check everywhere, then every step reads the input symbol under its head. -/
@@ -302,6 +319,8 @@ theorem inRow_sound (hT : n + 2 + T ≤ 2 ^ sb) : ∀ t < T, rdv t = sym (pos t)
   have hpt := hpos t ht
   have h1 : ¬ n + 2 + t < n + 2 := by omega
   simpa [inRd, inPos, inVal, ht, hpt, h1] using this
+
+end Sorted
 
 end Sound
 
