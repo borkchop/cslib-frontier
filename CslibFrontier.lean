@@ -4730,6 +4730,7 @@ public import CslibFrontier.Computability.QueryComplexity.Quantum.AmbainisAdvers
 public import CslibFrontier.DataStructure.Dictionary.WordRAM.SuccinctProg
 public import CslibFrontier.Foundations.LinearAlgebra.GramVectors
 public import CslibFrontier.Logics.Propositional.Resolution.TseitinExpander
+public import CslibFrontier.Foundations.Data.Code.ZeroSumSubsets
 public import CslibFrontier.Computability.LogSpaceDerandomization.Estimator.Accounts
 public import CslibFrontier.Probability.TalagrandConvexDistance
 public import CslibFrontier.Foundations.Geometry.Polygonal.Noncrossing
