@@ -207,6 +207,77 @@ private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
       _ = _ := by ring
   exact ⟨h.1.trans hle, h.2.trans hle⟩
 
+/-! ### The linear-time layout -/
+
+/-- The linear-time layout: enough time bits for `C * n + C` steps, `τ₀ = ⌈log₂ (C n + C)⌉`. -/
+def linLayout (k : ℕ) (State : Type) [Fintype State] (C n : ℕ) : Layout :=
+  ⟨k, stWidth State, n, Nat.clog 2 (C * n + C)⟩
+
+variable {k : ℕ} {State : Type} [Fintype State]
+
+/-- **A run of at most `C n + C` steps fits in the linear-time layout.** -/
+theorem lt_N_linLayout {C n T : ℕ} (hT : T ≤ C * n + C) : T < (linLayout k State C n).N := by
+  have h := Nat.le_pow_clog (by norm_num : 1 < 2) (C * n + C)
+  have h0 := Nat.two_pow_pos (Nat.clog 2 (C * n + C))
+  change T < 2 ^ (Nat.clog 2 (C * n + C) + 1)
+  rw [pow_succ]
+  omega
+
+/-- The linear-time layout has room for the input and its two end cells. -/
+theorem n_add_two_le_N_linLayout {C n : ℕ} (hC : 1 ≤ C) : n + 2 ≤ (linLayout k State C n).N := by
+  have h := Nat.le_pow_clog (by norm_num : 1 < 2) (C * n + C)
+  have hn : n ≤ C * n := Nat.le_mul_of_pos_left n hC
+  change n + 2 ≤ 2 ^ (Nat.clog 2 (C * n + C) + 1)
+  rw [pow_succ]
+  omega
+
+/-- A power of two rounding up `X ≥ 1` is at most `2 X`. -/
+private theorem two_pow_clog_le {X : ℕ} (hX : 1 ≤ X) : 2 ^ Nat.clog 2 X ≤ 2 * X := by
+  have h1 := Nat.lt_pow_succ_log_self (by norm_num : 1 < 2) X
+  have h2 := Nat.pow_log_le_self 2 (show X ≠ 0 by omega)
+  have h3 : Nat.clog 2 X ≤ Nat.log 2 X + 1 := Nat.clog_le_of_le_pow h1.le
+  calc 2 ^ Nat.clog 2 X ≤ 2 ^ (Nat.log 2 X + 1) := Nat.pow_le_pow_right (by norm_num) h3
+    _ = 2 * 2 ^ Nat.log 2 X := by rw [pow_succ]; ring
+    _ ≤ 2 * X := by omega
+
+/-- The time bits of the linear-time layout are `log₂ n` plus a constant. -/
+private theorem tau_linLayout_le {C n : ℕ} :
+    (linLayout k State C n).τ + 2 ≤ Nat.clog 2 (n + 1) + (Nat.clog 2 C + 3) := by
+  have h : C * n + C ≤ 2 ^ (Nat.clog 2 C + Nat.clog 2 (n + 1)) := by
+    rw [pow_add, show C * n + C = C * (n + 1) by ring]
+    exact Nat.mul_le_mul (Nat.le_pow_clog (by norm_num) _) (Nat.le_pow_clog (by norm_num) _)
+  have := Nat.clog_le_of_le_pow h
+  change Nat.clog 2 (C * n + C) + 1 + 2 ≤ _
+  omega
+
+/-- **The size of the linear-time formula is `n · polylog n`.** For fixed `C ≥ 1`, machine width
+and number of allowed pairs, both counted quantities are at most
+`D (n + 1) (⌈log₂ (n + 1)⌉ + 1)⁵`. -/
+theorem size_linLayout (C R : ℕ) (hC : 1 ≤ C) : ∃ D : ℕ, ∀ n : ℕ,
+    36 * (linLayout k State C n).MAXI * (linLayout k State C n).G R ≤
+        D * (n + 1) * (Nat.clog 2 (n + 1) + 1) ^ 5 ∧
+      (linLayout k State C n).AUX + 9 * (linLayout k State C n).MAXI *
+        (linLayout k State C n).A R + 1 ≤ D * (n + 1) * (Nat.clog 2 (n + 1) + 1) ^ 5 := by
+  set c := sizeConst k R * (stWidth State + 8 * k + 10) ^ 5 with hc
+  refine ⟨4 * C * c * (Nat.clog 2 C + 3) ^ 5, fun n => ?_⟩
+  have h := size_le_tau (linLayout k State C n) R
+  change _ ≤ (linLayout k State C n).N * (c * _) ∧ _ ≤ (linLayout k State C n).N * (c * _) at h
+  have hN : (linLayout k State C n).N ≤ 4 * C * (n + 1) := by
+    change 2 ^ (Nat.clog 2 (C * n + C) + 1) ≤ _
+    rw [pow_succ]
+    have := two_pow_clog_le (X := C * n + C) (by nlinarith)
+    nlinarith
+  have hτ : ((linLayout k State C n).τ + 2) ^ 5 ≤
+      (Nat.clog 2 C + 3) ^ 5 * (Nat.clog 2 (n + 1) + 1) ^ 5 := by
+    rw [← mul_pow]
+    exact Nat.pow_le_pow_left (tau_linLayout_le.trans (by ring_nf; omega)) 5
+  have hle : (linLayout k State C n).N * (c * ((linLayout k State C n).τ + 2) ^ 5) ≤
+      4 * C * c * (Nat.clog 2 C + 3) ^ 5 * (n + 1) * (Nat.clog 2 (n + 1) + 1) ^ 5 :=
+    calc _ ≤ (4 * C * (n + 1)) * (c * ((Nat.clog 2 C + 3) ^ 5 *
+          (Nat.clog 2 (n + 1) + 1) ^ 5)) := Nat.mul_le_mul hN (Nat.mul_le_mul_left _ hτ)
+      _ = _ := by ring
+  exact ⟨h.1.trans hle, h.2.trans hle⟩
+
 /-- The clause indices of the formula take `n + 5 log (n + 2) + c` bits, with `c` depending on the
 machine only. -/
 theorem exists_addressBits_le (k S κ R : ℕ) : ∃ c : ℕ, ∀ n : ℕ,
