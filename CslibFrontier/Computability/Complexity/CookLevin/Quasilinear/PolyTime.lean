@@ -157,6 +157,22 @@ private theorem poly_N : ComputableInPolyTime Layout.N encLayout encNat := by
 
 attribute [local fun_prop] poly_RB poly_P poly_L poly_N
 
+private theorem poly_sbI : ComputableInPolyTime Layout.sbI encLayout encUnary := by
+  unfold Layout.sbI; fun_prop
+
+attribute [local fun_prop] poly_sbI
+
+private theorem poly_PI : ComputableInPolyTime Layout.PI encLayout encUnary := by
+  unfold Layout.PI; fun_prop
+
+private theorem poly_LI : ComputableInPolyTime Layout.LI encLayout encUnary := by
+  unfold Layout.LI; fun_prop
+
+private theorem poly_NI : ComputableInPolyTime Layout.NI encLayout encNat := by
+  unfold Layout.NI; fun_prop
+
+attribute [local fun_prop] poly_PI poly_LI poly_NI
+
 private theorem poly_MAXI : ComputableInPolyTime Layout.MAXI encLayout encNat := by
   unfold Layout.MAXI; fun_prop
 

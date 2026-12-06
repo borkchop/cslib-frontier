@@ -8,7 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Gate
-public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Network
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.InputNet
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.RecordRun
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.StateCode
 public import CslibFrontier.Algorithms.Lean.Sort.Bitonic.Layered
@@ -525,8 +525,22 @@ def vArr (j ℓ w b : ℕ) : ℕ := 3 + 8 * (((j * Λ.L + ℓ) * Λ.N + w) * Λ.
 /-- The flag of layer `ℓ` at the lower position `w` of the network of tape `j`. -/
 def vFlag (j ℓ w : ℕ) : ℕ := 4 + 8 * ((j * Λ.L + ℓ) * Λ.N + w)
 
-/-- A bound on the inner index of the variables of the first four kinds. -/
-def inner : ℕ := Λ.N * Λ.RB + (Λ.k * Λ.L + 1) * Λ.N * (Λ.P + 1)
+/-- The number of slot bits of the input network, which has `2 * N` rows. -/
+def sbI : ℕ := Λ.τ + 1
+/-- The number of rows of the input network. -/
+def NI : ℕ := 2 ^ Λ.sbI
+/-- The number of layers of the input network. -/
+def LI : ℕ := (schedule Λ.sbI).length
+/-- The width of a payload of the input network: slot, position, symbol read, symbol left. -/
+def PI : ℕ := Λ.sbI + Λ.I + 4
+/-- Bit `b` of row `w` after layer `ℓ + 1` of the input network. -/
+def vInArr (ℓ w b : ℕ) : ℕ := 5 + 8 * ((ℓ * Λ.NI + w) * Λ.PI + b)
+/-- The flag of layer `ℓ` at the lower row `w` of the input network. -/
+def vInFlag (ℓ w : ℕ) : ℕ := 6 + 8 * (ℓ * Λ.NI + w)
+
+/-- A bound on the inner index of the variables of the first six kinds. -/
+def inner : ℕ :=
+  Λ.N * Λ.RB + (Λ.k * Λ.L + 1) * Λ.N * (Λ.P + 1) + (Λ.LI + 1) * Λ.NI * (Λ.PI + 1)
 /-- The first fresh variable. -/
 def AUX : ℕ := 8 * Λ.inner + 8
 
@@ -767,6 +781,31 @@ theorem famCons_sorted (inst : ℕ) :
         (inst % Λ.N) := by
   simp only [famCons, NetSpec.sortedCons]
   rfl
+
+/-! ### The input network -/
+
+/-- The constant variable of a bit. -/
+def constVar (bit : Bool) : ℕ := if bit then vTT else vFF
+
+/-- The variable holding bit `b` of row `w` of the input network, before the first layer: an input
+record for `w < n + 2`, then the step record `t = w - (n + 2)` (slot `t + 1`, the input-head
+position of record `t`, and the symbol under the input head, read and left), then padding. -/
+def inRowVar (x : List Bool) (w b : ℕ) : ℕ :=
+  if w < Λ.n + 2 then
+    constVar (NetSpec.encRow Λ.sbI Λ.I 0 w (false, false)
+      (symBit (StepRecord.inSym x w) 0, symBit (StepRecord.inSym x w) 1) b)
+  else if w - (Λ.n + 2) < Λ.N then
+    if b < Λ.sbI then constVar ((w - (Λ.n + 2) + 1).testBit b)
+    else if b < Λ.sbI + Λ.I then Λ.vRec (w - (Λ.n + 2)) (Λ.offIn + (b - Λ.sbI))
+    else if b < Λ.sbI + Λ.I + 2 then Λ.vRec (w - (Λ.n + 2)) (Λ.S + (b - (Λ.sbI + Λ.I)))
+    else if b < Λ.sbI + Λ.I + 4 then Λ.vRec (w - (Λ.n + 2)) (Λ.S + (b - (Λ.sbI + Λ.I + 2)))
+    else vFF
+  else constVar (NetSpec.encRow Λ.sbI Λ.I (w - (Λ.n + 2) + 1) (Λ.n + 2) (false, false)
+    (false, false) b)
+
+/-- The input network: the input pseudo-tape as a sorting network over the formula variables. -/
+def inNet (x : List Bool) : NetSpec :=
+  NetSpec.inputSpec Λ.sbI Λ.I (Λ.inRowVar x) Λ.vInArr Λ.vInFlag
 
 end Layout
 
