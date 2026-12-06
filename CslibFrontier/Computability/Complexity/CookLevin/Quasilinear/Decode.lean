@@ -83,9 +83,33 @@ noncomputable def machineData (ntm : MultiTapeNTM k Bool State) : MachineData :=
     (List.range (stWidth State)).map (stateBit (none : Option State)),
     (allowedPairs ntm).map fun p => pairBits p.1 p.2⟩
 
+/-- The layout for a machine with `k` work tapes and states `State`, on inputs of length `n`,
+with `τ₀ + 1` time bits. -/
+def layoutT (k : ℕ) (State : Type) [Fintype State] (n τ₀ : ℕ) : Layout :=
+  ⟨k, stWidth State, n, τ₀⟩
+
 /-- The layout for a machine with `k` work tapes and states `State`, on inputs of length `n`. -/
 def layoutOf (k : ℕ) (State : Type) [Fintype State] (κ n : ℕ) : Layout :=
-  ⟨k, stWidth State, n, n + κ⟩
+  layoutT k State n (n + κ)
+
+/-- The layout with `τ₀ + 1` time bits has `τ₀ + 1` time bits. -/
+@[simp] theorem layoutT_τ {n τ₀ : ℕ} : (layoutT k State n τ₀).τ = τ₀ + 1 := rfl
+
+/-- The layout of an input has the length of the input. -/
+@[simp] theorem layoutT_n {n τ₀ : ℕ} : (layoutT k State n τ₀).n = n := rfl
+
+/-- The layout of a machine has its number of work tapes. -/
+@[simp] theorem layoutT_k {n τ₀ : ℕ} : (layoutT k State n τ₀).k = k := rfl
+
+/-- The layout of a machine has the width of its state code. -/
+@[simp] theorem layoutT_S {n τ₀ : ℕ} : (layoutT k State n τ₀).S = stWidth State := rfl
+
+/-- The width of the finite part of `layoutT` is that of a finite part. -/
+@[simp] theorem layoutT_C {n τ₀ : ℕ} : (layoutT k State n τ₀).C = ctrlWidth k State := rfl
+
+/-- The offset of a work tape in the layout of a machine. -/
+@[simp] theorem layoutT_offTape {n τ₀ : ℕ} (j : ℕ) :
+    (layoutT k State n τ₀).offTape j = tapeOff State j := rfl
 
 /-- The layout of an input of length `n` with slack `κ` has `n + κ + 1` time bits. -/
 @[simp] theorem layoutOf_τ {κ n : ℕ} : (layoutOf k State κ n).τ = n + κ + 1 := rfl
