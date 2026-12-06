@@ -119,4 +119,16 @@ theorem sum_prod_mul_card_filter_sum_eq_zero (ν : κ → (ι → ZMod 2) → �
   congr 1
   exact sum_prod_mul_prod_ite ν hν φ a
 
+/-- **Expected number of zero-sum subsets, identically distributed vectors.** For independent
+random vectors `s_k ∈ 𝔽₂ⁿ`, `k ∈ κ`, all with law `μ`, the expected number of subsets with sum
+zero is `2 ^ (-n) ∑_φ (1 + μ̂(φ)) ^ |κ|`. -/
+theorem sum_prod_mul_card_filter_sum_eq_zero_of_eq (μ : (ι → ZMod 2) → ℝ)
+    (hμ : ∑ v, μ v = 1) :
+    ∑ s : κ → ι → ZMod 2, (∏ k, μ (s k)) *
+        ((univ.filter fun a : Finset κ => ∑ k ∈ a, s k = 0).card : ℝ) =
+      (∑ φ : ι → ZMod 2, (1 + ∑ v, μ v * (-1 : ℝ) ^ (φ ⬝ᵥ v).val) ^ Fintype.card κ) /
+        2 ^ Fintype.card ι := by
+  rw [sum_prod_mul_card_filter_sum_eq_zero (fun _ => μ) (fun _ => hμ)]
+  simp only [Finset.prod_const, Finset.card_univ]
+
 end Cslib.Code
