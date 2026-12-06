@@ -19,8 +19,11 @@ OpenAI's `OAI.DepthThreeLowerBound.FiniteMultiTapeMachine` (a finite multitape m
 bidirectional tape per tape index, reading and writing all heads in one step) is simulated by a
 Mathlib `Turing.FinTM2` with linear overhead (`Turing.OpenAIMultiTape.simulate`). Each tape is
 kept as two stacks, the cells left of the head and the head-and-right part; one source step is a
-fixed number of rounds over the tapes, so `t` source steps on an input of length `n` take
-`(2 |K| + 4) (t + n + 1)` stack-machine steps.
+fixed number of rounds over the tapes, so `t` source steps on an input of `n` bits take
+`(2 |K| + 4) (t + n + 1)` stack-machine steps, where `|K|` is the number of tapes of the source
+machine. Bounds are stated in the number of input bits; the variable count of a CNF never appears
+here (see `computableInTimeAndSpace_of_multiTapeHaltsIn` for how a budget in `v` reduces to one in
+`|enc a|`).
 
 Every stack alphabet of the simulator is `Bool` or the source alphabet, hence finite, so the
 general-clock bridge `Turing.TM2.computableInTimeAndSpace_of_outputsInTime` applies to it.
@@ -892,7 +895,12 @@ instance (M : FiniteMultiTapeMachine) (k : (tm M).K) : Finite ((tm M).Γ k) := b
 finite multitape machine `M` there is a Mathlib `FinTM2` with finite stack alphabets, an input
 symbol map and an injective output symbol map, such that a run of `M` halting within `t` steps with
 answer `b` gives a stack-machine run that reaches exactly `haltList tm [eout b]` within
-`c * (t + |input| + 1)` steps, for one constant `c` (here `2 |K| + 4`). -/
+`c * (t + |input| + 1)` steps, for one constant `c` (here `2 |K| + 4`).
+
+Conventions: `t` counts steps of `M`, `|input|` is the number of input bits, and `|K|` is the
+number of tapes of `M` (a property of the machine, not of the input; in particular not a count of
+formula variables). The overhead is linear in `t + |input|`, with the factor `2 |K| + 4` fixed
+by `M`. -/
 theorem exists_tm2 (M : FiniteMultiTapeMachine) :
     ∃ (tm : FinTM2) (_ : ∀ k, Finite (tm.Γ k)) (ein : Bool → tm.Γ tm.k₀)
       (eout : Bool → tm.Γ tm.k₁) (c : ℕ), Function.Injective eout ∧
@@ -906,7 +914,14 @@ theorem exists_tm2 (M : FiniteMultiTapeMachine) :
 
 /-- **OpenAI machines run on CSLib machines.** An OpenAI finite multitape machine that halts within
 `T a` steps on `enc a` with the answer `g a` gives a CSLib binary multi-tape computation of `g`
-within time and space polynomial in `T a + |enc a|`. -/
+within time and space `c (T a + |enc a| + 1) ^ d`.
+
+The bound is measured in `T a` plus the number of input bits `|enc a|`: the linear overhead of
+`exists_tm2` is followed by the polynomial overhead of
+`Turing.TM2.computableInTimeAndSpace_bool_of_outputsInTime`, so `c` and `d` depend on `M` only.
+A statement whose budget also mentions a variable count `v` (as OpenAI's `PowerSavingDecision`
+does with `1 + v + |encodeCNF F|`) can be brought to this form whenever `v ≤ |enc a|`, as for
+`encodeCNF`, whose first `v + 1` bits encode `v` in unary. -/
 theorem computableInTimeAndSpace_of_multiTapeHaltsIn {α : Type} (enc : α ↪ List Bool)
     (M : FiniteMultiTapeMachine) (g : α → Bool) (T : α → ℕ)
     (h : ∀ a, MultiTapeHaltsIn M (enc a) (g a) (T a)) :
@@ -933,7 +948,8 @@ theorem computableInTimeAndSpace_of_multiTapeHaltsIn {α : Type} (enc : α ↪ L
 
 /-- **OpenAI machines run on CSLib machines, as a time bound.** An OpenAI finite multitape machine
 that halts within `T a` steps on `enc a` with the answer `g a` gives a CSLib computation of `g`
-within time `O((T a + |enc a| + 1) ^ k)` for some `k`. -/
+within time `O((T a + |enc a| + 1) ^ k)` for some `k` depending on `M` only, with the conventions
+of `computableInTimeAndSpace_of_multiTapeHaltsIn`. -/
 theorem computableInTimeO_of_multiTapeHaltsIn {α : Type} (enc : α ↪ List Bool)
     (M : FiniteMultiTapeMachine) (g : α → Bool) (T : α → ℕ)
     (h : ∀ a, MultiTapeHaltsIn M (enc a) (g a) (T a)) :
