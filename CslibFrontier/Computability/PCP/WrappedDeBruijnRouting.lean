@@ -174,22 +174,16 @@ theorem exists_color_wrappedDeBruijnWireInstance {A : Type*} [Inhabited A] {ι :
     have h : ∃ b, ∃ r ≤ t,
         wrappedDeBruijnRoute dir (src b) r = wrappedDeBruijnRoute dir (src a) s :=
       ⟨a, s, hs, rfl⟩
-    obtain ⟨s', hs', he⟩ := h.choose_spec
-    have hb : h.choose = a := hdisj _ _ _ _ hs' hs he
-    simp only [color, dite_eq_left_of_eq_true (eq_true h), hb]
-  refine ⟨color, fun a => hcolor a 0 (Nat.zero_le _), fun u d hd => ?_⟩
+    obtain ⟨s', hs', he⟩ := Classical.choose_spec h
+    have hc : color (wrappedDeBruijnRoute dir (src a) s) = val (Classical.choose h) := by
+      simp only [color, h, ↓reduceDIte]
+    rw [hc, hdisj _ _ _ _ hs' hs he]
+  refine ⟨color, fun a => hcolor a 0 (Nat.zero_le _), fun u => ?_⟩
+  refine valid_wrappedDeBruijnWireInstance_iff.mpr fun d hd => ?_
   obtain ⟨a, s, hs, rfl⟩ := hoff u (by simp [hd])
   rw [hon a s hs, Option.some_inj] at hd
   subst hd
-  have h1 := hcolor a (s + 1) hs
-  have h0 := hcolor a s hs.le
-  rw [wrappedDeBruijnRoute] at h1
-  rcases (by decide : ∀ x : ZMod 2, x = 0 ∨ x = 1) (dir (wrappedDeBruijnRoute dir (src a) s))
-    with h | h <;> rw [h] at h1 ⊢
-  · simp only [h0, ↓reduceIte, Fin.isValue, Matrix.cons_val_one, Matrix.cons_val_zero]
-    exact h1
-  · simp only [h0, one_ne_zero, ↓reduceIte, Fin.isValue, Matrix.cons_val, Matrix.cons_val_zero]
-    exact h1
+  exact (hcolor a (s + 1) hs).trans (hcolor a s hs.le).symm
 
 /-- Routes from one layer that are disjoint at every step stay disjoint across steps, as
 long as they run at most `m` steps. -/
