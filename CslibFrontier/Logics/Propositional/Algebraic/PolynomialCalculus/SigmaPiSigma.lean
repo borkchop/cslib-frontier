@@ -30,6 +30,23 @@ for the bit pigeonhole principle is that the degree of the multilinear represent
 the rank (`PiSigma.eval_mem_lowDegree_rank`, `SigmaPiSigma.eval_mem_lowDegree_rank`): over `𝔽₂`,
 `f` equals the product of `L_j` over any `j` whose forms `L_j + 1` form a basis of the span.
 
+## Relation to depth-three terms
+
+`Cslib.Circuits.DepthThree.Term` is also a product of affine forms, so `PiSigma` and `Term` describe
+the same gate. `Term` is not reused directly because the proof system works with the function a
+line computes on the Boolean cube rather than a formal polynomial:
+
+* on the cube `x ^ 2 = x`, so different formal polynomials can be the same line and the degree
+  bounds below are statements about the multilinear representation of the cube function;
+* the rank of Definition 3.3 is defined from the individual forms `L_j`, which the formal
+  polynomial of their product does not determine;
+* a `Term` has its fan-in `d` in its type, with padding by the constant form `1`, whereas a `ΠΣ`
+  line is a list of any length.
+
+`Cslib.Logic.PL.SemanticPC.PiSigma.eval_eq_eval_polynomial` (in
+`CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaDepthThree`) states the
+relation once: `PiSigma.eval` is the cube evaluation of the polynomial of `PiSigma.toTerm`.
+
 ## Main definitions
 
 * `Cslib.Logic.PL.SemanticPC.AffineForm`, `PiSigma`, `SigmaPiSigma` and their evaluations.
