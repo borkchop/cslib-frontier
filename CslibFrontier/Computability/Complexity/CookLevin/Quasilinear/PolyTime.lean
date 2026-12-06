@@ -56,7 +56,7 @@ private enc_structure encLayout : Layout where
   k : encUnary, S : encUnary, n : encUnary, τ₀ : encUnary
 
 -- Keep `fun_prop` and unification from unfolding the definitions that have their own rules.
-attribute [local irreducible] encUnary encNat Layout.τ Layout.N Layout.W Layout.I Layout.C
+attribute [local irreducible] encUnary encNat Layout.τ Layout.N Layout.W Layout.I Layout.Z Layout.C
   Layout.RB Layout.P Layout.L Layout.inner Layout.AUX Layout.MAXI Layout.A Layout.G
   BitString.lowBits encGate
   Layout.fieldLits Layout.initLits Layout.finalLits Layout.stepPats Layout.inMoveLits
@@ -137,6 +137,11 @@ private theorem poly_I : ComputableInPolyTime Layout.I encLayout encUnary := by
   unfold Layout.I; fun_prop
 
 attribute [local fun_prop] poly_I
+
+private theorem poly_Z : ComputableInPolyTime Layout.Z encLayout encUnary := by
+  unfold Layout.Z; fun_prop
+
+attribute [local fun_prop] poly_Z
 
 private theorem poly_C : ComputableInPolyTime Layout.C encLayout encUnary := by
   unfold Layout.C; fun_prop
@@ -519,7 +524,7 @@ private theorem poly_countAt (hΛ : ComputableInPolyTime Λ encIn encLayout) {n 
     (hn : ComputableInPolyTime n encIn encNat) :
     ComputableInPolyTime (fun a => (Λ a).countAt (n a)) encIn encNat := by
   have e : (fun a => (Λ a).countAt (n a)) = fun a => [1, 1, 1, (Λ a).N - 1,
-      ((Λ a).N - 1) * (Λ a).I * 3, (Λ a).N * (Λ a).I, ((Λ a).N - 1) * (Λ a).k,
+      ((Λ a).N - 1) * (Λ a).Z * 3, (Λ a).N * (Λ a).Z, ((Λ a).N - 1) * (Λ a).k,
       (Λ a).k * (Λ a).L * (Λ a).N * (Λ a).P, (Λ a).k * (Λ a).N].getD (n a) 0 :=
     funext fun a => Layout.countAt_eq_getD _ _
   rw [e]

@@ -495,8 +495,10 @@ def τ : ℕ := Λ.τ₀ + 1
 def N : ℕ := 2 ^ Λ.τ
 /-- The width of a work-head position, offset by `N`. -/
 def W : ℕ := Λ.τ + 2
-/-- The width of the input-head position. -/
-def I : ℕ := Λ.n + 2
+/-- The number of input-head positions: the input and the two cells around it. -/
+def Z : ℕ := Λ.n + 2
+/-- The width of the input-head position, in binary. -/
+def I : ℕ := Λ.τ + 2
 /-- The width of the finite part. -/
 def C : ℕ := Λ.S + 8 + 8 * Λ.k
 /-- The width of a record. -/
@@ -545,7 +547,7 @@ def inner : ℕ :=
 def AUX : ℕ := 8 * Λ.inner + 8
 
 /-- A bound on the number of constraints of a family. -/
-def MAXI : ℕ := 3 * Λ.N * Λ.I * (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)
+def MAXI : ℕ := 3 * Λ.N * Λ.Z * (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)
 
 /-- A bound on the number of fresh variables of a constraint, for `R` allowed pairs. -/
 def A (R : ℕ) : ℕ :=
@@ -608,8 +610,8 @@ variable (D : MachineData) (x : List Bool)
 def count : Family → ℕ
   | .consts | .init | .final => 1
   | .step => Λ.N - 1
-  | .inMove => (Λ.N - 1) * Λ.I * 3
-  | .inSym => Λ.N * Λ.I
+  | .inMove => (Λ.N - 1) * Λ.Z * 3
+  | .inSym => Λ.N * Λ.Z
   | .workMove => (Λ.N - 1) * Λ.k
   | .switch => Λ.k * Λ.L * Λ.N * Λ.P
   | .sorted => Λ.k * Λ.N
@@ -668,13 +670,13 @@ def famDefs (fam : Family) (inst : ℕ) : List Gate :=
   | .final => matchGadget β vTT (Λ.finalLits D)
   | .step => tableGadget β vTT vFF (2 * Λ.C) (Λ.stepPats D inst)
   | .inMove =>
-    matchGadget β vTT (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)) ++
-      matchGadget (β + 2 * (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length)
-        vTT (Λ.inNextLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3))
+    matchGadget β vTT (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)) ++
+      matchGadget (β + 2 * (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length)
+        vTT (Λ.inNextLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3))
   | .inSym =>
-    matchGadget β vTT (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)) ++
-      matchGadget (β + 2 * (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)).length) vTT
-        (Λ.inSymLits x (inst / Λ.I) (inst % Λ.I))
+    matchGadget β vTT (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)) ++
+      matchGadget (β + 2 * (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length) vTT
+        (Λ.inSymLits x (inst / Λ.Z) (inst % Λ.Z))
   | .workMove =>
     addGadget β vTT (Λ.vRec (inst / Λ.k) (Λ.offTape (inst % Λ.k) + 4))
       (Λ.vRec (inst / Λ.k) (Λ.offTape (inst % Λ.k) + 5)) (Λ.posPairs (inst / Λ.k) (inst % Λ.k))
@@ -703,13 +705,13 @@ def famCons (fam : Family) (inst : ℕ) : List Gate :=
   | .step => [⟨.assert, 0, tableOut β vFF (2 * Λ.C) (Λ.stepPats D inst).length, 0, 0⟩]
   | .inMove =>
     [⟨.imp, 0, matchOut β vTT
-        (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length,
-      matchOut (β + 2 * (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length)
-        vTT (Λ.inNextLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length, 0⟩]
+        (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length,
+      matchOut (β + 2 * (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length)
+        vTT (Λ.inNextLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length, 0⟩]
   | .inSym =>
-    [⟨.imp, 0, matchOut β vTT (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)).length,
-      matchOut (β + 2 * (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)).length) vTT
-        (Λ.inSymLits x (inst / Λ.I) (inst % Λ.I)).length, 0⟩]
+    [⟨.imp, 0, matchOut β vTT (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length,
+      matchOut (β + 2 * (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length) vTT
+        (Λ.inSymLits x (inst / Λ.Z) (inst % Λ.Z)).length, 0⟩]
   | .workMove => [⟨.assert, 0, addOut β vTT Λ.W, 0, 0⟩]
   | .switch =>
     [⟨.mux, Λ.arrAt (inst / Λ.P / Λ.N / Λ.L) (inst / Λ.P / Λ.N % Λ.L + 1) (inst / Λ.P % Λ.N)

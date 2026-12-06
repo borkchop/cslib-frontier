@@ -55,12 +55,12 @@ private theorem eight_le_AUX : 8 ≤ Λ.AUX := by unfold AUX; omega
 /-- The constraints of each family are at most `MAXI`. -/
 theorem count_le_MAXI (fam : Family) : Λ.count fam ≤ Λ.MAXI := by
   have hN := Λ.two_le_N
-  have hI : 2 ≤ Λ.I := by unfold I; omega
-  have hM : Λ.MAXI = (Λ.N * Λ.I * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1))) * 3 := by
+  have hI : 2 ≤ Λ.Z := by unfold Z; omega
+  have hM : Λ.MAXI = (Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1))) * 3 := by
     unfold MAXI; ring
   have hQ : 0 < (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1) := by positivity
-  have hNI : Λ.N * 1 ≤ Λ.N * Λ.I := Nat.mul_le_mul_left _ (by omega)
-  have hbig : Λ.N * Λ.I * 1 ≤ Λ.N * Λ.I * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) :=
+  have hNI : Λ.N * 1 ≤ Λ.N * Λ.Z := Nat.mul_le_mul_left _ (by omega)
+  have hbig : Λ.N * Λ.Z * 1 ≤ Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) :=
     Nat.mul_le_mul_left _ hQ
   cases fam <;> simp only [count]
   · rw [hM]; nlinarith
@@ -68,15 +68,15 @@ theorem count_le_MAXI (fam : Family) : Λ.count fam ≤ Λ.MAXI := by
   · rw [hM]; nlinarith
   · rw [hM]; have : Λ.N - 1 ≤ Λ.N := Nat.sub_le _ _; nlinarith
   · rw [hM]
-    have : (Λ.N - 1) * Λ.I ≤ Λ.N * Λ.I := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
+    have : (Λ.N - 1) * Λ.Z ≤ Λ.N * Λ.Z := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
     nlinarith
   · rw [hM]; nlinarith
   · rw [hM]
     have h1 : (Λ.N - 1) * Λ.k ≤ Λ.N * (Λ.k + 1) :=
       Nat.mul_le_mul (Nat.sub_le _ _) (by omega)
-    have h2 : Λ.N * (Λ.k + 1) ≤ Λ.N * Λ.I * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
+    have h2 : Λ.N * (Λ.k + 1) ≤ Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
       calc Λ.N * (Λ.k + 1) = Λ.N * 1 * (Λ.k + 1) := by ring
-        _ ≤ Λ.N * Λ.I * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) :=
+        _ ≤ Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) :=
           Nat.mul_le_mul hNI (by
             calc Λ.k + 1 = (Λ.k + 1) * 1 * 1 := by ring
               _ ≤ _ := Nat.mul_le_mul (Nat.mul_le_mul_left _ (by omega)) (by omega))
@@ -87,18 +87,18 @@ theorem count_le_MAXI (fam : Family) : Λ.count fam ≤ Λ.MAXI := by
             gcongr <;> omega
         _ = _ := by ring
     have h2 : (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1) * Λ.N ≤
-        Λ.N * Λ.I * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
+        Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
       calc (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1) * Λ.N
           = ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) * (Λ.N * 1) := by ring
-        _ ≤ ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) * (Λ.N * Λ.I) :=
+        _ ≤ ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) * (Λ.N * Λ.Z) :=
           Nat.mul_le_mul_left _ hNI
         _ = _ := by ring
     omega
   · rw [hM]
     have h1 : Λ.k * Λ.N ≤ (Λ.k + 1) * Λ.N := Nat.mul_le_mul_right _ (by omega)
-    have h2 : (Λ.k + 1) * Λ.N ≤ Λ.N * Λ.I * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
+    have h2 : (Λ.k + 1) * Λ.N ≤ Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
       calc (Λ.k + 1) * Λ.N = ((Λ.k + 1) * 1 * 1) * (Λ.N * 1) := by ring
-        _ ≤ ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) * (Λ.N * Λ.I) :=
+        _ ≤ ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) * (Λ.N * Λ.Z) :=
           Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left _ (by omega)) (by omega)) hNI
         _ = _ := by ring
     omega
@@ -265,6 +265,7 @@ theorem defining_famDefs (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
   have hS : Λ.S + 8 ≤ Λ.C := by unfold C; omega
   have hI : 2 ≤ Λ.I := by unfold I; omega
   have hI0 : 0 < Λ.I := by omega
+  have hZ0 : 0 < Λ.Z := by unfold Z; omega
   have hN0 : 0 < Λ.N := by omega
   have hP : Λ.P = Λ.τ + Λ.W + 4 := rfl
   have hW : Λ.W = Λ.τ + 2 := rfl
@@ -291,13 +292,13 @@ theorem defining_famDefs (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
     split_ifs with h
     · exact lt_of_lt_of_le (Λ.vRec_lt_AUX (by omega) (by omega)) hβ
     · exact lt_of_lt_of_le (Λ.vRec_lt_AUX (by omega) (by omega)) hβ
-  · change inst < (Λ.N - 1) * Λ.I * 3 at hinst
-    have h1 : inst / 3 < (Λ.N - 1) * Λ.I := (Nat.div_lt_iff_lt_mul (by norm_num)).2 hinst
-    have ht : inst / 3 / Λ.I < Λ.N - 1 := (Nat.div_lt_iff_lt_mul hI0).2 h1
+  · change inst < (Λ.N - 1) * Λ.Z * 3 at hinst
+    have h1 : inst / 3 < (Λ.N - 1) * Λ.Z := (Nat.div_lt_iff_lt_mul (by norm_num)).2 hinst
+    have ht : inst / 3 / Λ.Z < Λ.N - 1 := (Nat.div_lt_iff_lt_mul hZ0).2 h1
     simp only [famDefs]
     generalize Λ.vAux D.pairs.length .inMove inst 0 = β at hβ ⊢
-    generalize inst / 3 / Λ.I = t at ht ⊢
-    generalize inst / 3 % Λ.I = z
+    generalize inst / 3 / Λ.Z = t at ht ⊢
+    generalize inst / 3 % Λ.Z = z
     generalize inst % 3 = m
     have hA : ∀ l ∈ Λ.inMoveLits t z m, l.1 < Λ.AUX := by
       intro l hl
@@ -311,12 +312,12 @@ theorem defining_famDefs (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
     refine Λ.defining_matchGadget_of_lt (by omega) fun l hl => ?_
     simp only [inNextLits] at hl
     exact Λ.fieldLits_lt (by omega) (by simp only [BitString.length_lowBits, offIn]; omega) l hl
-  · change inst < Λ.N * Λ.I at hinst
-    have ht : inst / Λ.I < Λ.N := (Nat.div_lt_iff_lt_mul hI0).2 hinst
+  · change inst < Λ.N * Λ.Z at hinst
+    have ht : inst / Λ.Z < Λ.N := (Nat.div_lt_iff_lt_mul hZ0).2 hinst
     simp only [famDefs]
     generalize Λ.vAux D.pairs.length .inSym inst 0 = β at hβ ⊢
-    generalize inst / Λ.I = t at ht ⊢
-    generalize inst % Λ.I = z
+    generalize inst / Λ.Z = t at ht ⊢
+    generalize inst % Λ.Z = z
     have hA : ∀ l ∈ Λ.inAtLits t z, l.1 < Λ.AUX := fun l hl =>
       Λ.fieldLits_lt (by omega) (by simp only [BitString.length_lowBits, offIn]; omega) l hl
     refine defining_append (Λ.defining_matchGadget_of_lt hβ hA) ?_
@@ -410,6 +411,7 @@ private theorem vars_famCons_lt (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
   have hN := Λ.two_le_N
   have hI : 2 ≤ Λ.I := by unfold I; omega
   have hI0 : 0 < Λ.I := by omega
+  have hZ0 : 0 < Λ.Z := by unfold Z; omega
   have hN0 : 0 < Λ.N := by omega
   have hP : Λ.P = Λ.τ + Λ.W + 4 := rfl
   have hW : Λ.W = Λ.τ + 2 := rfl
@@ -433,18 +435,18 @@ private theorem vars_famCons_lt (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
     and_intros <;>
       (try simp only [tableOut, vFF]) <;>
       (try split_ifs) <;> omega
-  · have l1 : (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length =
+  · have l1 : (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length =
         Λ.I + 2 := by
       simp [inMoveLits]
-    have l2 : (Λ.inNextLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)).length = Λ.I := by
+    have l2 : (Λ.inNextLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length = Λ.I := by
       simp [inNextLits]
     simp only [famCons]
     generalize Λ.vAux D.pairs.length .inMove inst 0 = β at hβ hβB ⊢
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq]
     and_intros <;> first | omega | exact matchOut_lt (by omega) (by omega)
-  · have l1 : (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)).length = Λ.I := by
+  · have l1 : (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length = Λ.I := by
       simp [inAtLits]
-    have l2 : (Λ.inSymLits x (inst / Λ.I) (inst % Λ.I)).length = 2 := by
+    have l2 : (Λ.inSymLits x (inst / Λ.Z) (inst % Λ.Z)).length = 2 := by
       simp [inSymLits]
     simp only [famCons]
     generalize Λ.vAux D.pairs.length .inSym inst 0 = β at hβ hβB ⊢

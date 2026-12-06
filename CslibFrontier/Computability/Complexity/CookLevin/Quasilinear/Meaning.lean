@@ -53,11 +53,11 @@ def Meaning (σ : ℕ → Bool) (fam : Family) (inst : ℕ) : Prop :=
   | .final => LitsHold σ (Λ.finalLits D)
   | .step => ∃ π ∈ Λ.stepPats D inst, LitsHold σ π
   | .inMove =>
-    LitsHold σ (Λ.inMoveLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3)) →
-      LitsHold σ (Λ.inNextLits (inst / 3 / Λ.I) (inst / 3 % Λ.I) (inst % 3))
+    LitsHold σ (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)) →
+      LitsHold σ (Λ.inNextLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3))
   | .inSym =>
-    LitsHold σ (Λ.inAtLits (inst / Λ.I) (inst % Λ.I)) →
-      LitsHold σ (Λ.inSymLits x (inst / Λ.I) (inst % Λ.I))
+    LitsHold σ (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)) →
+      LitsHold σ (Λ.inSymLits x (inst / Λ.Z) (inst % Λ.Z))
   | .workMove =>
     ∀ i < (Λ.posPairs (inst / Λ.k) (inst % Λ.k)).length,
       σ ((Λ.posPairs (inst / Λ.k) (inst % Λ.k)).getD i (0, 0)).2 =

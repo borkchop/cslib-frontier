@@ -59,43 +59,32 @@ private theorem clog_le_of_le_mul (D d n x : ℕ) (h : x ≤ 2 ^ n * (D * (n + 2
 
 namespace Layout
 
-/-- Both counted quantities are below `2 ^ n` times a constant times `(n + 2) ^ 5`. -/
-private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
-    36 * (Layout.mk k S n (n + κ)).MAXI * (Layout.mk k S n (n + κ)).G R ≤
-      2 ^ n * (D * (n + 2) ^ 5) ∧
-    (Layout.mk k S n (n + κ)).AUX +
-        9 * (Layout.mk k S n (n + κ)).MAXI * (Layout.mk k S n (n + κ)).A R + 1 ≤
-      2 ^ n * (D * (n + 2) ^ 5) := by
-  obtain ⟨B, hB⟩ : ∃ B, B = S + 8 * k + 2 * κ + 10 := ⟨_, rfl⟩
-  refine ⟨2 ^ (κ + 1) * B ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 58) + 24 * (k + 4) +
-    54 * (k + 2) * (2 * k + 5 * R + 50) + 1), fun n => ?_⟩
-  set Λ : Layout := Layout.mk k S n (n + κ) with hΛ
-  have hτ : Λ.τ = n + κ + 1 := rfl
-  have hW : Λ.W = n + κ + 3 := rfl
-  have hI : Λ.I = n + 2 := rfl
-  have hC : Λ.C = S + 8 + 8 * k := rfl
-  have hP : Λ.P = Λ.τ + Λ.W + 4 := rfl
-  have hN : Λ.N = 2 ^ n * 2 ^ (κ + 1) := by
-    change 2 ^ (n + κ + 1) = 2 ^ n * 2 ^ (κ + 1)
-    rw [← pow_add, Nat.add_assoc]
-  have hN1 : 0 < Λ.N := by
-    rw [hN]; exact Nat.mul_pos (Nat.pow_pos (by norm_num)) (Nat.pow_pos (by norm_num))
-  have hL : Λ.L ≤ (Λ.τ + 1) ^ 2 := schedule_length_le Λ.τ
-  obtain ⟨q, hq⟩ : ∃ q, q = B * (n + 2) := ⟨_, rfl⟩
+/-- The common facts on the widths: each is at most `q = B * (n + 2)`. -/
+private theorem widths_le (k S κ n B q : ℕ) (hB : B = S + 8 * k + 2 * κ + 10)
+    (hq : q = B * (n + 2)) :
+    (Layout.mk k S n (n + κ)).τ + 1 + 1 ≤ q ∧ (Layout.mk k S n (n + κ)).W ≤ q ∧
+      (Layout.mk k S n (n + κ)).I + 4 + (Layout.mk k S n (n + κ)).τ + 2 ≤ q ∧
+      (Layout.mk k S n (n + κ)).Z ≤ q ∧ (Layout.mk k S n (n + κ)).C ≤ q ∧
+      (Layout.mk k S n (n + κ)).P + 1 ≤ q ∧ S ≤ q ∧ 0 < q := by
   have hBn : 2 * n ≤ B * n := Nat.mul_le_mul_right n (by omega)
   have hqe : q = B * n + 2 * B := by rw [hq]; ring
-  have hτq : Λ.τ + 1 ≤ q := by omega
-  have hWq : Λ.W ≤ q := by omega
-  have hIq : Λ.I ≤ q := by omega
-  have hCq : Λ.C ≤ q := by omega
-  have hPq : Λ.P + 1 ≤ q := by omega
-  have hSq : S ≤ q := by omega
-  have hq1 : 0 < q := by omega
+  refine ⟨by change n + κ + 1 + 1 + 1 ≤ q; omega, by change n + κ + 1 + 2 ≤ q; omega,
+    by change n + κ + 1 + 2 + 4 + (n + κ + 1) + 2 ≤ q; omega, by change n + 2 ≤ q; omega,
+    by change S + 8 + 8 * k ≤ q; omega,
+    by change n + κ + 1 + (n + κ + 1 + 2) + 4 + 1 ≤ q; omega, by omega, by omega⟩
+
+/-- The first fresh variable is below `24 (k + 4) N q ^ 3`. -/
+private theorem AUX_le (k S κ n B q : ℕ) (hB : B = S + 8 * k + 2 * κ + 10)
+    (hq : q = B * (n + 2)) :
+    (Layout.mk k S n (n + κ)).AUX ≤ (Layout.mk k S n (n + κ)).N * (24 * (k + 4) * q ^ 3) := by
+  obtain ⟨hτq, hWq, hIq, -, hCq, hPq, -, hq1⟩ := widths_le k S κ n B q hB hq
+  set Λ : Layout := Layout.mk k S n (n + κ) with hΛ
+  have hN1 : 0 < Λ.N := Nat.two_pow_pos _
   have hq2 : 1 ≤ q ^ 2 := Nat.one_le_pow _ _ hq1
   have hq3 : q ≤ q ^ 3 := by
     simpa using Nat.pow_le_pow_right hq1 (show 1 ≤ 3 by norm_num)
-  have hq35 : q ^ 3 ≤ q ^ 5 := Nat.pow_le_pow_right hq1 (by norm_num)
-  have hLq : Λ.L ≤ q ^ 2 := hL.trans (Nat.pow_le_pow_left hτq 2)
+  have hLq : Λ.L ≤ q ^ 2 :=
+    (schedule_length_le Λ.τ).trans (Nat.pow_le_pow_left (by omega) 2)
   have hRB : Λ.RB ≤ (k + 2) * q := by
     have h := Nat.mul_le_mul_left k hWq
     change Λ.C + Λ.I + k * Λ.W ≤ _
@@ -103,9 +92,9 @@ private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
   have hkL : k * Λ.L + 1 ≤ (k + 2) * q ^ 2 := by
     have h := Nat.mul_le_mul_left k hLq
     linarith
-  have hsbq : Λ.sbI + 1 ≤ q := by change Λ.τ + 1 + 1 ≤ q; omega
   have hLI : Λ.LI + 1 ≤ 2 * q ^ 2 := by
-    have := (schedule_length_le Λ.sbI).trans (Nat.pow_le_pow_left hsbq 2)
+    have := (schedule_length_le Λ.sbI).trans (Nat.pow_le_pow_left (show Λ.sbI + 1 ≤ q by
+      change Λ.τ + 1 + 1 ≤ q; omega) 2)
     change (schedule Λ.sbI).length + 1 ≤ _
     omega
   have hPIq : Λ.PI + 1 ≤ q := by change Λ.τ + 1 + Λ.I + 4 + 1 ≤ q; omega
@@ -121,16 +110,21 @@ private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
     linarith [Nat.mul_le_mul_left (Λ.N * (k + 2)) hq3]
   have hpos : 0 < Λ.N * ((k + 4) * q ^ 3) :=
     Nat.mul_pos hN1 (Nat.mul_pos (by omega) (Nat.pow_pos hq1))
-  have hAUX : Λ.AUX ≤ Λ.N * (24 * (k + 4) * q ^ 3) := by
-    change 8 * Λ.inner + 8 ≤ _
-    linarith
+  change 8 * Λ.inner + 8 ≤ _
+  linarith
+
+/-- The bounds on `MAXI`, `A R` and `G R` in terms of `q`. -/
+private theorem MAXI_A_G_le (k S κ R n B q : ℕ) (hB : B = S + 8 * k + 2 * κ + 10)
+    (hq : q = B * (n + 2)) :
+    (Layout.mk k S n (n + κ)).MAXI ≤ 6 * (Layout.mk k S n (n + κ)).N * (k + 2) * q ^ 4 ∧
+      (Layout.mk k S n (n + κ)).A R ≤ (2 * k + 5 * R + 50) * q ∧
+      (Layout.mk k S n (n + κ)).G R ≤ (2 * k + 5 * R + 58) * q := by
+  obtain ⟨hτq, hWq, hIq, hZq, hCq, hPq, hSq, hq1⟩ := widths_le k S κ n B q hB hq
+  set Λ : Layout := Layout.mk k S n (n + κ) with hΛ
+  have hLq : Λ.L ≤ q ^ 2 :=
+    (schedule_length_le Λ.τ).trans (Nat.pow_le_pow_left (by omega) 2)
+  have hq2 : 1 ≤ q ^ 2 := Nat.one_le_pow _ _ hq1
   have hLp1 : Λ.L + 1 ≤ 2 * q ^ 2 := by omega
-  have hMAXI : Λ.MAXI ≤ 6 * Λ.N * (k + 2) * q ^ 4 := by
-    calc Λ.MAXI ≤ 3 * Λ.N * q * (k + 2) * (2 * q ^ 2) * q := by
-          change 3 * Λ.N * Λ.I * (k + 1) * (Λ.L + 1) * (Λ.P + 1) ≤ _
-          exact Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul le_rfl hIq)
-            (by omega)) hLp1) hPq
-      _ = 6 * Λ.N * (k + 2) * q ^ 4 := by ring
   have hA : Λ.A R ≤ (2 * k + 5 * R + 50) * q := by
     have h1 := Nat.mul_le_mul_left k hWq
     have h2 := Nat.mul_le_mul_right R hCq
@@ -138,10 +132,33 @@ private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
     change 2 * (S + Λ.I + k * Λ.W + 2) + 4 * Λ.C * R + R + 4 * Λ.I + 4 + 9 * Λ.W +
       5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4 ≤ _
     linarith
-  have hG : Λ.G R ≤ (2 * k + 5 * R + 58) * q := by
-    change Λ.A R + 8 ≤ _
-    linarith
-  have hpos5 : 0 < Λ.N * q ^ 5 := Nat.mul_pos hN1 (Nat.pow_pos hq1)
+  refine ⟨?_, hA, by change Λ.A R + 8 ≤ _; linarith⟩
+  calc Λ.MAXI ≤ 3 * Λ.N * q * (k + 2) * (2 * q ^ 2) * q := by
+        change 3 * Λ.N * Λ.Z * (k + 1) * (Λ.L + 1) * (Λ.P + 1) ≤ _
+        exact Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul le_rfl hZq)
+          (by omega)) hLp1) hPq
+    _ = 6 * Λ.N * (k + 2) * q ^ 4 := by ring
+
+/-- Both counted quantities are below `2 ^ n` times a constant times `(n + 2) ^ 5`. -/
+private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
+    36 * (Layout.mk k S n (n + κ)).MAXI * (Layout.mk k S n (n + κ)).G R ≤
+      2 ^ n * (D * (n + 2) ^ 5) ∧
+    (Layout.mk k S n (n + κ)).AUX +
+        9 * (Layout.mk k S n (n + κ)).MAXI * (Layout.mk k S n (n + κ)).A R + 1 ≤
+      2 ^ n * (D * (n + 2) ^ 5) := by
+  obtain ⟨B, hB⟩ : ∃ B, B = S + 8 * k + 2 * κ + 10 := ⟨_, rfl⟩
+  refine ⟨2 ^ (κ + 1) * B ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 58) + 24 * (k + 4) +
+    54 * (k + 2) * (2 * k + 5 * R + 50) + 1), fun n => ?_⟩
+  obtain ⟨q, hq⟩ : ∃ q, q = B * (n + 2) := ⟨_, rfl⟩
+  have hq1 := (widths_le k S κ n B q hB hq).2.2.2.2.2.2.2
+  have hq35 : q ^ 3 ≤ q ^ 5 := Nat.pow_le_pow_right hq1 (by norm_num)
+  have hAUX := AUX_le k S κ n B q hB hq
+  obtain ⟨hMAXI, hA, hG⟩ := MAXI_A_G_le k S κ R n B q hB hq
+  set Λ : Layout := Layout.mk k S n (n + κ) with hΛ
+  have hN : Λ.N = 2 ^ n * 2 ^ (κ + 1) := by
+    change 2 ^ (n + κ + 1) = 2 ^ n * 2 ^ (κ + 1)
+    rw [← pow_add, Nat.add_assoc]
+  have hpos5 : 0 < Λ.N * q ^ 5 := Nat.mul_pos (Nat.two_pow_pos _) (Nat.pow_pos hq1)
   have hfin : Λ.N * q ^ 5 = 2 ^ n * (2 ^ (κ + 1) * B ^ 5 * (n + 2) ^ 5) := by
     rw [hN, hq]; ring
   constructor

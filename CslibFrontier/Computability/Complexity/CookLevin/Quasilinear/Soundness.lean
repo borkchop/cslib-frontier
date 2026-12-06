@@ -253,12 +253,18 @@ private theorem final_of_sat (h : (Λ).Sat D x σ) :
 
 /-! ### The input head -/
 
+/-- The input-head positions fit in the binary width of the input head. -/
+private theorem Z_lt_two_pow_I : (Λ).Z < 2 ^ (Λ).I := by
+  change x.length + 2 < 2 ^ (x.length + κ + 1 + 2)
+  exact lt_of_lt_of_le Nat.lt_two_pow_self (Nat.pow_le_pow_right (by norm_num) (by omega))
+
+
 private theorem inSym_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N)
-    (hz : (Λ).inPosOf σ t < (Λ).I) :
+    (hz : (Λ).inPosOf σ t < (Λ).Z) :
     ((Λ).ctrlOf σ t : Ctrl k State).inSym = StepRecord.inSym x ((Λ).inPosOf σ t) := by
   set z := (Λ).inPosOf σ t with hzdef
   have hinst := And.intro (Nat.mul_add_div_of_lt (t) hz) (Nat.mul_add_mod_of_lt (a := t) hz)
-  have hm := (Λ).meaning_of_sat D x h (fam := .inSym) (inst := t * (Λ).I + z)
+  have hm := (Λ).meaning_of_sat D x h (fam := .inSym) (inst := t * (Λ).Z + z)
     (by simp only [Layout.count]; exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt ht hz)
   simp only [Layout.Meaning, hinst.1, hinst.2] at hm
   have hant : Layout.LitsHold σ ((Λ).inAtLits t z) := by
@@ -267,7 +273,7 @@ private theorem inSym_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N)
     rw [BitString.length_lowBits] at hi
     rw [Layout.getD_lowBits hi]
     have := (Layout.digits_iff (f := fun i => σ ((Λ).vRec t ((Λ).offIn + i)))
-      (lt_of_lt_of_le hz (Nat.lt_two_pow_self).le)).2 hzdef.symm
+      (hz.trans Z_lt_two_pow_I)).2 hzdef.symm
     exact this i hi
   have hcon := hm hant
   rw [Layout.inSymLits, Layout.litsHold_fieldLits] at hcon
@@ -288,11 +294,11 @@ private theorem inPos_succ_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < 
   set z := (Λ).inPosOf σ t with hzdef
   set m := moveIdx ((Λ).ctrlOf σ t : Ctrl k State).inMove with hmdef
   have hm3 : m < 3 := moveIdx_lt _
-  have hzI : z < (Λ).I := by unfold Layout.I; simp only [layoutOf_n]; omega
+  have hzI : z < (Λ).Z := by unfold Layout.Z; simp only [layoutOf_n]; omega
   have h1 := And.intro (Nat.mul_add_div_of_lt (t) hzI) (Nat.mul_add_mod_of_lt (a := t) hzI)
-  have h2 := And.intro (Nat.mul_add_div_of_lt (t * (Λ).I + z) hm3)
-      (Nat.mul_add_mod_of_lt (a := t * (Λ).I + z) hm3)
-  have hm := (Λ).meaning_of_sat D x h (fam := .inMove) (inst := (t * (Λ).I + z) * 3 + m)
+  have h2 := And.intro (Nat.mul_add_div_of_lt (t * (Λ).Z + z) hm3)
+      (Nat.mul_add_mod_of_lt (a := t * (Λ).Z + z) hm3)
+  have hm := (Λ).meaning_of_sat D x h (fam := .inMove) (inst := (t * (Λ).Z + z) * 3 + m)
     (by
       simp only [Layout.count]
       exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
@@ -306,7 +312,7 @@ private theorem inPos_succ_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < 
     · rw [BitString.length_lowBits] at hi
       rw [Layout.getD_lowBits hi]
       exact (Layout.digits_iff (f := fun i => σ ((Λ).vRec t ((Λ).offIn + i)))
-        (lt_of_lt_of_le hzI (Nat.lt_two_pow_self).le)).2 hzdef.symm i hi
+        (hzI.trans Z_lt_two_pow_I)).2 hzdef.symm i hi
     · rw [Layout.length_two] at hi
       rw [Layout.getD_two _ hi, hmdef, moveCode_moveIdx]
       have := hb (stWidth State + 2 + i) (by unfold ctrlWidth; omega)
@@ -316,8 +322,8 @@ private theorem inPos_succ_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < 
   rw [Layout.inNextLits, Layout.litsHold_fieldLits] at hcon
   rw [hmdef, moveCode_moveIdx] at hcon
   have hle := StepRecord.moveIn_le x.length z ((Λ).ctrlOf σ t : Ctrl k State).inMove
-  rw [Layout.inPosOf, ← Layout.digits_iff (lt_of_lt_of_le (show _ < (Λ).I by
-    unfold Layout.I; simp only [layoutOf_n]; omega) (Nat.lt_two_pow_self).le)]
+  rw [Layout.inPosOf, ← Layout.digits_iff ((show _ < (Λ).Z by
+    unfold Layout.Z; simp only [layoutOf_n]; omega).trans Z_lt_two_pow_I)]
   intro i hi
   have := hcon i (by simpa using hi)
   rw [Layout.getD_lowBits hi] at this
@@ -680,7 +686,7 @@ theorem valid_of_sat (h : (Λ).Sat D x σ) :
       unfold Ctrl.Allowed at hal
       simp only [Layout.recOf] at hq ⊢
       rw [hq] at hal
-      rw [← inSym_of_sat h ht (by unfold Layout.I; simp only [layoutOf_n]; omega)]
+      rw [← inSym_of_sat h ht (by unfold Layout.Z; simp only [layoutOf_n]; omega)]
       exact hal.1
     · have : t = (Λ).N - 1 := by omega
       subst this

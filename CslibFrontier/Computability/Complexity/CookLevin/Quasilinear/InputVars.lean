@@ -142,7 +142,7 @@ theorem σ_inRowVar (x : List Bool) {w b : ℕ} (hb : b < Λ.PI) :
 /-- **Soundness of the input network over the formula variables.** If the switch gates of the
 input network hold and its output rows pass the sorted check, then every record reads the input
 symbol under its head. -/
-theorem inNet_reads (x : List Bool) (hnN : Λ.n + 2 ≤ Λ.N)
+theorem inNet_reads (x : List Bool) (hnN : Λ.n + 2 ≤ Λ.N) (hI : Λ.n + 2 < 2 ^ Λ.I)
     (hpos : ∀ t < Λ.N, Λ.inPosVal σ t < Λ.n + 2)
     (hsw : ∀ ℓ < Λ.LI, ∀ w < Λ.NI, ∀ b < Λ.PI, ((Λ.inNet x).switchGate ℓ w b).Holds σ)
     (hsorted : ∀ u < Λ.NI, (Λ.inNet x).SortedAt ((Λ.inNet x).outRows σ) u) :
@@ -157,7 +157,6 @@ theorem inNet_reads (x : List Bool) (hnN : Λ.n + 2 ≤ Λ.N)
       have h2 : v < 2 ^ Λ.sbI := by change v < Λ.NI; omega
       simp only [NetSpec.rowsOf, NetSpec.inRows, h1, h2, dite_true]
       exact σ_inRowVar htt hff x hb) (hπ u hu)
-  have hI : Λ.n + 2 < 2 ^ Λ.I := Nat.lt_two_pow_self
   exact NetSpec.inRow_sound (by change _ ≤ Λ.NI; omega) hI hpos π hrows
     (by change _ ≤ Λ.NI; omega)
 
