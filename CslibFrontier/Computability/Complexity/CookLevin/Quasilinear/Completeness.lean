@@ -418,43 +418,41 @@ private theorem Z_lt_two_pow_I : (Λ).Z < 2 ^ (Λ).I := by
   change x.length + 2 < 2 ^ (x.length + κ + 1 + 2)
   exact lt_of_lt_of_le Nat.lt_two_pow_self (Nat.pow_le_pow_right (by norm_num) (by omega))
 
+/-- Under the honest assignment, `atPos` tests the input-head position. -/
+private theorem atPos_ctrlRec {t z' : ℕ} (ht : t < (Λ).N) (hz' : z' ≤ x.length + 1) :
+    (Λ).atPos σ t z' = decide ((R t).inPos = z') := by
+  have hle := StepRecord.inPos_le hR t ht
+  have hZ := Z_lt_two_pow_I (k := k) (State := State) (κ := κ) (x := x)
+  unfold Layout.atPos
+  congr 1
+  apply propext
+  change Layout.LitsHold σ ((Λ).inAtLits t z') ↔ _
+  rw [Layout.inAtLits, Layout.litsHold_fieldLits, BitString.length_lowBits,
+    ← bitsVal_testBit (R t).inPos (Λ).I ((show (R t).inPos < (Λ).Z by
+      unfold Layout.Z; simp; omega).trans hZ),
+    ← Layout.digits_iff ((show z' < (Λ).Z by unfold Layout.Z; simp; omega).trans hZ)]
+  exact forall₂_congr fun i hi => by rw [σ_inPos hσ ht hi, Layout.getD_lowBits hi]
+
 private theorem meaning_inMove {inst : ℕ} (hinst : inst < (Λ).count .inMove) :
     (Λ).Meaning D x σ .inMove inst := by
   simp only [Layout.count] at hinst
-  simp only [Layout.Meaning]
-  set t := inst / 3 / (Λ).Z
-  set z := inst / 3 % (Λ).Z
-  set m := inst % 3
-  have hI : 0 < (Λ).Z := by unfold Layout.Z; omega
-  have ht : t + 1 < (Λ).N := by
-    have h1 : inst / 3 < ((Λ).N - 1) * (Λ).Z := (Nat.div_lt_iff_lt_mul (by norm_num)).2 hinst
-    have h2 : t < (Λ).N - 1 := (Nat.div_lt_iff_lt_mul hI).2 h1
-    have := (Λ).two_le_N
-    omega
-  have hz : z < (Λ).Z := Nat.mod_lt _ hI
-  intro hant
-  simp only [Layout.inMoveLits, List.forall_mem_append, Layout.litsHold_fieldLits] at hant
-  obtain ⟨h1, h2⟩ := hant
-  have hinz : (R t).inPos = z := by
-    have hle := StepRecord.inPos_le hR t (by omega)
-    have e : ∀ i < (Λ).I, (R t).inPos.testBit i = z.testBit i := fun i hi => by
-      have := h1 i (by simpa using hi)
-      rwa [σ_inPos hσ (by omega) hi, Layout.getD_lowBits hi] at this
-    rw [← bitsVal_testBit (R t).inPos (Λ).I
-      ((show (R t).inPos < (Λ).Z by unfold Layout.Z; simp; omega).trans
-      Z_lt_two_pow_I), bitsVal_congr e,
-      bitsVal_testBit _ _ (hz.trans Z_lt_two_pow_I)]
-  have hmv : (Layout.ctrlRec x R t).inMove = Layout.moveCode m := by
-    apply moveBit_injective
-    intro i hi
-    have := h2 i (by simpa using hi)
-    rwa [σ_ctrl hσ (by omega) (by unfold Layout.C; simp; omega), layoutOf_S, ctrlBit_inMove _ hi,
-      Layout.getD_two _ hi] at this
-  rw [Layout.inNextLits, Layout.litsHold_fieldLits]
+  simp only [Layout.Meaning, Layout.length_inPosPairs]
+  have ht : inst + 1 < (Λ).N := by omega
+  have hle := StepRecord.inPos_le hR inst (by omega)
+  have hw : x.length + 2 ≤ 2 ^ (Λ).I := (Z_lt_two_pow_I (k := k) (State := State) (κ := κ)).le
+  set m := (Layout.ctrlRec x R inst).inMove with hm
+  have hM : ∀ i < 2, σ ((Λ).vRec inst ((Λ).S + 2 + i)) = moveBit m i := fun i hi => by
+    rw [σ_ctrl hσ (by omega) (by unfold Layout.C; simp; omega), layoutOf_S, ctrlBit_inMove _ hi]
   intro i hi
-  rw [BitString.length_lowBits] at hi
-  rw [σ_inPos hσ ht hi, Layout.getD_lowBits hi, inPos_succ_ctrlRec hR ht, hinz, hmv]
-  rfl
+  rw [(Λ).getD_inPosPairs hi]
+  simp only
+  rw [σ_inPos hσ ht hi, inPos_succ_ctrlRec hR ht, testBit_moveIn m hle hw hi,
+    atPos_ctrlRec hR hσ (by omega) (by simp only [layoutOf_n]; omega),
+    atPos_ctrlRec hR hσ (by omega) (by omega), show (Λ).S + 2 = (Λ).S + 2 + 0 by rfl,
+    hM 0 (by omega), show (Λ).S + 3 = (Λ).S + 2 + 1 by rfl, hM 1 (by omega)]
+  simp only [layoutOf_n]
+  exact addTarget_congr fun j hj => by
+    rw [(Λ).getD_inPosPairs (by omega), σ_inPos hσ (by omega) (by omega)]
 
 private theorem meaning_inSym {inst : ℕ} (hinst : inst < (Λ).count .inSym) :
     (Λ).Meaning D x σ .inSym inst := by

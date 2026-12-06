@@ -90,7 +90,7 @@ private theorem countAt_of_ge {n : ℕ} (hn : 9 ≤ n) : Λ.countAt n = 0 :=
 /-- The numbers of constraints of the families, as an explicit list indexed by the family number.
 -/
 theorem countAt_eq_getD (n : ℕ) :
-    Λ.countAt n = [1, 1, 1, Λ.N - 1, (Λ.N - 1) * Λ.Z * 3, Λ.N * Λ.Z, (Λ.N - 1) * Λ.k,
+    Λ.countAt n = [1, 1, 1, Λ.N - 1, Λ.N - 1, Λ.N * Λ.Z, (Λ.N - 1) * Λ.k,
       Λ.k * Λ.L * Λ.N * Λ.P, Λ.k * Λ.N].getD n 0 :=
   rfl
 

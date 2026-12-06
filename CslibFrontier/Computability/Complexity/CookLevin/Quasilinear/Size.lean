@@ -117,19 +117,19 @@ private theorem AUX_le (k S κ n B q : ℕ) (hB : B = S + 8 * k + 2 * κ + 10)
 private theorem MAXI_A_G_le (k S κ R n B q : ℕ) (hB : B = S + 8 * k + 2 * κ + 10)
     (hq : q = B * (n + 2)) :
     (Layout.mk k S n (n + κ)).MAXI ≤ 6 * (Layout.mk k S n (n + κ)).N * (k + 2) * q ^ 4 ∧
-      (Layout.mk k S n (n + κ)).A R ≤ (2 * k + 5 * R + 50) * q ∧
-      (Layout.mk k S n (n + κ)).G R ≤ (2 * k + 5 * R + 58) * q := by
+      (Layout.mk k S n (n + κ)).A R ≤ (2 * k + 5 * R + 59) * q ∧
+      (Layout.mk k S n (n + κ)).G R ≤ (2 * k + 5 * R + 67) * q := by
   obtain ⟨hτq, hWq, hIq, hZq, hCq, hPq, hSq, hq1⟩ := widths_le k S κ n B q hB hq
   set Λ : Layout := Layout.mk k S n (n + κ) with hΛ
   have hLq : Λ.L ≤ q ^ 2 :=
     (schedule_length_le Λ.τ).trans (Nat.pow_le_pow_left (by omega) 2)
   have hq2 : 1 ≤ q ^ 2 := Nat.one_le_pow _ _ hq1
   have hLp1 : Λ.L + 1 ≤ 2 * q ^ 2 := by omega
-  have hA : Λ.A R ≤ (2 * k + 5 * R + 50) * q := by
+  have hA : Λ.A R ≤ (2 * k + 5 * R + 59) * q := by
     have h1 := Nat.mul_le_mul_left k hWq
     have h2 := Nat.mul_le_mul_right R hCq
     have h3 : R ≤ R * q := Nat.le_mul_of_pos_right R hq1
-    change 2 * (S + Λ.I + k * Λ.W + 2) + 4 * Λ.C * R + R + 4 * Λ.I + 4 + 9 * Λ.W +
+    change 2 * (S + Λ.I + k * Λ.W + 2) + 4 * Λ.C * R + R + 13 * Λ.I + 4 + 9 * Λ.W +
       5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4 ≤ _
     linarith
   refine ⟨?_, hA, by change Λ.A R + 8 ≤ _; linarith⟩
@@ -147,8 +147,8 @@ private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
         9 * (Layout.mk k S n (n + κ)).MAXI * (Layout.mk k S n (n + κ)).A R + 1 ≤
       2 ^ n * (D * (n + 2) ^ 5) := by
   obtain ⟨B, hB⟩ : ∃ B, B = S + 8 * k + 2 * κ + 10 := ⟨_, rfl⟩
-  refine ⟨2 ^ (κ + 1) * B ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 58) + 24 * (k + 4) +
-    54 * (k + 2) * (2 * k + 5 * R + 50) + 1), fun n => ?_⟩
+  refine ⟨2 ^ (κ + 1) * B ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 67) + 24 * (k + 4) +
+    54 * (k + 2) * (2 * k + 5 * R + 59) + 1), fun n => ?_⟩
   obtain ⟨q, hq⟩ : ∃ q, q = B * (n + 2) := ⟨_, rfl⟩
   have hq1 := (widths_le k S κ n B q hB hq).2.2.2.2.2.2.2
   have hq35 : q ^ 3 ≤ q ^ 5 := Nat.pow_le_pow_right hq1 (by norm_num)
@@ -163,23 +163,23 @@ private theorem exists_bounds (k S κ R : ℕ) : ∃ D : ℕ, ∀ n : ℕ,
     rw [hN, hq]; ring
   constructor
   · calc 36 * Λ.MAXI * Λ.G R ≤ 36 * (6 * Λ.N * (k + 2) * q ^ 4) *
-          ((2 * k + 5 * R + 58) * q) := Nat.mul_le_mul (Nat.mul_le_mul le_rfl hMAXI) hG
-      _ = Λ.N * q ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 58)) := by ring
-      _ ≤ Λ.N * q ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 58) + 24 * (k + 4) +
-          54 * (k + 2) * (2 * k + 5 * R + 50) + 1) := Nat.mul_le_mul le_rfl (by omega)
+          ((2 * k + 5 * R + 67) * q) := Nat.mul_le_mul (Nat.mul_le_mul le_rfl hMAXI) hG
+      _ = Λ.N * q ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 67)) := by ring
+      _ ≤ Λ.N * q ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 67) + 24 * (k + 4) +
+          54 * (k + 2) * (2 * k + 5 * R + 59) + 1) := Nat.mul_le_mul le_rfl (by omega)
       _ = _ := by rw [hfin]; ring
   · have e1 : Λ.N * (24 * (k + 4) * q ^ 3) ≤ Λ.N * q ^ 5 * (24 * (k + 4)) := by
       linarith [Nat.mul_le_mul_left (Λ.N * (24 * (k + 4))) hq35]
-    have e2 : 9 * Λ.MAXI * Λ.A R ≤ Λ.N * q ^ 5 * (54 * (k + 2) * (2 * k + 5 * R + 50)) := by
+    have e2 : 9 * Λ.MAXI * Λ.A R ≤ Λ.N * q ^ 5 * (54 * (k + 2) * (2 * k + 5 * R + 59)) := by
       calc 9 * Λ.MAXI * Λ.A R ≤ 9 * (6 * Λ.N * (k + 2) * q ^ 4) *
-            ((2 * k + 5 * R + 50) * q) := Nat.mul_le_mul (Nat.mul_le_mul le_rfl hMAXI) hA
+            ((2 * k + 5 * R + 59) * q) := Nat.mul_le_mul (Nat.mul_le_mul le_rfl hMAXI) hA
         _ = _ := by ring
     calc Λ.AUX + 9 * Λ.MAXI * Λ.A R + 1 ≤ Λ.N * q ^ 5 * (24 * (k + 4)) +
-          Λ.N * q ^ 5 * (54 * (k + 2) * (2 * k + 5 * R + 50)) + Λ.N * q ^ 5 * 1 := by
+          Λ.N * q ^ 5 * (54 * (k + 2) * (2 * k + 5 * R + 59)) + Λ.N * q ^ 5 * 1 := by
           linarith [hAUX.trans e1]
-      _ = Λ.N * q ^ 5 * (24 * (k + 4) + 54 * (k + 2) * (2 * k + 5 * R + 50) + 1) := by ring
-      _ ≤ Λ.N * q ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 58) + 24 * (k + 4) +
-          54 * (k + 2) * (2 * k + 5 * R + 50) + 1) := Nat.mul_le_mul le_rfl (by omega)
+      _ = Λ.N * q ^ 5 * (24 * (k + 4) + 54 * (k + 2) * (2 * k + 5 * R + 59) + 1) := by ring
+      _ ≤ Λ.N * q ^ 5 * (216 * (k + 2) * (2 * k + 5 * R + 67) + 24 * (k + 4) +
+          54 * (k + 2) * (2 * k + 5 * R + 59) + 1) := Nat.mul_le_mul le_rfl (by omega)
       _ = _ := by rw [hfin]; ring
 
 /-- The clause indices of the formula take `n + 5 log (n + 2) + c` bits, with `c` depending on the

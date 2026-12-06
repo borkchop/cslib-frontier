@@ -59,8 +59,8 @@ private enc_structure encLayout : Layout where
 attribute [local irreducible] encUnary encNat Layout.τ Layout.N Layout.W Layout.I Layout.Z Layout.C
   Layout.RB Layout.P Layout.L Layout.inner Layout.AUX Layout.MAXI Layout.A Layout.G
   BitString.lowBits encGate
-  Layout.fieldLits Layout.initLits Layout.finalLits Layout.stepPats Layout.inMoveLits
-  Layout.inNextLits Layout.inAtLits Layout.inSymLits Layout.posPairs Layout.keyPairs
+  Layout.fieldLits Layout.initLits Layout.finalLits Layout.stepPats Layout.inPosPairs
+  Layout.inAtLits Layout.inSymLits Layout.posPairs Layout.keyPairs
   Layout.samePairs Layout.arrAt Layout.pay0 Layout.vRec Layout.vArr Layout.vFlag Layout.vAux
   Layout.expo Layout.offTape Layout.offPos Layout.offIn Layout.two Layout.count eqGadget ltGadget
   addGadget matchGadget tableGadget matchOut eqOut ltOut addOut tableOut
@@ -298,19 +298,6 @@ attribute [local fun_prop] poly_tableGadget
 
 /-! ### Helper identities -/
 
-/-- The two bits of a move, by its code. -/
-private theorem two_moveBit (m : ℕ) :
-    Layout.two (moveBit (moveCode m)) = [decide (m = 1), decide (m = 2)] := by
-  unfold Layout.two Layout.moveCode
-  split_ifs with h1 h2 <;> simp [moveBit] <;> omega
-
-/-- The input head after a move, by the code of the move. -/
-private theorem moveIn_moveCode (n z m : ℕ) : StepRecord.moveIn n z (Layout.moveCode m) =
-    if m = 1 then min (n + 1) (z + 1)
-      else if m = 2 then min (n + 1) (z - 1) else min (n + 1) z := by
-  unfold StepRecord.moveIn Layout.moveCode
-  split_ifs with h1 h2 <;> simp <;> omega
-
 /-- The two bits of the symbol under the input head, by lookups. -/
 private theorem two_symBit_inSym (x : List Bool) (z : ℕ) :
     Layout.two (symBit (StepRecord.inSym x z)) =
@@ -343,24 +330,12 @@ private theorem poly_stepPats (D : MachineData) (hΛ : ComputableInPolyTime Λ e
   unfold Layout.stepPats Layout.vRec
   fun_prop
 
-/-- **The literals of the antecedent of an input-head move** are polynomial-time. -/
-private theorem poly_inMoveLits (hΛ : ComputableInPolyTime Λ encIn encLayout) {t z m : γ → ℕ}
-    (ht : ComputableInPolyTime t encIn encNat) (hz : ComputableInPolyTime z encIn encNat)
-    (hm : ComputableInPolyTime m encIn encNat) :
-    ComputableInPolyTime (fun a => (Λ a).inMoveLits (t a) (z a) (m a)) encIn
-      (encList encLit) := by
-  unfold Layout.inMoveLits Layout.offIn
-  simp only [two_moveBit]
-  fun_prop
-
-/-- **The literals of the consequent of an input-head move** are polynomial-time. -/
-private theorem poly_inNextLits (hΛ : ComputableInPolyTime Λ encIn encLayout) {t z m : γ → ℕ}
-    (ht : ComputableInPolyTime t encIn encNat) (hz : ComputableInPolyTime z encIn encNat)
-    (hm : ComputableInPolyTime m encIn encNat) :
-    ComputableInPolyTime (fun a => (Λ a).inNextLits (t a) (z a) (m a)) encIn
-      (encList encLit) := by
-  unfold Layout.inNextLits Layout.offIn
-  simp only [moveIn_moveCode]
+/-- **The pairs of the input-head positions in two records** are polynomial-time. -/
+private theorem poly_inPosPairs (hΛ : ComputableInPolyTime Λ encIn encLayout) {t : γ → ℕ}
+    (ht : ComputableInPolyTime t encIn encNat) :
+    ComputableInPolyTime (fun a => (Λ a).inPosPairs (t a)) encIn
+      (encList (encProd encNat encNat)) := by
+  unfold Layout.inPosPairs Layout.vRec Layout.offIn
   fun_prop
 
 /-- **The literals of the input head at a position** are polynomial-time. -/
@@ -411,8 +386,8 @@ private theorem poly_samePairs (hΛ : ComputableInPolyTime Λ encIn encLayout) {
   fun_prop
 
 
-attribute [local fun_prop] poly_initLits poly_finalLits poly_stepPats poly_inMoveLits
-  poly_inNextLits poly_inAtLits poly_inSymLits poly_posPairs poly_keyPairs poly_samePairs
+attribute [local fun_prop] poly_initLits poly_finalLits poly_stepPats poly_inPosPairs
+  poly_inAtLits poly_inSymLits poly_posPairs poly_keyPairs poly_samePairs
 
 /-! ### The constraints -/
 
@@ -437,7 +412,7 @@ private theorem poly_famDefs (D : MachineData) (hΛ : ComputableInPolyTime Λ en
       (encList encGate) := by
   cases fam <;>
   · unfold Layout.famDefs
-    simp only [Layout.vFF, Layout.vTT, Layout.vRec, Layout.offTape]
+    simp only [Layout.vFF, Layout.vTT, Layout.vRec, Layout.offTape, matchOut]
     fun_prop
 
 /-- **The switch of a layer of a sorting network** is polynomial-time, for a position given by
@@ -524,7 +499,7 @@ private theorem poly_countAt (hΛ : ComputableInPolyTime Λ encIn encLayout) {n 
     (hn : ComputableInPolyTime n encIn encNat) :
     ComputableInPolyTime (fun a => (Λ a).countAt (n a)) encIn encNat := by
   have e : (fun a => (Λ a).countAt (n a)) = fun a => [1, 1, 1, (Λ a).N - 1,
-      ((Λ a).N - 1) * (Λ a).Z * 3, (Λ a).N * (Λ a).Z, ((Λ a).N - 1) * (Λ a).k,
+      (Λ a).N - 1, (Λ a).N * (Λ a).Z, ((Λ a).N - 1) * (Λ a).k,
       (Λ a).k * (Λ a).L * (Λ a).N * (Λ a).P, (Λ a).k * (Λ a).N].getD (n a) 0 :=
     funext fun a => Layout.countAt_eq_getD _ _
   rw [e]

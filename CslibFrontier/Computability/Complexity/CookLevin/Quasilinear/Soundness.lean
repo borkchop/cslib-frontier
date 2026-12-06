@@ -37,17 +37,6 @@ namespace Cslib.Complexity.CookLevin.Quasilinear
 
 open Turing Cslib.BitonicSort
 
-/-- The code of a move. -/
-private def moveIdx : SignType → ℕ
-  | .zero => 0
-  | .pos => 1
-  | .neg => 2
-
-private theorem moveIdx_lt (m : SignType) : moveIdx m < 3 := by cases m <;> decide
-
-private theorem moveCode_moveIdx (m : SignType) : Layout.moveCode (moveIdx m) = m := by
-  cases m <;> rfl
-
 namespace Layout
 
 variable (Λ : Layout) (D : MachineData) (x : List Bool)
@@ -287,47 +276,43 @@ private theorem inSym_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N)
   rw [Layout.getD_two _ hi] at h1
   exact h1
 
+/-- Under a satisfying assignment, `atPos` tests the input-head position. -/
+private theorem atPos_iff {t z' : ℕ} (hz' : z' ≤ x.length + 1) :
+    (Λ).atPos σ t z' = decide ((Λ).inPosOf σ t = z') := by
+  unfold Layout.atPos
+  congr 1
+  apply propext
+  change Layout.LitsHold σ ((Λ).inAtLits t z') ↔ _
+  rw [Layout.inAtLits, Layout.litsHold_fieldLits, BitString.length_lowBits, Layout.inPosOf,
+    ← Layout.digits_iff ((show z' < (Λ).Z by unfold Layout.Z; simp only [layoutOf_n]; omega).trans
+      Z_lt_two_pow_I)]
+  exact forall₂_congr fun i hi => by rw [Layout.getD_lowBits hi]
+
 private theorem inPos_succ_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t + 1 < (Λ).N)
     (hz : (Λ).inPosOf σ t ≤ x.length + 1) :
     (Λ).inPosOf σ (t + 1) =
       StepRecord.moveIn x.length ((Λ).inPosOf σ t) ((Λ).ctrlOf σ t : Ctrl k State).inMove := by
-  set z := (Λ).inPosOf σ t with hzdef
-  set m := moveIdx ((Λ).ctrlOf σ t : Ctrl k State).inMove with hmdef
-  have hm3 : m < 3 := moveIdx_lt _
-  have hzI : z < (Λ).Z := by unfold Layout.Z; simp only [layoutOf_n]; omega
-  have h1 := And.intro (Nat.mul_add_div_of_lt (t) hzI) (Nat.mul_add_mod_of_lt (a := t) hzI)
-  have h2 := And.intro (Nat.mul_add_div_of_lt (t * (Λ).Z + z) hm3)
-      (Nat.mul_add_mod_of_lt (a := t * (Λ).Z + z) hm3)
-  have hm := (Λ).meaning_of_sat D x h (fam := .inMove) (inst := (t * (Λ).Z + z) * 3 + m)
-    (by
-      simp only [Layout.count]
-      exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
-        (Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt (by omega) hzI) hm3)
-  simp only [Layout.Meaning, h2.1, h2.2,
-    h1.1, h1.2] at hm
+  have hm := (Λ).meaning_of_sat D x h (fam := .inMove) (inst := t)
+    (by simp only [Layout.count]; omega)
+  simp only [Layout.Meaning, Layout.length_inPosPairs] at hm
+  set m := ((Λ).ctrlOf σ t : Ctrl k State).inMove with hmdef
   have hb := ctrlBits_of_sat h (t := t) (by omega)
-  have hant : Layout.LitsHold σ ((Λ).inMoveLits t z m) := by
-    simp only [Layout.inMoveLits, List.forall_mem_append, Layout.litsHold_fieldLits]
-    refine ⟨fun i hi => ?_, fun i hi => ?_⟩
-    · rw [BitString.length_lowBits] at hi
-      rw [Layout.getD_lowBits hi]
-      exact (Layout.digits_iff (f := fun i => σ ((Λ).vRec t ((Λ).offIn + i)))
-        (hzI.trans Z_lt_two_pow_I)).2 hzdef.symm i hi
-    · rw [Layout.length_two] at hi
-      rw [Layout.getD_two _ hi, hmdef, moveCode_moveIdx]
-      have := hb (stWidth State + 2 + i) (by unfold ctrlWidth; omega)
-      rw [ctrlBit_inMove _ hi] at this
-      exact this
-  have hcon := hm hant
-  rw [Layout.inNextLits, Layout.litsHold_fieldLits] at hcon
-  rw [hmdef, moveCode_moveIdx] at hcon
-  have hle := StepRecord.moveIn_le x.length z ((Λ).ctrlOf σ t : Ctrl k State).inMove
-  rw [Layout.inPosOf, ← Layout.digits_iff ((show _ < (Λ).Z by
-    unfold Layout.Z; simp only [layoutOf_n]; omega).trans Z_lt_two_pow_I)]
-  intro i hi
-  have := hcon i (by simpa using hi)
-  rw [Layout.getD_lowBits hi] at this
-  exact this
+  have hM : ∀ i < 2, σ ((Λ).vRec t ((Λ).S + 2 + i)) = moveBit m i := fun i hi => by
+    have := hb (stWidth State + 2 + i) (by unfold ctrlWidth; omega)
+    rwa [ctrlBit_inMove _ hi] at this
+  have hw : x.length + 2 ≤ 2 ^ (Λ).I := Z_lt_two_pow_I.le
+  have hg : ∀ i < (Λ).I, σ ((Λ).vRec (t + 1) ((Λ).offIn + i)) =
+      addTarget (incFlag x.length ((Λ).inPosOf σ t) m) (decFlag ((Λ).inPosOf σ t) m)
+        (fun i => σ ((Λ).vRec t ((Λ).offIn + i))) i := fun i hi => by
+    have := hm i hi
+    rw [(Λ).getD_inPosPairs hi, atPos_iff (by simp only [layoutOf_n]; omega),
+      atPos_iff (by omega)] at this
+    rw [this, show (Λ).S + 2 = (Λ).S + 2 + 0 by rfl, hM 0 (by omega),
+      show (Λ).S + 3 = (Λ).S + 2 + 1 by rfl, hM 1 (by omega)]
+    simp only [layoutOf_n]
+    exact addTarget_congr fun j hj => by rw [(Λ).getD_inPosPairs (by omega)]
+  exact clampAdd_bitsVal (f := fun i => σ ((Λ).vRec t ((Λ).offIn + i)))
+    (g := fun i => σ ((Λ).vRec (t + 1) ((Λ).offIn + i))) m hz hw hg
 
 /-! ### The work heads -/
 

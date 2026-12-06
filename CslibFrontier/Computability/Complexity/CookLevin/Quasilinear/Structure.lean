@@ -210,7 +210,7 @@ private theorem vars_matchAssert_lt {β E : ℕ} {lits : List (ℕ × Bool)}
 theorem length_famDefs_le (hD : D.Fits Λ) (fam : Family) (inst : ℕ) :
     (Λ.famDefs D x fam inst).length ≤ Λ.A D.pairs.length := by
   have hA : Λ.A D.pairs.length = 2 * (Λ.S + Λ.I + Λ.k * Λ.W + 2) + 4 * Λ.C * D.pairs.length +
-      D.pairs.length + 4 * Λ.I + 4 + 9 * Λ.W + 5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4 := rfl
+      D.pairs.length + 13 * Λ.I + 4 + 9 * Λ.W + 5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4 := rfl
   have hpl : (Λ.stepPats D inst).length = D.pairs.length := by simp [stepPats]
   have hmul : 2 * (2 * Λ.C) * D.pairs.length = 4 * Λ.C * D.pairs.length := by ring
   cases fam <;> simp only [famDefs]
@@ -224,8 +224,8 @@ theorem length_famDefs_le (hD : D.Fits Λ) (fam : Family) (inst : ℕ) :
       obtain ⟨_, _, rfl⟩ := hπ
       simp), hpl, hmul]
     omega
-  · simp only [List.length_append, length_matchGadget, inMoveLits, inNextLits, length_fieldLits,
-      BitString.length_lowBits, length_two]
+  · simp only [List.length_append, length_matchGadget, length_inAtLits, List.length_cons,
+      List.length_nil, length_addGadget, length_inPosPairs]
     omega
   · simp only [List.length_append, length_matchGadget, inAtLits, inSymLits, length_fieldLits,
       BitString.length_lowBits, length_two]
@@ -292,26 +292,34 @@ theorem defining_famDefs (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
     split_ifs with h
     · exact lt_of_lt_of_le (Λ.vRec_lt_AUX (by omega) (by omega)) hβ
     · exact lt_of_lt_of_le (Λ.vRec_lt_AUX (by omega) (by omega)) hβ
-  · change inst < (Λ.N - 1) * Λ.Z * 3 at hinst
-    have h1 : inst / 3 < (Λ.N - 1) * Λ.Z := (Nat.div_lt_iff_lt_mul (by norm_num)).2 hinst
-    have ht : inst / 3 / Λ.Z < Λ.N - 1 := (Nat.div_lt_iff_lt_mul hZ0).2 h1
+  · change inst < Λ.N - 1 at hinst
     simp only [famDefs]
     generalize Λ.vAux D.pairs.length .inMove inst 0 = β at hβ ⊢
-    generalize inst / 3 / Λ.Z = t at ht ⊢
-    generalize inst / 3 % Λ.Z = z
-    generalize inst % 3 = m
-    have hA : ∀ l ∈ Λ.inMoveLits t z m, l.1 < Λ.AUX := by
-      intro l hl
-      simp only [inMoveLits, List.mem_append] at hl
-      rcases hl with hl | hl
-      · exact Λ.fieldLits_lt (by omega)
-          (by simp only [BitString.length_lowBits, offIn]; omega) l hl
-      · exact Λ.fieldLits_lt (by omega) (by simp only [length_two]; omega) l hl
-    refine defining_append (Λ.defining_matchGadget_of_lt hβ hA) ?_
-    rw [length_matchGadget]
-    refine Λ.defining_matchGadget_of_lt (by omega) fun l hl => ?_
-    simp only [inNextLits] at hl
-    exact Λ.fieldLits_lt (by omega) (by simp only [BitString.length_lowBits, offIn]; omega) l hl
+    have hlit : ∀ z, ∀ l ∈ Λ.inAtLits inst z, l.1 < Λ.AUX := fun z l hl =>
+      Λ.fieldLits_lt (by omega) (by simp only [BitString.length_lowBits, offIn]; omega) l hl
+    have hS2 := Λ.vRec_lt_AUX (t := inst) (f := Λ.S + 2) (by omega) (by omega)
+    have hS3 := Λ.vRec_lt_AUX (t := inst) (f := Λ.S + 3) (by omega) (by omega)
+    refine defining_append (defining_append (defining_append
+      (Λ.defining_matchGadget_of_lt hβ (hlit 0)) ?_) ?_) ?_
+    · rw [length_matchGadget, length_inAtLits]
+      exact Λ.defining_matchGadget_of_lt (by omega) (hlit _)
+    · simp only [List.length_append, length_matchGadget, length_inAtLits, defining_cons_iff,
+        defining_nil, Gate.Op.IsDefining, ne_eq, reduceCtorEq, not_false_eq_true, and_true,
+        true_and, matchOut]
+      split_ifs <;> omega
+    · simp only [List.length_append, length_matchGadget, length_inAtLits, List.length_cons,
+        List.length_nil]
+      rw [show β + (2 * Λ.I + 2 * Λ.I + (0 + 1 + 1 + 1 + 1)) = β + 4 * Λ.I + 4 by ring]
+      refine defining_addGadget ?_ ?_ ?_ ?_
+      rotate_left
+      · unfold vTT; omega
+      · omega
+      · omega
+      intro p hp
+      simp only [inPosPairs, List.mem_map, List.mem_range] at hp
+      obtain ⟨i, hi, rfl⟩ := hp
+      exact ⟨lt_of_lt_of_le (Λ.vRec_lt_AUX (by omega) (by unfold offIn; omega)) (by omega),
+        lt_of_lt_of_le (Λ.vRec_lt_AUX (by omega) (by unfold offIn; omega)) (by omega)⟩
   · change inst < Λ.N * Λ.Z at hinst
     have ht : inst / Λ.Z < Λ.N := (Nat.div_lt_iff_lt_mul hZ0).2 hinst
     simp only [famDefs]
@@ -404,7 +412,7 @@ private theorem vars_famCons_lt (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
       g.b < Λ.AUX + 9 * Λ.MAXI * Λ.A D.pairs.length ∧
       g.c < Λ.AUX + 9 * Λ.MAXI * Λ.A D.pairs.length := by
   have hA : Λ.A D.pairs.length = 2 * (Λ.S + Λ.I + Λ.k * Λ.W + 2) + 4 * Λ.C * D.pairs.length +
-      D.pairs.length + 4 * Λ.I + 4 + 9 * Λ.W + 5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4 := rfl
+      D.pairs.length + 13 * Λ.I + 4 + 9 * Λ.W + 5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4 := rfl
   have hβB := Λ.vAux_add_A_le D.pairs.length hinst
   have hβ : Λ.AUX ≤ Λ.vAux D.pairs.length fam inst 0 := by unfold vAux; omega
   have h8 := Λ.eight_le_AUX
@@ -435,15 +443,12 @@ private theorem vars_famCons_lt (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
     and_intros <;>
       (try simp only [tableOut, vFF]) <;>
       (try split_ifs) <;> omega
-  · have l1 : (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length =
-        Λ.I + 2 := by
-      simp [inMoveLits]
-    have l2 : (Λ.inNextLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length = Λ.I := by
-      simp [inNextLits]
-    simp only [famCons]
+  · simp only [famCons]
     generalize Λ.vAux D.pairs.length .inMove inst 0 = β at hβ hβB ⊢
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq]
-    and_intros <;> first | omega | exact matchOut_lt (by omega) (by omega)
+    and_intros <;>
+      (try simp only [addOut, vTT]) <;>
+      (try split_ifs) <;> omega
   · have l1 : (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length = Λ.I := by
       simp [inAtLits]
     have l2 : (Λ.inSymLits x (inst / Λ.Z) (inst % Λ.Z)).length = 2 := by

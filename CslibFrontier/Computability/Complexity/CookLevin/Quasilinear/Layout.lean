@@ -551,7 +551,7 @@ def MAXI : ℕ := 3 * Λ.N * Λ.Z * (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)
 
 /-- A bound on the number of fresh variables of a constraint, for `R` allowed pairs. -/
 def A (R : ℕ) : ℕ :=
-  2 * (Λ.S + Λ.I + Λ.k * Λ.W + 2) + 4 * Λ.C * R + R + 4 * Λ.I + 4 + 9 * Λ.W +
+  2 * (Λ.S + Λ.I + Λ.k * Λ.W + 2) + 4 * Λ.C * R + R + 13 * Λ.I + 4 + 9 * Λ.W +
     5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4
 
 /-- Fresh variable `i` of constraint `inst` of family `fam`. -/
@@ -596,9 +596,6 @@ theorem expo_lt {ℓ : ℕ} (hℓ : ℓ < Λ.L) : Λ.expo ℓ < Λ.τ := by
 def fieldLits (t off : ℕ) (bs : List Bool) : List (ℕ × Bool) :=
   (List.range bs.length).map fun i => (Λ.vRec t (off + i), bs.getD i false)
 
-/-- The move with code `m`: `0` stay, `1` right, `2` left. -/
-def moveCode (m : ℕ) : SignType := if m = 1 then .pos else if m = 2 then .neg else .zero
-
 /-- The list of the first two bits of a function. -/
 def two (f : ℕ → Bool) : List Bool := [f 0, f 1]
 
@@ -610,7 +607,7 @@ variable (D : MachineData) (x : List Bool)
 def count : Family → ℕ
   | .consts | .init | .final => 1
   | .step => Λ.N - 1
-  | .inMove => (Λ.N - 1) * Λ.Z * 3
+  | .inMove => Λ.N - 1
   | .inSym => Λ.N * Λ.Z
   | .workMove => (Λ.N - 1) * Λ.k
   | .switch => Λ.k * Λ.L * Λ.N * Λ.P
@@ -632,17 +629,15 @@ def stepPats (t : ℕ) : List (List (ℕ × Bool)) :=
   D.pairs.map fun bs => (List.range (2 * Λ.C)).map fun i =>
     (if i < Λ.C then Λ.vRec t i else Λ.vRec (t + 1) (i - Λ.C), bs.getD i false)
 
-/-- The literals of the antecedent of an input-head move: the head at `z`, moving by `m`. -/
-def inMoveLits (t z m : ℕ) : List (ℕ × Bool) :=
-  Λ.fieldLits t Λ.offIn (BitString.lowBits Λ.I z) ++
-    Λ.fieldLits t (Λ.S + 2) (two (moveBit (moveCode m)))
-
-/-- The literals of the consequent of an input-head move. -/
-def inNextLits (t z m : ℕ) : List (ℕ × Bool) :=
-  Λ.fieldLits (t + 1) Λ.offIn (BitString.lowBits Λ.I (StepRecord.moveIn Λ.n z (moveCode m)))
+/-- The pairs of the input-head positions in records `t` and `t + 1`. -/
+def inPosPairs (t : ℕ) : List (ℕ × ℕ) :=
+  (List.range Λ.I).map fun i => (Λ.vRec t (Λ.offIn + i), Λ.vRec (t + 1) (Λ.offIn + i))
 
 /-- The literals of the input head at `z`. -/
 def inAtLits (t z : ℕ) : List (ℕ × Bool) := Λ.fieldLits t Λ.offIn (BitString.lowBits Λ.I z)
+
+/-- The input head of record `t` is at `z` under the assignment `σ`. -/
+def atPos (σ : ℕ → Bool) (t z : ℕ) : Bool := decide (∀ l ∈ Λ.inAtLits t z, σ l.1 = l.2)
 
 /-- The literals of the symbol under the input head at `z`. -/
 def inSymLits (t z : ℕ) : List (ℕ × Bool) :=
@@ -670,9 +665,13 @@ def famDefs (fam : Family) (inst : ℕ) : List Gate :=
   | .final => matchGadget β vTT (Λ.finalLits D)
   | .step => tableGadget β vTT vFF (2 * Λ.C) (Λ.stepPats D inst)
   | .inMove =>
-    matchGadget β vTT (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)) ++
-      matchGadget (β + 2 * (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length)
-        vTT (Λ.inNextLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3))
+    matchGadget β vTT (Λ.inAtLits inst 0) ++
+      matchGadget (β + 2 * Λ.I) vTT (Λ.inAtLits inst (Λ.n + 1)) ++
+      [⟨.not, β + 4 * Λ.I, matchOut β vTT Λ.I, 0, 0⟩,
+        ⟨.not, β + 4 * Λ.I + 1, matchOut (β + 2 * Λ.I) vTT Λ.I, 0, 0⟩,
+        ⟨.and, β + 4 * Λ.I + 2, Λ.vRec inst (Λ.S + 2), β + 4 * Λ.I + 1, 0⟩,
+        ⟨.and, β + 4 * Λ.I + 3, Λ.vRec inst (Λ.S + 3), β + 4 * Λ.I, 0⟩] ++
+      addGadget (β + 4 * Λ.I + 4) vTT (β + 4 * Λ.I + 2) (β + 4 * Λ.I + 3) (Λ.inPosPairs inst)
   | .inSym =>
     matchGadget β vTT (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)) ++
       matchGadget (β + 2 * (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length) vTT
@@ -703,11 +702,7 @@ def famCons (fam : Family) (inst : ℕ) : List Gate :=
   | .init => [⟨.assert, 0, matchOut β vTT (Λ.initLits D).length, 0, 0⟩]
   | .final => [⟨.assert, 0, matchOut β vTT (Λ.finalLits D).length, 0, 0⟩]
   | .step => [⟨.assert, 0, tableOut β vFF (2 * Λ.C) (Λ.stepPats D inst).length, 0, 0⟩]
-  | .inMove =>
-    [⟨.imp, 0, matchOut β vTT
-        (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length,
-      matchOut (β + 2 * (Λ.inMoveLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length)
-        vTT (Λ.inNextLits (inst / 3 / Λ.Z) (inst / 3 % Λ.Z) (inst % 3)).length, 0⟩]
+  | .inMove => [⟨.assert, 0, addOut (β + 4 * Λ.I + 4) vTT Λ.I, 0, 0⟩]
   | .inSym =>
     [⟨.imp, 0, matchOut β vTT (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length,
       matchOut (β + 2 * (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length) vTT

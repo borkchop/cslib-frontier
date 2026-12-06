@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Meaning
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.InputMove
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Sorted
 public import CslibFrontier.Foundations.Data.Nat.Div
 
