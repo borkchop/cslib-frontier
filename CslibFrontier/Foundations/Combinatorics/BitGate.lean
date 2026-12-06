@@ -221,6 +221,11 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
       · rw [← h, hmc, hw]
         exact zero_ne_one
 
+/-- A gate whose control is the target bit plus `k` sets the target bit to `k`. -/
+private theorem bitGate_apply_self_add (i : Fin n) (k : (Fin n → ZMod 2) → ZMod 2)
+    (w : Fin n → ZMod 2) : bitGate i (fun v => v i + k v) w i = k w := by
+  rw [bitGate_apply_self, ← add_assoc, CharTwo.add_self_eq_zero, zero_add]
+
 /-- **The looping split** ([Benes1964]; [DeVosVanRentergem2008]). Every permutation `π` of words
 is a gate on bit `i`, then a bijection that keeps bit `i`, then a gate on bit `i`. The middle
 bijection also keeps every bit that `π` keeps. -/
@@ -246,12 +251,8 @@ theorem exists_bitGate_split (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
   let B : (Fin n → ZMod 2) → Fin n → ZMod 2 := fun w => A (π (C w))
   have hAA : ∀ y, A (A y) = y := bitGate_bitGate hAinv
   have hCC : ∀ w, C (C w) = w := bitGate_bitGate hCinv
-  have hAi : ∀ y, A y i = c (π.symm y) := fun y => by
-    simp only [A, bitGate, hA, Function.update_self, ← add_assoc, CharTwo.add_self_eq_zero,
-      zero_add]
-  have hCi : ∀ w, C w i = c w := fun w => by
-    simp only [C, bitGate, hC, Function.update_self, ← add_assoc, CharTwo.add_self_eq_zero,
-      zero_add]
+  have hAi : ∀ y, A y i = c (π.symm y) := bitGate_apply_self_add i (fun y => c (π.symm y))
+  have hCi : ∀ w, C w i = c w := bitGate_apply_self_add i c
   have hBi : ∀ w, B w i = w i := fun w => by
     simp only [B, hAi, Equiv.symm_apply_apply]
     conv_rhs => rw [← hCC w]
