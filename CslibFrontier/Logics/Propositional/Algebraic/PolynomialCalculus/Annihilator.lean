@@ -61,16 +61,6 @@ private theorem finrank_le_inf_ker_add_map {F M N : Type*} [Field F] [AddCommGro
     rw [← Submodule.map_comap_subtype, Submodule.finrank_map_subtype_eq]
   omega
 
-/-- Sets of at most `k` coordinates out of `d` are no more numerous than out of `e ≥ d`. -/
-private theorem card_filter_card_le_mono' {d e : ℕ} (hde : d ≤ e) (k : ℕ) :
-    #{T : Finset (Fin d) | #T ≤ k} ≤ #{T : Finset (Fin e) | #T ≤ k} := by
-  refine card_le_card_of_injOn (fun T => T.map (Fin.castLEEmb hde)) ?_ ?_
-  · intro T hT
-    simp only [coe_filter, mem_univ, true_and, Set.mem_ofPred_eq] at hT ⊢
-    rwa [card_map]
-  · intro T _ T' _ h
-    exact Finset.map_injective _ h
-
 /-- Sets of at most `k` of `D` coordinates number at most `C(D + k, k)`: pad each set with
 `k - #T` of `k` extra coordinates. -/
 private theorem card_filter_card_le_le_choose (D k : ℕ) :
@@ -239,7 +229,7 @@ theorem exists_pigeonLinear_annihilator {m ℓ k : ℕ} (S : Finset (PiSigma (Fi
           Submodule.finrank_mono (Submodule.map_mono (hK.trans (pigeonLinear_le_lowDegree m ℓ k)))
       _ ≤ #{T : Finset (Fin (Fintype.card (Fin m × Fin ℓ) - f.rank)) | #T ≤ k} :=
           f.finrank_map_mulLeft_lowDegree_le k
-      _ ≤ c := card_filter_card_le_mono' (by rw [hcardV]; have := hrank f hf; omega) k
+      _ ≤ c := card_filter_card_le_mono (by rw [hcardV]; have := hrank f hf; omega) k
   -- Intersecting the kernels loses at most `c` dimensions per circuit.
   let Kt : Finset (PiSigma (Fin m × Fin ℓ)) → Submodule (ZMod 2) _ := fun T =>
     T.inf (fun f => LinearMap.ker (φ f)) ⊓ H

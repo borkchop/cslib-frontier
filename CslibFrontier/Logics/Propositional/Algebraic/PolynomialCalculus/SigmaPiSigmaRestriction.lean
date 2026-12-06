@@ -34,6 +34,8 @@ among the linear parts gives the same relation among the functions `L_j + 1`.
 ## Main results
 
 * `Cslib.Logic.PL.SemanticPC.PiSigma.finrank_map_mulLeft_lowDegree_le`.
+* `Cslib.Logic.PL.SemanticPC.card_filter_card_le_mono`: sets of at most `k` of `d ≤ e` coordinates
+  are no more numerous than of `e`.
 
 ## References
 
@@ -193,7 +195,7 @@ private theorem finrank_map_le_of_ker {K M N₁ N₂ : Type*} [Field K] [AddComm
   omega
 
 /-- Sets of at most `k` coordinates out of `d` are no more numerous than out of `e ≥ d`. -/
-private theorem card_filter_card_le_mono {d e : ℕ} (hde : d ≤ e) (k : ℕ) :
+theorem card_filter_card_le_mono {d e : ℕ} (hde : d ≤ e) (k : ℕ) :
     #{T : Finset (Fin d) | #T ≤ k} ≤ #{T : Finset (Fin e) | #T ≤ k} := by
   refine card_le_card_of_injOn (fun T => T.map (Fin.castLEEmb hde)) ?_ ?_
   · intro T hT
