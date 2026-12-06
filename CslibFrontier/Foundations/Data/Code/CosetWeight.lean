@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Init
 public import Mathlib.Algebra.Group.Subgroup.Defs
+public import Mathlib.Algebra.Module.Submodule.Defs
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Data.ZMod.Defs
 public import Mathlib.InformationTheory.Hamming
@@ -23,9 +24,9 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # The coset inequality for binary linear codes
 
-For a binary linear code `T ≤ 𝔽₂ⁿ`, a word `y` and a weight `λ ∈ [-1, 1]`, the weight sum over
-the coset `y + T` is at most the weight sum over `T` itself:
-`∑_{x ∈ y + T} λ ^ |x| ≤ ∑_{x ∈ T} λ ^ |x|` (`Cslib.Code.sum_pow_hammingNorm_add_le`), where
+For a binary linear code `C ≤ 𝔽₂ⁿ`, a word `y` and a weight `λ ∈ [-1, 1]`, the weight sum over
+the coset `y + C` is at most the weight sum over `C` itself:
+`∑_{x ∈ y + C} λ ^ |x| ≤ ∑_{x ∈ C} λ ^ |x|` (`Cslib.Code.sum_pow_hammingNorm_add_le`), where
 `|x|` is the Hamming weight. For `0 ≤ λ ≤ 1` this is the qualitative form of Sullivan's inequality
 [Sullivan1967]: on a binary symmetric channel with flip rate `p ≤ 1 / 2`, a linear code is at
 least as probable as any of its cosets, that is, the all-zero syndrome is the most probable one.
@@ -41,9 +42,14 @@ gives `∑ u, K u * K (u + y) ≤ ∑ u, K u ^ 2`, and the two sides are `|T|` t
 sums. On `𝔽₂ⁿ`, the weight `λ ^ |z|` is the autocorrelation of a product of one-coordinate
 functions, which needs `|λ| ≤ 1`.
 
-A consequence is that the normalized weight sum `Z(T) / |T|` of a code does not increase when
-the code grows: `|T'| * Z(T) ≤ |T| * Z(T')` for `T' ≤ T`
+A consequence is that the normalized weight sum `Z(C) / |C|` of a code does not increase when
+the code grows: `|C'| * Z(C) ≤ |C| * Z(C')` for `C' ≤ C`
 (`Cslib.Code.card_mul_sum_pow_hammingNorm_le`).
+
+As in `CslibFrontier/Foundations/Data/Code/Linear.lean` and
+`CslibFrontier/Foundations/Data/Code/ParityCheck.lean`, a binary linear code is a
+`Submodule (ZMod 2) (ι → ZMod 2)`; the two Hamming-weight theorems take one and pass
+`C.toAddSubgroup` to the abstract lemmas, which only need a subgroup of a finite abelian group.
 
 ## Main results
 
@@ -178,15 +184,16 @@ private theorem pow_hammingNorm_eq_autocorr (lam : ℝ) (hl0 : -1 ≤ lam) (hl1 
   rfl
 
 /-- **The coset inequality for binary linear codes** (Sullivan's inequality, qualitative form
-[Sullivan1967]). For a subgroup `T` of `𝔽₂ⁿ`, a word `y` and `λ ∈ [-1, 1]`, the sum of
-`λ ^ |x|` over the coset `y + T` is at most the sum over `T`. For `0 ≤ λ ≤ 1` this says that on a
+[Sullivan1967]). For a binary linear code `C ≤ 𝔽₂ⁿ`, a word `y` and `λ ∈ [-1, 1]`, the sum of
+`λ ^ |x|` over the coset `y + C` is at most the sum over `C`. For `0 ≤ λ ≤ 1` this says that on a
 binary symmetric channel the all-zero syndrome is the most probable. -/
-theorem sum_pow_hammingNorm_add_le (T : AddSubgroup (ι → ZMod 2)) [DecidablePred (· ∈ T)]
+theorem sum_pow_hammingNorm_add_le (C : Submodule (ZMod 2) (ι → ZMod 2)) [DecidablePred (· ∈ C)]
     (lam : ℝ) (hl0 : -1 ≤ lam) (hl1 : lam ≤ 1) (y : ι → ZMod 2) :
-    ∑ x ∈ univ.filter (· ∈ T), lam ^ hammingNorm (y + x) ≤
-      ∑ x ∈ univ.filter (· ∈ T), lam ^ hammingNorm x := by
+    ∑ x ∈ univ.filter (· ∈ C), lam ^ hammingNorm (y + x) ≤
+      ∑ x ∈ univ.filter (· ∈ C), lam ^ hammingNorm x := by
+  let : DecidablePred (· ∈ C.toAddSubgroup) := ‹DecidablePred (· ∈ C)›
   simp_rw [pow_hammingNorm_eq_autocorr lam hl0 hl1]
-  exact sum_autocorr_add_le T _ y
+  exact sum_autocorr_add_le C.toAddSubgroup _ y
 
 end Hamming
 
@@ -222,14 +229,17 @@ section HammingMonotone
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
-/-- **Monotonicity of the normalized weight sum.** For binary linear codes `T' ≤ T` and
-`λ ∈ [-1, 1]`, `Z(T) / |T| ≤ Z(T') / |T'|`, where `Z(T) = ∑_{x ∈ T} λ ^ |x|`. -/
-theorem card_mul_sum_pow_hammingNorm_le (T T' : AddSubgroup (ι → ZMod 2))
-    [DecidablePred (· ∈ T)] [DecidablePred (· ∈ T')] (hle : T' ≤ T) (lam : ℝ) (hl0 : -1 ≤ lam)
+/-- **Monotonicity of the normalized weight sum.** For binary linear codes `C' ≤ C` and
+`λ ∈ [-1, 1]`, `Z(C) / |C| ≤ Z(C') / |C'|`, where `Z(C) = ∑_{x ∈ C} λ ^ |x|`. -/
+theorem card_mul_sum_pow_hammingNorm_le (C C' : Submodule (ZMod 2) (ι → ZMod 2))
+    [DecidablePred (· ∈ C)] [DecidablePred (· ∈ C')] (hle : C' ≤ C) (lam : ℝ) (hl0 : -1 ≤ lam)
     (hl1 : lam ≤ 1) :
-    ((univ.filter (· ∈ T')).card : ℝ) * ∑ y ∈ univ.filter (· ∈ T), lam ^ hammingNorm y ≤
-      (univ.filter (· ∈ T)).card * ∑ x ∈ univ.filter (· ∈ T'), lam ^ hammingNorm x :=
-  card_mul_sum_le_card_mul_sum T T' hle _ (fun y => sum_pow_hammingNorm_add_le T' lam hl0 hl1 y)
+    ((univ.filter (· ∈ C')).card : ℝ) * ∑ y ∈ univ.filter (· ∈ C), lam ^ hammingNorm y ≤
+      (univ.filter (· ∈ C)).card * ∑ x ∈ univ.filter (· ∈ C'), lam ^ hammingNorm x := by
+  let : DecidablePred (· ∈ C.toAddSubgroup) := ‹DecidablePred (· ∈ C)›
+  let : DecidablePred (· ∈ C'.toAddSubgroup) := ‹DecidablePred (· ∈ C')›
+  exact card_mul_sum_le_card_mul_sum C.toAddSubgroup C'.toAddSubgroup hle _
+    (fun y => sum_pow_hammingNorm_add_le C' lam hl0 hl1 y)
 
 end HammingMonotone
 
