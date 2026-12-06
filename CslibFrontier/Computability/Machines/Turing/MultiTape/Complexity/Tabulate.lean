@@ -25,7 +25,8 @@ time, the word `emit (p, lo) ++ emit (p, lo + 1) ++ ⋯ ++ emit (p, lo + k - 1) 
 computable within time `(k + 1) · Y ^ D` and workspace `Y ^ D`, where `Y = |p| + log (lo + k) + 1`
 and `D` depends only on `emit`. The count `k` is given in unary; each block is written to the output
 once and never copied, so the cost is quasi-linear in the number of blocks when `|p|` and
-`log lo` are polylogarithmic, and the workspace does not grow with `k`.
+`log lo` are polylogarithmic. The workspace grows only polylogarithmically in `lo + k` (as
+`(|p| + log (lo + k) + 1) ^ D`), not linearly with `k` or with the output length.
 
 ## Main results
 
@@ -87,8 +88,9 @@ open Tabulate in
 polynomial time, then `(p, lo, k) ↦ emit (p, lo) ++ ⋯ ++ emit (p, lo + k - 1) ++ finish` is
 computable within time `(k + 1) · Y ^ D` and workspace `Y ^ D`, with
 `Y = |p| + log (lo + k) + 1`, for some `D` depending only on `emit`. The count `k` is read in
-unary; each block is written once to the output and never copied, so the workspace does not grow
-with `k`. -/
+unary; each block is written once to the output and never copied, so the workspace grows only
+polylogarithmically in `lo + k` (as `(|p| + log (lo + k) + 1) ^ D`), not linearly with `k` or with
+the output length. -/
 theorem ComputableInBigO.tabulate {emit : P × ℕ → List Bool}
     (hemit : ComputableInPolyTime emit (encProd encP encNat) encBits) (finish : List Bool) :
     ∃ D, ComputableInBigO
