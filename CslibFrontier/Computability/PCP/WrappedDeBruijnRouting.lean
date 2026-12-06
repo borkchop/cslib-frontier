@@ -41,6 +41,8 @@ as a coloring instance, the size bounds and an executable callback remain open u
 * `Cslib.PCP.color_wrappedDeBruijnRoute_eq`: a valid coloring is constant along a wired route.
 * `Cslib.PCP.exists_color_wrappedDeBruijnWireInstance`: vertex-disjoint routes from any
   sources extend any source colors to a coloring that satisfies every wire constraint.
+* `Cslib.PCP.wrappedDeBruijnRoute_disjoint_of_injective`: routes from one layer that are
+  disjoint at every step stay disjoint across steps, up to `depth` steps.
 
 ## References
 
@@ -181,5 +183,17 @@ theorem exists_color_wrappedDeBruijnWireInstance {A : Type*} [Inhabited A] {ι :
     exact h1
   · simp only [h0, one_ne_zero, ↓reduceIte, Fin.isValue, Matrix.cons_val, Matrix.cons_val_zero]
     exact h1
+
+/-- Routes from one layer that are disjoint at every step stay disjoint across steps, as
+long as they run at most `m` steps. -/
+theorem wrappedDeBruijnRoute_disjoint_of_injective {ι : Type*} {k m t : ℕ}
+    {dir : WrappedDeBruijnVertex k m → ZMod 2} {src : ι → WrappedDeBruijnVertex k m}
+    (ht : t ≤ m) (hlayer : ∀ a b, (src a).2 = (src b).2)
+    (hinj : ∀ s ≤ t, Function.Injective fun a => wrappedDeBruijnRoute dir (src a) s) :
+    ∀ a b s s', s ≤ t → s' ≤ t →
+      wrappedDeBruijnRoute dir (src a) s = wrappedDeBruijnRoute dir (src b) s' → a = b := by
+  intro a b s s' hs hs' h
+  obtain rfl := eq_of_wrappedDeBruijnRoute_eq (hlayer a b) (hs.trans ht) (hs'.trans ht) h
+  exact hinj s hs h
 
 end Cslib.PCP
