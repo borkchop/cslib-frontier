@@ -37,6 +37,13 @@ bit count, so that composition step needs a separate tester.
 * `Cslib.PCP.WrappedDeBruijnColoringInstance`: a width, a layer count and a local predicate.
 * `Cslib.PCP.WrappedDeBruijnColoringInstance.Satisfiable`: some coloring meets every local
   predicate.
+* `Cslib.PCP.wrappedDeBruijnWalk`: the endpoint of the walk following a sequence of edge bits.
+
+## Main results
+
+* `Cslib.PCP.val_wrappedDeBruijnWalk_snd`: a walk of length `t` advances the layer by `t`.
+* `Cslib.PCP.wrappedDeBruijnWalk_fst`: after `k + 1` steps the word is the starting word plus
+  the reversed bits.
 
 ## References
 
@@ -90,4 +97,57 @@ def Satisfiable : Prop :=
   ∃ color : WrappedDeBruijnVertex I.width I.depth → A, ∀ v, I.Valid color v
 
 end WrappedDeBruijnColoringInstance
+/-- The endpoint of the walk from `v` that follows the edge bits in order, first bit first. -/
+@[expose]
+def wrappedDeBruijnWalk {k m : ℕ} (v : WrappedDeBruijnVertex k m) :
+    {t : ℕ} → (Fin t → ZMod 2) → WrappedDeBruijnVertex k m
+  | 0, _ => v
+  | t + 1, bits =>
+    wrappedDeBruijnSuccessor (bits (Fin.last t)) (wrappedDeBruijnWalk v (Fin.init bits))
+
+/-- A walk of length `t` advances the layer by `t`, cyclically. -/
+theorem val_wrappedDeBruijnWalk_snd {k m t : ℕ} (v : WrappedDeBruijnVertex k m)
+    (bits : Fin t → ZMod 2) : ((wrappedDeBruijnWalk v bits).2 : ℕ) = (v.2 + t) % (m + 1) := by
+  induction t with
+  | zero => simp [wrappedDeBruijnWalk, Nat.mod_eq_of_lt v.2.isLt]
+  | succ t ih =>
+    simp only [wrappedDeBruijnWalk, wrappedDeBruijnSuccessor, Fin.val_add, ih, Fin.val_one']
+    rw [Nat.add_mod_mod, Nat.add_mod, Nat.mod_mod, ← Nat.add_mod, Nat.add_assoc]
+
+/-- The word after `t ≤ k + 1` steps: bits that entered at the front are read in reverse, and
+the remaining positions hold the rotated starting word. -/
+private theorem wrappedDeBruijnWalk_fst_apply {k m t : ℕ} (ht : t ≤ k + 1)
+    (v : WrappedDeBruijnVertex k m) (bits : Fin t → ZMod 2) (j : Fin (k + 1)) :
+    (wrappedDeBruijnWalk v bits).1 j =
+      if h : j.val < t then v.1 ⟨j + (k + 1) - t, by omega⟩ + bits ⟨t - 1 - j, by omega⟩
+      else v.1 ⟨j - t, by omega⟩ := by
+  induction t generalizing j with
+  | zero => simp [wrappedDeBruijnWalk]
+  | succ t ih =>
+    have ih' := ih (by omega) (Fin.init bits)
+    simp only [wrappedDeBruijnWalk, wrappedDeBruijnSuccessor, wrappedDeBruijnWordStep]
+    refine Fin.cases ?_ (fun i => ?_) j
+    · rw [Fin.cases_zero, ih' (Fin.last k), dite_eq_right_of_eq_false (eq_false (by simp; omega)),
+        dite_eq_left_of_eq_true (eq_true (by simp))]
+      congr 1
+      simp
+    · rw [Fin.cases_succ, ih' i.castSucc]
+      by_cases hi : i.val < t
+      · rw [dite_eq_left_of_eq_true (eq_true (by simpa using hi)),
+          dite_eq_left_of_eq_true (eq_true (by simp; omega))]
+        simp only [Fin.init]
+        congr 1
+        · exact congrArg v.1 (Fin.ext (by simp; omega))
+        · exact congrArg bits (Fin.ext (by simp; omega))
+      · rw [dite_eq_right_of_eq_false (eq_false (by simpa using hi)),
+          dite_eq_right_of_eq_false (eq_false (by simp; omega))]
+        simp
+
+/-- After `k + 1` steps the word is the starting word plus the reversed edge bits. -/
+theorem wrappedDeBruijnWalk_fst {k m : ℕ} (v : WrappedDeBruijnVertex k m)
+    (bits : Fin (k + 1) → ZMod 2) :
+    (wrappedDeBruijnWalk v bits).1 = v.1 + fun j => bits j.rev := by
+  funext j
+  rw [wrappedDeBruijnWalk_fst_apply le_rfl, dite_eq_left_of_eq_true (eq_true j.isLt), Pi.add_apply]
+  congr 1 <;> congr 1 <;> simp [Fin.ext_iff, Fin.val_rev]
 end Cslib.PCP
