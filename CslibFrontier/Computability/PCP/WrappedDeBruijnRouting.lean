@@ -37,6 +37,8 @@ as a coloring instance, the size bounds and an executable callback remain open u
   cyclically.
 * `Cslib.PCP.eq_of_wrappedDeBruijnRoute_eq`: routes that start in one layer and meet within
   `depth` steps meet at the same step.
+* `Cslib.PCP.valid_wrappedDeBruijnWireInstance_iff`: a coloring satisfies the wire constraint at
+  a vertex exactly when each wire passes its color one step.
 * `Cslib.PCP.color_wrappedDeBruijnSuccessor_eq`: a wire passes its color one step.
 * `Cslib.PCP.color_wrappedDeBruijnRoute_eq`: a valid coloring is constant along a wired route.
 * `Cslib.PCP.exists_color_wrappedDeBruijnWireInstance`: vertex-disjoint routes from any
@@ -116,18 +118,23 @@ def wrappedDeBruijnWireInstance (A : Type*) (k m : ℕ)
     (wire : WrappedDeBruijnVertex k m → Option (ZMod 2)) : WrappedDeBruijnColoringInstance A :=
   ⟨k, m, wrappedDeBruijnWireAccepts wire⟩
 
+/-- The wire constraint at `v` holds for a coloring exactly when every wire leaving `v` along
+`d` passes the color of `v` to its successor along `d`. -/
+theorem valid_wrappedDeBruijnWireInstance_iff {A : Type*} {k m : ℕ}
+    {wire : WrappedDeBruijnVertex k m → Option (ZMod 2)} {color : WrappedDeBruijnVertex k m → A}
+    {v : WrappedDeBruijnVertex k m} :
+    (wrappedDeBruijnWireInstance A k m wire).Valid color v ↔
+      ∀ d, wire v = some d → color (wrappedDeBruijnSuccessor d v) = color v := by
+  refine forall_congr' fun d => imp_congr_right fun _ => ?_
+  rcases (by decide : ∀ x : ZMod 2, x = 0 ∨ x = 1) d with rfl | rfl <;> rfl
+
 /-- A wire passes the color one step along its direction. -/
 theorem color_wrappedDeBruijnSuccessor_eq {A : Type*} {k m : ℕ}
     {wire : WrappedDeBruijnVertex k m → Option (ZMod 2)} {color : WrappedDeBruijnVertex k m → A}
     {v : WrappedDeBruijnVertex k m} {d : ZMod 2}
     (hv : (wrappedDeBruijnWireInstance A k m wire).Valid color v) (hd : wire v = some d) :
-    color (wrappedDeBruijnSuccessor d v) = color v := by
-  have h := hv d hd
-  rcases (by decide : ∀ x : ZMod 2, x = 0 ∨ x = 1) d with rfl | rfl
-  · simp only [↓reduceIte, Fin.isValue, Matrix.cons_val_one, Matrix.cons_val_zero] at h
-    exact h
-  · simp only [one_ne_zero, ↓reduceIte, Fin.isValue, Matrix.cons_val, Matrix.cons_val_zero] at h
-    exact h
+    color (wrappedDeBruijnSuccessor d v) = color v :=
+  valid_wrappedDeBruijnWireInstance_iff.mp hv d hd
 
 /-- Wire soundness: along a route whose vertices carry wires in the route's direction, a
 valid coloring is constant. -/
