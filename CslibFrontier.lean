@@ -11895,6 +11895,7 @@ public import CslibFrontier.Crypto.Computational.Quantum
 public import CslibFrontier.Computability.QueryComplexity.SpectralSensitivity
 public import CslibFrontier.Logics.Propositional.CNF.ExactOne.Compile
 public import CslibFrontier.Crypto.Computational.Encryption.IVStream.Malleability
+public import CslibFrontier.Logics.Propositional.CNF.FixedWidth
 public import CslibFrontier.Probability.PMF.Independence
 public import CslibFrontier.Foundations.Data.BitString.OddPairs
 public import CslibFrontier.Computability.LogSpaceDerandomization.PairwiseIndependentHash.HeavyCount
