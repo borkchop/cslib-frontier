@@ -94,4 +94,19 @@ theorem bitGate_apply_of_ne {i j : Fin n} (hj : j ≠ i) (h : (Fin n → ZMod 2)
     (w : Fin n → ZMod 2) : bitGate i h w j = w j :=
   Function.update_of_ne hj _ _
 
+private theorem zmod2_eq_zero_or_eq_one (x : ZMod 2) : x = 0 ∨ x = 1 := by
+  revert x; decide
+
+/-- A gate whose control ignores its target bit is an involution. -/
+theorem bitGate_bitGate {i : Fin n} {h : (Fin n → ZMod 2) → ZMod 2}
+    (hh : ∀ w, h (flipBit i w) = h w) (w : Fin n → ZMod 2) :
+    bitGate i h (bitGate i h w) = w := by
+  have hb : h (bitGate i h w) = h w := by
+    rcases zmod2_eq_zero_or_eq_one (h w) with h0 | h1
+    · simp [bitGate, h0, Function.update_eq_self]
+    · have : bitGate i h w = flipBit i w := by simp [bitGate, flipBit, h1]
+      rw [this, hh]
+  rw [bitGate, hb, bitGate, Function.update_idem, Function.update_self, add_assoc,
+    CharTwo.add_self_eq_zero, add_zero, Function.update_eq_self]
+
 end Cslib
