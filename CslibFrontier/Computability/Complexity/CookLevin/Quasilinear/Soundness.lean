@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Decode
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.InputVars
 import CslibFrontier.Foundations.Data.List.GetD
 
 /-!
@@ -248,34 +249,6 @@ private theorem Z_lt_two_pow_I : (Λ).Z < 2 ^ (Λ).I := by
   exact lt_of_lt_of_le Nat.lt_two_pow_self (Nat.pow_le_pow_right (by norm_num) (by omega))
 
 
-private theorem inSym_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N)
-    (hz : (Λ).inPosOf σ t < (Λ).Z) :
-    ((Λ).ctrlOf σ t : Ctrl k State).inSym = StepRecord.inSym x ((Λ).inPosOf σ t) := by
-  set z := (Λ).inPosOf σ t with hzdef
-  have hinst := And.intro (Nat.mul_add_div_of_lt (t) hz) (Nat.mul_add_mod_of_lt (a := t) hz)
-  have hm := (Λ).meaning_of_sat D x h (fam := .inSym) (inst := t * (Λ).Z + z)
-    (by simp only [Layout.count]; exact Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt ht hz)
-  simp only [Layout.Meaning, hinst.1, hinst.2] at hm
-  have hant : Layout.LitsHold σ ((Λ).inAtLits t z) := by
-    rw [Layout.inAtLits, Layout.litsHold_fieldLits]
-    intro i hi
-    rw [BitString.length_lowBits] at hi
-    rw [Layout.getD_lowBits hi]
-    have := (Layout.digits_iff (f := fun i => σ ((Λ).vRec t ((Λ).offIn + i)))
-      (hz.trans Z_lt_two_pow_I)).2 hzdef.symm
-    exact this i hi
-  have hcon := hm hant
-  rw [Layout.inSymLits, Layout.litsHold_fieldLits] at hcon
-  have hb := ctrlBits_of_sat h ht
-  apply symBit_injective
-  intro i hi
-  have h1 := hcon i (by simpa using hi)
-  have h2 := hb (stWidth State + i) (by unfold ctrlWidth; omega)
-  rw [ctrlBit_inSym _ hi] at h2
-  rw [← h2]
-  rw [Layout.getD_two _ hi] at h1
-  exact h1
-
 /-- Under a satisfying assignment, `atPos` tests the input-head position. -/
 private theorem atPos_iff {t z' : ℕ} (hz' : z' ≤ x.length + 1) :
     (Λ).atPos σ t z' = decide ((Λ).inPosOf σ t = z') := by
@@ -416,6 +389,51 @@ private theorem bounds_of_sat (h : (Λ).Sat D x σ) :
       · have hc : ((SignType.pos : SignType) : ℤ) = 1 := rfl
         rw [hc] at this
         omega
+
+/-- **The input network holds**: its switch gates, and the sorted check on its output rows. -/
+private theorem inNet_holds (h : (Λ).Sat D x σ) :
+    (∀ ℓ < (Λ).LI, ∀ w < (Λ).NI, ∀ b < (Λ).PI, (((Λ).inNet x).switchGate ℓ w b).Holds σ) ∧
+      ∀ u < (Λ).NI, ((Λ).inNet x).SortedAt (((Λ).inNet x).outRows σ) u := by
+  refine ⟨fun ℓ hℓ w hw b hb => ?_, fun u hu => ?_⟩
+  · have hi : (ℓ * (Λ).NI + w) * (Λ).PI + b < (Λ).LI * (Λ).NI * (Λ).PI :=
+      Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
+        (Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt hℓ hw) hb
+    have hm := (Λ).meaning_of_sat D x h (fam := .input)
+      (inst := (Λ).NI + ((ℓ * (Λ).NI + w) * (Λ).PI + b)) (by simp only [Layout.count]; omega)
+    simp only [Layout.Meaning, show ¬ (Λ).NI + ((ℓ * (Λ).NI + w) * (Λ).PI + b) < (Λ).NI by omega,
+      ite_false, Nat.add_sub_cancel_left, Nat.mul_add_div_of_lt _ hb,
+      Nat.mul_add_mod_of_lt (a := ℓ * (Λ).NI + w) hb, Nat.mul_add_div_of_lt _ hw,
+      Nat.mul_add_mod_of_lt (a := ℓ) hw] at hm
+    exact hm
+  · have hm := (Λ).meaning_of_sat D x h (fam := .input) (inst := u)
+      (by simp only [Layout.count]; omega)
+    simp only [Layout.Meaning, hu, ite_true] at hm
+    exact hm
+
+/-- **The symbol under the input head is the input symbol there**, by the input network. -/
+private theorem inSym_of_sat (h : (Λ).Sat D x σ) {t : ℕ} (ht : t < (Λ).N) :
+    ((Λ).ctrlOf σ t : Ctrl k State).inSym = StepRecord.inSym x ((Λ).inPosOf σ t) := by
+  obtain ⟨htt, hff⟩ := (Λ).consts_of_sat D x h
+  obtain ⟨hsw, hsorted⟩ := inNet_holds h
+  have hbd := bounds_of_sat h
+  have hnN : (Λ).n + 2 ≤ (Λ).N := by
+    change x.length + 2 ≤ 2 ^ (x.length + κ + 1)
+    exact (show x.length + 1 < 2 ^ (x.length + 1) from Nat.lt_two_pow_self).trans_le
+      (Nat.pow_le_pow_right (by norm_num) (by omega))
+  have hreads := Layout.inNet_reads htt hff x hnN Z_lt_two_pow_I
+    (fun t ht => by
+      have := (hbd t ht).1
+      change (Λ).inPosOf σ t < x.length + 2
+      omega) hsw hsorted t ht
+  have hb := ctrlBits_of_sat h ht
+  apply symBit_injective
+  intro i hi
+  have h2 := hb (stWidth State + i) (by unfold ctrlWidth; omega)
+  rw [ctrlBit_inSym _ hi] at h2
+  rw [← h2]
+  rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl
+  · exact congrArg Prod.fst hreads
+  · exact congrArg Prod.snd hreads
 
 /-! ### The work tapes -/
 
@@ -671,7 +689,7 @@ theorem valid_of_sat (h : (Λ).Sat D x σ) :
       unfold Ctrl.Allowed at hal
       simp only [Layout.recOf] at hq ⊢
       rw [hq] at hal
-      rw [← inSym_of_sat h ht (by unfold Layout.Z; simp only [layoutOf_n]; omega)]
+      rw [← inSym_of_sat h ht]
       exact hal.1
     · have : t = (Λ).N - 1 := by omega
       subst this

@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Layout
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.NetworkComplete
 
 /-!
 # What the constraints of the quasilinear formula say
@@ -59,9 +60,10 @@ def Meaning (σ : ℕ → Bool) (fam : Family) (inst : ℕ) : Prop :=
           (σ (Λ.vRec inst (Λ.S + 2)) && !Λ.atPos σ inst (Λ.n + 1))
           (σ (Λ.vRec inst (Λ.S + 3)) && !Λ.atPos σ inst 0)
           (fun i => σ ((Λ.inPosPairs inst).getD i (0, 0)).1) i
-  | .inSym =>
-    LitsHold σ (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)) →
-      LitsHold σ (Λ.inSymLits x (inst / Λ.Z) (inst % Λ.Z))
+  | .input =>
+    if inst < Λ.NI then (Λ.inNet x).SortedAt ((Λ.inNet x).outRows σ) inst
+    else ((Λ.inNet x).switchGate ((inst - Λ.NI) / Λ.PI / Λ.NI) ((inst - Λ.NI) / Λ.PI % Λ.NI)
+      ((inst - Λ.NI) % Λ.PI)).Holds σ
   | .workMove =>
     ∀ i < (Λ.posPairs (inst / Λ.k) (inst % Λ.k)).length,
       σ ((Λ.posPairs (inst / Λ.k) (inst % Λ.k)).getD i (0, 0)).2 =
@@ -183,13 +185,13 @@ theorem forall_famCons_iff (σ : ℕ → Bool) (fam : Family) (inst : ℕ)
     simp only [List.mem_singleton, forall_eq, Gate.holds_assert,
       matchGadget_out σ hd htt, decide_eq_true_iff, LitsHold]
   case inMove => exact Λ.forall_famCons_inMove_iff D x σ inst hd (hc (by decide)).1
-  case inSym =>
-    obtain ⟨htt, -⟩ := hc (by decide)
+  case input =>
+    obtain ⟨htt, hff⟩ := hc (by decide)
     simp only [famDefs, famCons, Meaning] at hd ⊢
-    have h1 := matchGadget_out σ (fun g hg => hd g (List.mem_append_left _ hg)) htt
-    have h2 := matchGadget_out σ (fun g hg => hd g (List.mem_append_right _ hg)) htt
-    simp only [List.mem_singleton, forall_eq, Gate.holds_imp, h1, h2, decide_eq_true_iff,
-      LitsHold]
+    split_ifs at hd ⊢ with h
+    · exact ⟨fun hcons => (Λ.inNet x).sortedAt_of_gates hff htt hd hcons,
+        fun hs => NetSpec.sortedCons_of_sortedAt hff htt hd hs⟩
+    · simp only [List.mem_singleton, forall_eq]
   · -- constants
     simp only [famDefs, famCons, Meaning, List.mem_singleton, forall_eq] at hd ⊢
     rw [Gate.holds_not] at hd

@@ -7,7 +7,6 @@ Authors: Samuel Schlesinger, Olivia Daniels, Daniel M. Borkhus
 module
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Bounds
-import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Structure
 
 /-!
 # The variables of the input network
@@ -55,46 +54,6 @@ theorem inNet_width (x : List Bool) : (Λ.inNet x).width = Λ.PI := rfl
 theorem NI_eq : Λ.NI = 2 * Λ.N := by
   change 2 ^ (Λ.τ + 1) = 2 * 2 ^ Λ.τ
   rw [pow_succ, Nat.mul_comm]
-
-theorem constVar_lt_AUX (bit : Bool) : constVar bit < Λ.AUX := by
-  unfold constVar vTT vFF AUX
-  split_ifs <;> omega
-
-/-- The arrays of the input network are below the fresh variables. -/
-theorem vInArr_lt_AUX {ℓ w b : ℕ} (hℓ : ℓ < Λ.LI) (hw : w < Λ.NI) (hb : b < Λ.PI) :
-    Λ.vInArr ℓ w b < Λ.AUX := by
-  have h1 : (ℓ * Λ.NI + w) * Λ.PI + b < Λ.LI * Λ.NI * Λ.PI :=
-    Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt
-      (Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt hℓ hw) hb
-  have h2 : Λ.LI * Λ.NI * Λ.PI ≤ (Λ.LI + 1) * Λ.NI * (Λ.PI + 1) :=
-    Nat.mul_le_mul (Nat.mul_le_mul_right _ (by omega)) (by omega)
-  unfold vInArr AUX inner
-  omega
-
-/-- The flags of the input network are below the fresh variables. -/
-theorem vInFlag_lt_AUX {ℓ w : ℕ} (hℓ : ℓ < Λ.LI) (hw : w < Λ.NI) :
-    Λ.vInFlag ℓ w < Λ.AUX := by
-  have h1 : ℓ * Λ.NI + w < Λ.LI * Λ.NI :=
-    Nat.mul_comm _ _ ▸ Nat.mul_add_lt_mul_of_lt_of_lt hℓ hw
-  have h2 : Λ.LI * Λ.NI ≤ (Λ.LI + 1) * Λ.NI * (Λ.PI + 1) := by
-    calc Λ.LI * Λ.NI ≤ (Λ.LI + 1) * Λ.NI := Nat.mul_le_mul_right _ (by omega)
-      _ = (Λ.LI + 1) * Λ.NI * 1 := (Nat.mul_one _).symm
-      _ ≤ (Λ.LI + 1) * Λ.NI * (Λ.PI + 1) := Nat.mul_le_mul_left _ (by omega)
-  unfold vInFlag AUX inner
-  omega
-
-/-- The rows of the input network are below the fresh variables. -/
-theorem inRowVar_lt_AUX (x : List Bool) {w b : ℕ} (hb : b < Λ.PI) :
-    Λ.inRowVar x w b < Λ.AUX := by
-  have hRB := Λ.C_le_RB
-  have hI : Λ.C + Λ.I ≤ Λ.RB := by unfold RB; omega
-  have hS : Λ.S + 2 ≤ Λ.C := by unfold C; omega
-  unfold inRowVar
-  split_ifs with h1 h2 h3 h4 h5 h6
-  all_goals first
-    | exact Λ.constVar_lt_AUX _
-    | (unfold vFF AUX; omega)
-    | exact Λ.vRec_lt_AUX (by omega) (by unfold PI at hb; (try unfold offIn); omega)
 
 variable {Λ} {σ : ℕ → Bool} (htt : σ vTT = true) (hff : σ vFF = false)
 include htt hff

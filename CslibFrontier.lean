@@ -6527,6 +6527,7 @@ public import CslibFrontier.Foundations.Data.Code.ProximityGap.Johnson
 public import CslibFrontier.Crypto.Computational.ElGamal.ExplicitCoin
 public import CslibFrontier.Computability.Complexity.Problems.Graph.RotationSystem.Equality
 public import CslibFrontier.Foundations.Combinatorics.Hypergeometric
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.NetworkStructure
 public import CslibFrontier.Foundations.Combinatorics.Sperner
 public import CslibFrontier.Computability.Kolmogorov.UniversalMachine
 public import CslibFrontier.Computability.LogSpaceDerandomization.RowCompression.MomentSchedule

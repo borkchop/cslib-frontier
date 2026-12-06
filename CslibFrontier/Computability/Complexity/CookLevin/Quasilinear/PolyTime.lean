@@ -60,7 +60,7 @@ attribute [local irreducible] encUnary encNat Layout.τ Layout.N Layout.W Layout
   Layout.RB Layout.P Layout.L Layout.inner Layout.AUX Layout.MAXI Layout.A Layout.G
   BitString.lowBits encGate
   Layout.fieldLits Layout.initLits Layout.finalLits Layout.stepPats Layout.inPosPairs
-  Layout.inAtLits Layout.inSymLits Layout.posPairs Layout.keyPairs
+  Layout.inAtLits Layout.posPairs Layout.keyPairs
   Layout.samePairs Layout.arrAt Layout.pay0 Layout.vRec Layout.vArr Layout.vFlag Layout.vAux
   Layout.expo Layout.offTape Layout.offPos Layout.offIn Layout.two Layout.count eqGadget ltGadget
   addGadget matchGadget tableGadget matchOut eqOut ltOut addOut tableOut
@@ -345,21 +345,56 @@ private theorem poly_inAtLits (hΛ : ComputableInPolyTime Λ encIn encLayout) {t
   unfold Layout.inAtLits Layout.offIn
   fun_prop
 
-/-- **The literals of the symbol under the input head** are polynomial-time. -/
-private theorem poly_inSymLits (hΛ : ComputableInPolyTime Λ encIn encLayout)
-    {x : γ → List Bool} {t z : γ → ℕ}
+/-- The two bits of the symbol under the input head, one at a time. -/
+private theorem symBit_inSym (x : List Bool) (z i : ℕ) (hi : i < 2) :
+    symBit (StepRecord.inSym x z) i = if i = 0 then
+      (if z = 0 then false else (!x.getD (z - 1) false && !x.getD (z - 1) true))
+      else (if z = 0 then false else (x.getD (z - 1) false && x.getD (z - 1) true)) := by
+  have h := two_symBit_inSym x z
+  unfold Layout.two at h
+  rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl
+  · simpa using congrArg (·.getD 0 false) h
+  · simpa using congrArg (·.getD 1 false) h
+
+/-- **The row variables of the input network** are polynomial-time. -/
+private theorem poly_inRowVar (hΛ : ComputableInPolyTime Λ encIn encLayout)
+    {x : γ → List Bool} {w b : γ → ℕ}
     (hx : ComputableInPolyTime x encIn (encList encBool))
-    (ht : ComputableInPolyTime t encIn encNat) (hz : ComputableInPolyTime z encIn encNat) :
-    ComputableInPolyTime (fun a => (Λ a).inSymLits (x a) (t a) (z a)) encIn
-      (encList encLit) := by
-  have e : (fun a => (Λ a).inSymLits (x a) (t a) (z a)) = fun a => (Λ a).fieldLits (t a) (Λ a).S
-      [if z a = 0 then false else (!(x a).getD (z a - 1) false && !(x a).getD (z a - 1) true),
-        if z a = 0 then false else ((x a).getD (z a - 1) false && (x a).getD (z a - 1) true)] := by
-    funext a
-    unfold Layout.inSymLits
-    rw [two_symBit_inSym]
-  rw [e]
+    (hw : ComputableInPolyTime w encIn encNat) (hb : ComputableInPolyTime b encIn encNat) :
+    ComputableInPolyTime (fun a => (Λ a).inRowVar (x a) (w a) (b a)) encIn encNat := by
+  unfold Layout.inRowVar Layout.constVar NetSpec.encRow
+  simp only [symBit_inSym _ _ 0 (by norm_num), symBit_inSym _ _ 1 (by norm_num),
+    Layout.vRec, Layout.offIn, Layout.vTT, Layout.vFF]
   fun_prop
+
+attribute [local fun_prop] poly_inRowVar
+
+/-- **The variable holding a bit of an array of the input network** is polynomial-time. -/
+private theorem poly_inArrAt (hΛ : ComputableInPolyTime Λ encIn encLayout)
+    {x : γ → List Bool} {ℓ w b : γ → ℕ}
+    (hx : ComputableInPolyTime x encIn (encList encBool)) (hℓ : ComputableInPolyTime ℓ encIn encNat)
+    (hw : ComputableInPolyTime w encIn encNat) (hb : ComputableInPolyTime b encIn encNat) :
+    ComputableInPolyTime (fun a => ((Λ a).inNet (x a)).arrAt (ℓ a) (w a) (b a)) encIn encNat := by
+  unfold Layout.inNet NetSpec.inputSpec NetSpec.arrAt Layout.vInArr
+  fun_prop
+
+/-- **The exponent of a layer of the input network** is polynomial-time. -/
+private theorem poly_inExpo (hΛ : ComputableInPolyTime Λ encIn encLayout) {x : γ → List Bool}
+    {ℓ : γ → ℕ} (hℓ : ComputableInPolyTime ℓ encIn encNat) :
+    ComputableInPolyTime (fun a => ((Λ a).inNet (x a)).expo (ℓ a)) encIn encUnary := by
+  unfold NetSpec.expo Layout.inNet NetSpec.inputSpec
+  exact (snd encUnary encUnary).comp
+    (listGetD_binary (0, 0) (poly_schedule.comp (by fun_prop)) hℓ)
+
+attribute [local fun_prop] poly_inArrAt poly_inExpo
+
+private theorem inNet_keyW (Λ : Layout) (x : List Bool) : (Λ.inNet x).keyW = Λ.sbI + Λ.I := rfl
+private theorem inNet_posW (Λ : Layout) (x : List Bool) : (Λ.inNet x).posW = Λ.I := rfl
+private theorem inNet_posOff (Λ : Layout) (x : List Bool) : (Λ.inNet x).posOff = Λ.sbI := rfl
+private theorem inNet_rd (Λ : Layout) (x : List Bool) : (Λ.inNet x).rd = Λ.sbI + Λ.I := rfl
+private theorem inNet_lf (Λ : Layout) (x : List Bool) : (Λ.inNet x).lf = Λ.sbI + Λ.I + 2 := rfl
+private theorem inNet_L (Λ : Layout) (x : List Bool) : (Λ.inNet x).L = Λ.LI := rfl
+private theorem inNet_flag (Λ : Layout) (x : List Bool) : (Λ.inNet x).flag = Λ.vInFlag := rfl
 
 /-- **The pairs of the positions of a work head in two records** are polynomial-time. -/
 private theorem poly_posPairs (hΛ : ComputableInPolyTime Λ encIn encLayout) {t j : γ → ℕ}
@@ -387,7 +422,7 @@ private theorem poly_samePairs (hΛ : ComputableInPolyTime Λ encIn encLayout) {
 
 
 attribute [local fun_prop] poly_initLits poly_finalLits poly_stepPats poly_inPosPairs
-  poly_inAtLits poly_inSymLits poly_posPairs poly_keyPairs poly_samePairs
+  poly_inAtLits poly_posPairs poly_keyPairs poly_samePairs
 
 /-! ### The constraints -/
 
@@ -412,7 +447,9 @@ private theorem poly_famDefs (D : MachineData) (hΛ : ComputableInPolyTime Λ en
       (encList encGate) := by
   cases fam <;>
   · unfold Layout.famDefs
-    simp only [Layout.vFF, Layout.vTT, Layout.vRec, Layout.offTape, matchOut]
+    simp only [Layout.vFF, Layout.vTT, Layout.vRec, Layout.offTape, matchOut, NetSpec.sortedDefs,
+      NetSpec.keyPairs, NetSpec.samePairs, inNet_keyW, inNet_posW, inNet_posOff, inNet_rd,
+      inNet_lf, inNet_L]
     fun_prop
 
 /-- **The switch of a layer of a sorting network** is polynomial-time, for a position given by
@@ -444,7 +481,9 @@ private theorem poly_famCons (D : MachineData) (hΛ : ComputableInPolyTime Λ en
       (by fun_prop) (by fun_prop) (by fun_prop) (by fun_prop)
   all_goals
     unfold Layout.famCons
-    simp only [Layout.vFF, Layout.vTT, matchOut, tableOut, addOut, eqOut, ltOut]
+    simp only [Layout.vFF, Layout.vTT, matchOut, tableOut, addOut, eqOut, ltOut,
+      NetSpec.sortedCons, NetSpec.switchGate, inNet_keyW, inNet_posW, inNet_rd, inNet_L,
+      inNet_flag, partner, low, Layout.vInFlag]
     fun_prop
 
 attribute [local fun_prop] poly_famDefs poly_famCons
@@ -499,7 +538,7 @@ private theorem poly_countAt (hΛ : ComputableInPolyTime Λ encIn encLayout) {n 
     (hn : ComputableInPolyTime n encIn encNat) :
     ComputableInPolyTime (fun a => (Λ a).countAt (n a)) encIn encNat := by
   have e : (fun a => (Λ a).countAt (n a)) = fun a => [1, 1, 1, (Λ a).N - 1,
-      (Λ a).N - 1, (Λ a).N * (Λ a).Z, ((Λ a).N - 1) * (Λ a).k,
+      (Λ a).N - 1, (Λ a).NI + (Λ a).LI * (Λ a).NI * (Λ a).PI, ((Λ a).N - 1) * (Λ a).k,
       (Λ a).k * (Λ a).L * (Λ a).N * (Λ a).P, (Λ a).k * (Λ a).N].getD (n a) 0 :=
     funext fun a => Layout.countAt_eq_getD _ _
   rw [e]

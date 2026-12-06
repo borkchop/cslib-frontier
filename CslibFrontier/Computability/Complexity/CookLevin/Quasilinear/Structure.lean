@@ -10,6 +10,8 @@ module
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Bounds
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Defining
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Decode
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.InputVars
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.NetworkStructure
 import CslibFrontier.Foundations.Data.List.FlatMapRange
 
 /-!
@@ -52,62 +54,44 @@ variable (Λ : Layout)
 /-- The fresh variables start at `8` or later. -/
 private theorem eight_le_AUX : 8 ≤ Λ.AUX := by unfold AUX; omega
 
+/-- The network of a work tape has no more layers than the input network. -/
+theorem L_le_LI : Λ.L ≤ Λ.LI := by
+  unfold L LI sbI
+  rw [schedule_succ, List.length_append]
+  omega
+
 /-- The constraints of each family are at most `MAXI`. -/
 theorem count_le_MAXI (fam : Family) : Λ.count fam ≤ Λ.MAXI := by
   have hN := Λ.two_le_N
-  have hI : 2 ≤ Λ.Z := by unfold Z; omega
-  have hM : Λ.MAXI = (Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1))) * 3 := by
-    unfold MAXI; ring
-  have hQ : 0 < (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1) := by positivity
-  have hNI : Λ.N * 1 ≤ Λ.N * Λ.Z := Nat.mul_le_mul_left _ (by omega)
-  have hbig : Λ.N * Λ.Z * 1 ≤ Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) :=
-    Nat.mul_le_mul_left _ hQ
-  cases fam <;> simp only [count]
-  · rw [hM]; nlinarith
-  · rw [hM]; nlinarith
-  · rw [hM]; nlinarith
-  · rw [hM]; have : Λ.N - 1 ≤ Λ.N := Nat.sub_le _ _; nlinarith
-  · rw [hM]
-    have : (Λ.N - 1) * Λ.Z ≤ Λ.N * Λ.Z := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
-    nlinarith
-  · rw [hM]; nlinarith
-  · rw [hM]
-    have h1 : (Λ.N - 1) * Λ.k ≤ Λ.N * (Λ.k + 1) :=
-      Nat.mul_le_mul (Nat.sub_le _ _) (by omega)
-    have h2 : Λ.N * (Λ.k + 1) ≤ Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
-      calc Λ.N * (Λ.k + 1) = Λ.N * 1 * (Λ.k + 1) := by ring
-        _ ≤ Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) :=
-          Nat.mul_le_mul hNI (by
-            calc Λ.k + 1 = (Λ.k + 1) * 1 * 1 := by ring
-              _ ≤ _ := Nat.mul_le_mul (Nat.mul_le_mul_left _ (by omega)) (by omega))
-    omega
-  · rw [hM]
-    have h1 : Λ.k * Λ.L * Λ.N * Λ.P ≤ (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1) * Λ.N := by
-      calc Λ.k * Λ.L * Λ.N * Λ.P ≤ (Λ.k + 1) * (Λ.L + 1) * Λ.N * (Λ.P + 1) := by
-            gcongr <;> omega
-        _ = _ := by ring
-    have h2 : (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1) * Λ.N ≤
-        Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
-      calc (Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1) * Λ.N
-          = ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) * (Λ.N * 1) := by ring
-        _ ≤ ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) * (Λ.N * Λ.Z) :=
-          Nat.mul_le_mul_left _ hNI
-        _ = _ := by ring
-    omega
-  · rw [hM]
-    have h1 : Λ.k * Λ.N ≤ (Λ.k + 1) * Λ.N := Nat.mul_le_mul_right _ (by omega)
-    have h2 : (Λ.k + 1) * Λ.N ≤ Λ.N * Λ.Z * ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) := by
-      calc (Λ.k + 1) * Λ.N = ((Λ.k + 1) * 1 * 1) * (Λ.N * 1) := by ring
-        _ ≤ ((Λ.k + 1) * (Λ.L + 1) * (Λ.P + 1)) * (Λ.N * Λ.Z) :=
-          Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left _ (by omega)) (by omega)) hNI
-        _ = _ := by ring
-    omega
+  have hLL := Λ.L_le_LI
+  have hPP : Λ.P + 1 ≤ Λ.PI := by unfold P PI sbI I W; omega
+  have hNI : Λ.NI = 2 * Λ.N := by unfold NI sbI N; rw [pow_succ, Nat.mul_comm]
+  have hM : Λ.MAXI = 3 * (Λ.N * (Λ.k + 1) * (Λ.LI + 1) * (Λ.PI + 1)) := by unfold MAXI; ring
+  have h1 : 2 * Λ.N ≤ Λ.N * (Λ.k + 1) * (Λ.LI + 1) * (Λ.PI + 1) := by
+    calc 2 * Λ.N = Λ.N * 1 * 1 * 2 := by ring
+      _ ≤ _ := by gcongr <;> omega
+  have hkN : Λ.N * Λ.k ≤ Λ.N * (Λ.k + 1) * (Λ.LI + 1) * (Λ.PI + 1) := by
+    calc Λ.N * Λ.k ≤ Λ.N * (Λ.k + 1) * 1 * 1 := by
+          rw [Nat.mul_one, Nat.mul_one]; gcongr; omega
+      _ ≤ _ := by gcongr <;> omega
+  have hin : Λ.LI * Λ.NI * Λ.PI ≤ 2 * (Λ.N * (Λ.k + 1) * (Λ.LI + 1) * (Λ.PI + 1)) := by
+    rw [hNI]
+    calc Λ.LI * (2 * Λ.N) * Λ.PI = 2 * (Λ.N * 1 * Λ.LI * Λ.PI) := by ring
+      _ ≤ _ := by gcongr <;> omega
+  have hsw : Λ.k * Λ.L * Λ.N * Λ.P ≤ Λ.N * (Λ.k + 1) * (Λ.LI + 1) * (Λ.PI + 1) := by
+    calc Λ.k * Λ.L * Λ.N * Λ.P = Λ.N * Λ.k * Λ.L * Λ.P := by ring
+      _ ≤ _ := by gcongr <;> omega
+  have hwm : (Λ.N - 1) * Λ.k ≤ Λ.N * Λ.k := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
+  have hkN' : Λ.k * Λ.N = Λ.N * Λ.k := Nat.mul_comm _ _
+  rw [hM]
+  generalize Λ.N * (Λ.k + 1) * (Λ.LI + 1) * (Λ.PI + 1) = Q at h1 hkN hin hsw
+  cases fam <;> simp only [count] <;> omega
 
 /-- A constraint has at most eight assertion gates. -/
 theorem length_famCons_le (D : MachineData) (x : List Bool) (fam : Family) (inst : ℕ) :
     (Λ.famCons D x fam inst).length ≤ 8 := by
-  cases fam <;> simp only [famCons, List.length_cons, List.length_nil] <;> (try split) <;>
-    (try simp only [List.length_cons, List.length_nil]) <;> omega
+  cases fam <;> simp only [famCons, NetSpec.sortedCons, List.length_cons, List.length_nil] <;>
+    (try split) <;> (try split) <;> (try simp only [List.length_cons, List.length_nil]) <;> omega
 
 /-- The finite part fits in a record. -/
 theorem C_le_RB : Λ.C ≤ Λ.RB := by unfold RB; omega
@@ -210,7 +194,8 @@ private theorem vars_matchAssert_lt {β E : ℕ} {lits : List (ℕ × Bool)}
 theorem length_famDefs_le (hD : D.Fits Λ) (fam : Family) (inst : ℕ) :
     (Λ.famDefs D x fam inst).length ≤ Λ.A D.pairs.length := by
   have hA : Λ.A D.pairs.length = 2 * (Λ.S + Λ.I + Λ.k * Λ.W + 2) + 4 * Λ.C * D.pairs.length +
-      D.pairs.length + 13 * Λ.I + 4 + 9 * Λ.W + 5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4 := rfl
+      D.pairs.length + 13 * Λ.I + 4 + 5 * Λ.PI + 2 * Λ.I + 2 + 9 * Λ.W + 5 * (Λ.τ + Λ.W) +
+      2 * Λ.W + 4 := rfl
   have hpl : (Λ.stepPats D inst).length = D.pairs.length := by simp [stepPats]
   have hmul : 2 * (2 * Λ.C) * D.pairs.length = 4 * Λ.C * D.pairs.length := by ring
   cases fam <;> simp only [famDefs]
@@ -227,9 +212,11 @@ theorem length_famDefs_le (hD : D.Fits Λ) (fam : Family) (inst : ℕ) :
   · simp only [List.length_append, length_matchGadget, length_inAtLits, List.length_cons,
       List.length_nil, length_addGadget, length_inPosPairs]
     omega
-  · simp only [List.length_append, length_matchGadget, inAtLits, inSymLits, length_fieldLits,
-      BitString.length_lowBits, length_two]
+  · have := (Λ.inNet x).length_sortedDefs_le (Λ.vAux D.pairs.length .input inst 0) vFF vTT inst
+    have hPI : Λ.PI = Λ.sbI + Λ.I + 4 := rfl
+    change _ ≤ 5 * (Λ.sbI + Λ.I) + 2 * Λ.I + 2 at this
     omega
+  · simp only [List.length_nil]; omega
   · simp only [length_addGadget, posPairs, List.length_map, List.length_range]
     omega
   · simp only [List.length_nil]; omega
@@ -320,19 +307,13 @@ theorem defining_famDefs (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
       obtain ⟨i, hi, rfl⟩ := hp
       exact ⟨lt_of_lt_of_le (Λ.vRec_lt_AUX (by omega) (by unfold offIn; omega)) (by omega),
         lt_of_lt_of_le (Λ.vRec_lt_AUX (by omega) (by unfold offIn; omega)) (by omega)⟩
-  · change inst < Λ.N * Λ.Z at hinst
-    have ht : inst / Λ.Z < Λ.N := (Nat.div_lt_iff_lt_mul hZ0).2 hinst
-    simp only [famDefs]
-    generalize Λ.vAux D.pairs.length .inSym inst 0 = β at hβ ⊢
-    generalize inst / Λ.Z = t at ht ⊢
-    generalize inst % Λ.Z = z
-    have hA : ∀ l ∈ Λ.inAtLits t z, l.1 < Λ.AUX := fun l hl =>
-      Λ.fieldLits_lt (by omega) (by simp only [BitString.length_lowBits, offIn]; omega) l hl
-    refine defining_append (Λ.defining_matchGadget_of_lt hβ hA) ?_
-    rw [length_matchGadget]
-    refine Λ.defining_matchGadget_of_lt (by omega) fun l hl => ?_
-    simp only [inSymLits] at hl
-    exact Λ.fieldLits_lt (by omega) (by simp only [length_two]; omega) l hl
+  · simp only [famDefs]
+    generalize Λ.vAux D.pairs.length .input inst 0 = β at hβ ⊢
+    split_ifs with h
+    · exact NetSpec.defining_sortedDefs (Λ.inNet_fits x) h (by unfold vFF; omega)
+        (by unfold vTT; omega) fun w hw b hb =>
+          lt_of_lt_of_le (Λ.inNet_arrAt_lt_AUX x le_rfl hw hb) hβ
+    · exact defining_nil _
   · change inst < (Λ.N - 1) * Λ.k at hinst
     have hk : 0 < Λ.k := Nat.pos_of_ne_zero (fun h => by simp [h] at hinst)
     have ht : inst / Λ.k < Λ.N - 1 := (Nat.div_lt_iff_lt_mul hk).2 hinst
@@ -403,6 +384,34 @@ theorem defining_famDefs (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
         not_false_eq_true, and_true, true_and]
         omega
 
+/-- The switch gates of the input network mention only variables below the fresh variables. -/
+private theorem vars_inSwitch_lt (x : List Bool) {inst : ℕ} (h : ¬ inst < Λ.NI)
+    (hinst : inst < Λ.NI + Λ.LI * Λ.NI * Λ.PI) {E : ℕ} (hE : Λ.AUX ≤ E) {g : Gate}
+    (hg : g ∈ [(Λ.inNet x).switchGate ((inst - Λ.NI) / Λ.PI / Λ.NI)
+      ((inst - Λ.NI) / Λ.PI % Λ.NI) ((inst - Λ.NI) % Λ.PI)]) :
+    g.out < E ∧ g.a < E ∧ g.b < E ∧ g.c < E := by
+  have hP0 : 0 < Λ.PI := by unfold PI; omega
+  have hN0 : 0 < Λ.NI := Nat.two_pow_pos _
+  have hi : inst - Λ.NI < Λ.LI * Λ.NI * Λ.PI := by omega
+  have hb : (inst - Λ.NI) % Λ.PI < Λ.PI := Nat.mod_lt _ hP0
+  have hw : (inst - Λ.NI) / Λ.PI % Λ.NI < Λ.NI := Nat.mod_lt _ hN0
+  have hℓ : (inst - Λ.NI) / Λ.PI / Λ.NI < Λ.LI :=
+    (Nat.div_lt_iff_lt_mul hN0).2 ((Nat.div_lt_iff_lt_mul hP0).2 hi)
+  generalize (inst - Λ.NI) % Λ.PI = b at hb hg
+  generalize (inst - Λ.NI) / Λ.PI % Λ.NI = w at hw hg
+  generalize (inst - Λ.NI) / Λ.PI / Λ.NI = ℓ at hℓ hg
+  have he := (Λ.inNet x).expo_lt (ℓ := ℓ) hℓ
+  have hp : partner ((Λ.inNet x).expo ℓ) w < Λ.NI := partner_lt he hw
+  have a1 := Λ.inNet_arrAt_lt_AUX x (by omega : ℓ + 1 ≤ Λ.LI) hw hb
+  have a2 := Λ.inNet_arrAt_lt_AUX x (by omega : ℓ ≤ Λ.LI) hp hb
+  have a3 := Λ.inNet_arrAt_lt_AUX x (by omega : ℓ ≤ Λ.LI) hw hb
+  have a4 := Λ.vInFlag_lt_AUX hℓ (lt_of_le_of_lt (low_le ((Λ.inNet x).expo ℓ) w) hw)
+  simp only [List.mem_singleton] at hg
+  subst hg
+  exact ⟨by simp only [NetSpec.switchGate]; omega, by simp only [NetSpec.switchGate]; omega,
+    by simp only [NetSpec.switchGate]; omega,
+    by simp only [NetSpec.switchGate]; exact a4.trans_le hE⟩
+
 /-- The assertion gates of a constraint only mention variables below the end of the fresh
 variables. -/
 private theorem vars_famCons_lt (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
@@ -412,7 +421,8 @@ private theorem vars_famCons_lt (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
       g.b < Λ.AUX + 9 * Λ.MAXI * Λ.A D.pairs.length ∧
       g.c < Λ.AUX + 9 * Λ.MAXI * Λ.A D.pairs.length := by
   have hA : Λ.A D.pairs.length = 2 * (Λ.S + Λ.I + Λ.k * Λ.W + 2) + 4 * Λ.C * D.pairs.length +
-      D.pairs.length + 13 * Λ.I + 4 + 9 * Λ.W + 5 * (Λ.τ + Λ.W) + 2 * Λ.W + 4 := rfl
+      D.pairs.length + 13 * Λ.I + 4 + 5 * Λ.PI + 2 * Λ.I + 2 + 9 * Λ.W + 5 * (Λ.τ + Λ.W) +
+      2 * Λ.W + 4 := rfl
   have hβB := Λ.vAux_add_A_le D.pairs.length hinst
   have hβ : Λ.AUX ≤ Λ.vAux D.pairs.length fam inst 0 := by unfold vAux; omega
   have h8 := Λ.eight_le_AUX
@@ -449,14 +459,17 @@ private theorem vars_famCons_lt (hD : D.Fits Λ) {fam : Family} {inst : ℕ}
     and_intros <;>
       (try simp only [addOut, vTT]) <;>
       (try split_ifs) <;> omega
-  · have l1 : (Λ.inAtLits (inst / Λ.Z) (inst % Λ.Z)).length = Λ.I := by
-      simp [inAtLits]
-    have l2 : (Λ.inSymLits x (inst / Λ.Z) (inst % Λ.Z)).length = 2 := by
-      simp [inSymLits]
+  · change inst < Λ.NI + Λ.LI * Λ.NI * Λ.PI at hinst
     simp only [famCons]
-    generalize Λ.vAux D.pairs.length .inSym inst 0 = β at hβ hβB ⊢
-    simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq]
-    and_intros <;> first | omega | exact matchOut_lt (by omega) (by omega)
+    generalize Λ.vAux D.pairs.length .input inst 0 = β at hβ hβB ⊢
+    intro g hg
+    have hPI : Λ.PI = Λ.sbI + Λ.I + 4 := rfl
+    split_ifs at hg with h
+    · exact NetSpec.vars_sortedCons_lt (Λ.inNet_fits x) h
+        (fun w hw b hb => lt_of_lt_of_le (Λ.inNet_arrAt_lt_AUX x le_rfl hw hb) hβ)
+        (by change β + 5 * (Λ.sbI + Λ.I) + 2 * Λ.I + 2 ≤ _; omega) (by unfold vFF; omega)
+        (by unfold vTT; omega) (by omega) hg
+    · exact Λ.vars_inSwitch_lt x h hinst (by omega) hg
   · simp only [famCons]
     generalize Λ.vAux D.pairs.length .workMove inst 0 = β at hβ hβB ⊢
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq]
