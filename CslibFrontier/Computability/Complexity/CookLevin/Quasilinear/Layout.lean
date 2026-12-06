@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Gate
+public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Network
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.RecordRun
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.StateCode
 public import CslibFrontier.Algorithms.Lean.Sort.Bitonic.Layered
@@ -722,6 +723,50 @@ def famGates (fam : Family) (inst : ℕ) : List Gate :=
 /-- An assignment satisfies every gate of every constraint. -/
 def Sat (σ : ℕ → Bool) : Prop :=
   ∀ (fam : Family), ∀ inst < Λ.count fam, ∀ g ∈ Λ.famGates D x fam inst, g.Holds σ
+
+/-! ### The work-tape networks as `NetSpec` instances -/
+
+/-- The sorting network of work tape `j`. -/
+def net (j : ℕ) : NetSpec where
+  bits := Λ.τ
+  width := Λ.P
+  keyW := Λ.τ + Λ.W
+  posOff := Λ.τ
+  posW := Λ.W
+  rd := Λ.τ + Λ.W
+  lf := Λ.τ + Λ.W + 2
+  row := Λ.pay0 j
+  arr := Λ.vArr j
+  flag := Λ.vFlag j
+
+theorem net_N (j : ℕ) : (Λ.net j).N = Λ.N := rfl
+
+theorem net_L (j : ℕ) : (Λ.net j).L = Λ.L := rfl
+
+theorem net_arrAt (j ℓ w b : ℕ) : (Λ.net j).arrAt ℓ w b = Λ.arrAt j ℓ w b := rfl
+
+/-- The switch constraints are the switch gates of the network of their tape. -/
+theorem famCons_switch (inst : ℕ) :
+    Λ.famCons D x .switch inst =
+      [(Λ.net (inst / Λ.P / Λ.N / Λ.L)).switchGate (inst / Λ.P / Λ.N % Λ.L) (inst / Λ.P % Λ.N)
+        (inst % Λ.P)] := rfl
+
+/-- The gadgets of the sorted constraints are those of the network of their tape. -/
+theorem famDefs_sorted (inst : ℕ) :
+    Λ.famDefs D x .sorted inst =
+      (Λ.net (inst / Λ.N)).sortedDefs (Λ.vAux D.pairs.length .sorted inst 0) vFF vTT
+        (inst % Λ.N) := by
+  simp only [famDefs, NetSpec.sortedDefs, keyPairs, NetSpec.keyPairs, samePairs,
+    NetSpec.samePairs]
+  rfl
+
+/-- The assertions of the sorted constraints are those of the network of their tape. -/
+theorem famCons_sorted (inst : ℕ) :
+    Λ.famCons D x .sorted inst =
+      (Λ.net (inst / Λ.N)).sortedCons (Λ.vAux D.pairs.length .sorted inst 0) vFF vTT
+        (inst % Λ.N) := by
+  simp only [famCons, NetSpec.sortedCons]
+  rfl
 
 end Layout
 
