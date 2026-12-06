@@ -96,13 +96,8 @@ theorem eq_of_wrappedDeBruijnRoute_eq {k m : ℕ} {dir : WrappedDeBruijnVertex k
     (h : wrappedDeBruijnRoute dir v s = wrappedDeBruijnRoute dir u s') : s = s' := by
   have h2 := congrArg (fun x => (x.2 : ℕ)) h
   simp only [val_wrappedDeBruijnRoute_snd, hvu] at h2
-  have hi := u.2.isLt
-  rcases Nat.lt_or_ge ((u.2 : ℕ) + s) (m + 1) with h1 | h1 <;>
-    rcases Nat.lt_or_ge ((u.2 : ℕ) + s') (m + 1) with h1' | h1' <;>
-    simp only [Nat.mod_eq_of_lt, Nat.mod_eq_sub_mod, *] at h2 <;>
-    first
-    | omega
-    | rw [Nat.mod_eq_of_lt (by omega)] at h2; (try rw [Nat.mod_eq_of_lt (by omega)] at h2); omega
+  have h3 : s ≡ s' [MOD m + 1] := Nat.ModEq.add_left_cancel' _ h2
+  rwa [Nat.ModEq, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h3
 
 /-- The wire constraint: a vertex whose wire leaves along edge bit `d` passes its color to its
 successor along `d`. A vertex with no wire is unconstrained. -/
