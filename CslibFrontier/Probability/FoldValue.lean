@@ -96,4 +96,22 @@ theorem sum_prod_mul_foldl_ofFn_eq_foldValue (step : S → C → S) (φ : S → 
 
 end Fold
 
+section Span
+
+variable {K V : Type*} [Semiring K] [AddCommMonoid V] [Module K V]
+
+/-- **The span fold computes the span.** Folding `S ↦ S ⊔ K ∙ v` over `v_0, …, v_{m-1}` from `S`
+gives `S ⊔ span K {v_0, …, v_{m-1}}`. -/
+theorem foldl_ofFn_sup_span_singleton (m : ℕ) (S : Submodule K V) (ω : Fin m → V) :
+    (List.ofFn ω).foldl (fun S v => S ⊔ K ∙ v) S = S ⊔ Submodule.span K (Set.range ω) := by
+  induction m generalizing S with
+  | zero => simp
+  | succ m ih =>
+    have hr : Set.range ω = insert (ω 0) (Set.range fun i : Fin m => ω i.succ) := by
+      rw [← Fin.range_cons]
+      exact congrArg Set.range (Fin.cons_self_tail ω).symm
+    rw [List.ofFn_succ, List.foldl_cons, ih, hr, Submodule.span_insert, sup_assoc]
+
+end Span
+
 end Cslib.Probability
