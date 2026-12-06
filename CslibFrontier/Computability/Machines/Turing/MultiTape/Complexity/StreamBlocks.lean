@@ -37,19 +37,6 @@ variable {P W β : Type} {encP : P ↪ List Bool} {encW : W ↪ List Bool} {enc 
 
 namespace StreamBlocks
 
-/-- The longest encoded window. -/
-def maxLen (encW : W ↪ List Bool) (l : List W) : ℕ :=
-  (l.map fun w => (encW w).length).foldr max 0
-
-theorem le_maxLen {l : List W} {w : W} (hw : w ∈ l) : (encW w).length ≤ maxLen encW l := by
-  induction l with
-  | nil => simp at hw
-  | cons a l ih =>
-    simp only [maxLen, List.map_cons, List.foldr_cons] at ih ⊢
-    rcases List.mem_cons.1 hw with rfl | hw
-    · exact le_max_left _ _
-    · exact (ih hw).trans (le_max_right _ _)
-
 /-- The block step `((p, i), w) ↦ (p, i + B p)`. -/
 private def next (B : P → ℕ) (s : (P × ℕ) × W) : P × ℕ := (s.1.1, s.1.2 + B s.1.1)
 
@@ -125,12 +112,14 @@ theorem ComputableInO.streamBlocks {B : P → ℕ} {c : (P × ℕ) × W → List
         q.2.zipIdx.flatMap fun wr => c ((q.1.1, q.1.2 + wr.2 * B q.1.1), wr.1))
       (encProd (encProd encP encNat) (encList encW)) (encList enc)
       (fun q => (encProd (encProd encP encNat) (encList encW) q).length + (q.2.length + 1) *
-        ((encP q.1.1).length + Nat.size (q.1.2 + q.2.length * B q.1.1) + maxLen encW q.2 + 1) ^ D)
+        ((encP q.1.1).length + Nat.size (q.1.2 + q.2.length * B q.1.1) +
+          listMax (fun w => (encW w).length) q.2 + 1) ^ D)
       (fun q => (encProd (encProd encP encNat) (encList encW) q).length + (q.2.length + 1) *
-        ((encP q.1.1).length + Nat.size (q.1.2 + q.2.length * B q.1.1) + maxLen encW q.2 + 1) ^
-          D) := by
+        ((encP q.1.1).length + Nat.size (q.1.2 + q.2.length * B q.1.1) +
+          listMax (fun w => (encW w).length) q.2 + 1) ^ D) := by
   let Y : (P × ℕ) × List W → ℕ := fun q =>
-    (encP q.1.1).length + Nat.size (q.1.2 + q.2.length * B q.1.1) + maxLen encW q.2 + 1
+    (encP q.1.1).length + Nat.size (q.1.2 + q.2.length * B q.1.1) +
+      listMax (fun w => (encW w).length) q.2 + 1
   obtain ⟨k, d, h⟩ := ComputableInTimeAndSpace.streamFold_pair_list (encA := encW)
     (encS := encProd encP encNat) (encB := enc)
     (encIn := encProd (encProd encP encNat) (encList encW)) (fun q => q.1) (fun q => q.2)
@@ -149,7 +138,7 @@ theorem ComputableInO.streamBlocks {B : P → ℕ} {c : (P × ℕ) × W → List
       simp only [Y]
       omega)
     (fun q j hj => by
-      have := le_maxLen (encW := encW) (List.getElem_mem hj)
+      have := le_listMax (f := fun w => (encW w).length) (List.getElem_mem hj)
       simp only [Y]
       omega)
   refine ⟨d, ComputableInO.of_bounds h (k * (3 ^ d + 2)) (fun q => ?_) (fun q => ?_)

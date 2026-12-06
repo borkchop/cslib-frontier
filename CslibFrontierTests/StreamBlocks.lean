@@ -21,10 +21,10 @@ theorem computableInO_offsets : ∃ D, ComputableInO
     (encProd (encProd encNat encNat) (encList encNat)) (encList encNat)
     (fun q => (encProd (encProd encNat encNat) (encList encNat) q).length + (q.2.length + 1) *
       ((encNat q.1.1).length + Nat.size (q.1.2 + q.2.length * q.1.1) +
-        StreamBlocks.maxLen encNat q.2 + 1) ^ D)
+        listMax (fun w => (encNat w).length) q.2 + 1) ^ D)
     (fun q => (encProd (encProd encNat encNat) (encList encNat) q).length + (q.2.length + 1) *
       ((encNat q.1.1).length + Nat.size (q.1.2 + q.2.length * q.1.1) +
-        StreamBlocks.maxLen encNat q.2 + 1) ^ D) :=
+        listMax (fun w => (encNat w).length) q.2 + 1) ^ D) :=
   ComputableInO.streamBlocks (B := id) (c := fun s : (ℕ × ℕ) × ℕ => [s.1.2, s.2])
     (by fun_prop) (by fun_prop)
 
@@ -34,7 +34,7 @@ example : (fun q : (ℕ × ℕ) × List ℕ =>
     [3, 7, 13, 8, 23, 9] := by decide
 
 /-- The longest encoded window of `[1, 6, 2]` is that of `6`, three bits. -/
-example : StreamBlocks.maxLen encNat [1, 6, 2] = 3 := by decide
+example : listMax (fun w => (encNat w).length) [1, 6, 2] = 3 := by decide
 
 /-- info: 'Turing.MultiTapeTM.ComputableInO.streamBlocks' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
