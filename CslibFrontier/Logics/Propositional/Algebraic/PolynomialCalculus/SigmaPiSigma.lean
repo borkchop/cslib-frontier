@@ -105,8 +105,15 @@ noncomputable def SigmaPiSigma.rank (g : SigmaPiSigma V) : ℕ :=
 private theorem mul_eq_one_iff : ∀ a b : ZMod 2, a * b = 1 ↔ a = 1 ∧ b = 1 := by
   decide
 
+/-! ### Elements of `𝔽₂`
+
+The two facts about `ZMod 2` shared by the `ΣΠΣ` files. -/
+
+/-- A nonzero element of `𝔽₂` is `1`. -/
+theorem eq_one_of_ne_zero : ∀ a : ZMod 2, a ≠ 0 → a = 1 := by decide
+
 /-- Two elements of `𝔽₂` are equal when they are `1` together. -/
-private theorem eq_of_eq_one_iff {a b : ZMod 2} (h : a = 1 ↔ b = 1) : a = b := by
+theorem eq_of_eq_one_iff {a b : ZMod 2} (h : a = 1 ↔ b = 1) : a = b := by
   revert a b; decide
 
 /-- A product of a list in `𝔽₂` is `1` exactly when every factor is `1`. -/
@@ -114,6 +121,11 @@ private theorem list_prod_eq_one_iff (l : List (ZMod 2)) : l.prod = 1 ↔ ∀ a 
   induction l with
   | nil => simp
   | cons a l ih => rw [List.prod_cons, mul_eq_one_iff, ih, List.forall_mem_cons]
+
+/-- A `ΠΣ` circuit is `1` at a point exactly when each of its affine forms is. -/
+theorem PiSigma.eval_eq_one_iff_forall (f : PiSigma V) (x : V → Bool) :
+    f.eval x = 1 ↔ ∀ L ∈ f, L.eval x = 1 := by
+  rw [PiSigma.eval, list_prod_eq_one_iff, List.forall_mem_map]
 
 /-- A product over a finite set in `𝔽₂` of the values `g + 1` is `1` exactly when every `g` is
 `0`. -/

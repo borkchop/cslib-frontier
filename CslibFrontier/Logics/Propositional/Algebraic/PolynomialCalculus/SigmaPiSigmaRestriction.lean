@@ -12,6 +12,7 @@ public import Mathlib.LinearAlgebra.Dimension.Finrank
 public import Mathlib.Data.Fintype.Pi
 public import Mathlib.LinearAlgebra.Matrix.Rank
 import Mathlib.Algebra.Field.ZMod
+import Mathlib.Algebra.CharP.Two
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Mathlib.LinearAlgebra.Dimension.Constructions
 
@@ -82,22 +83,12 @@ theorem AffineForm.eval_eq_dotProduct (L : AffineForm V) (x : V → Bool) :
 /-- The matrix of linear parts of the forms of a `ΠΣ` circuit. -/
 def PiSigma.mat (f : PiSigma V) : Matrix (Fin f.length) V (ZMod 2) := fun j => (f.get j).row
 
-private theorem zmod_mul_eq_one : ∀ a b : ZMod 2, a * b = 1 ↔ a = 1 ∧ b = 1 := by decide
-
-private theorem zmod_one_add_add_add_one : ∀ e : ZMod 2, 1 + e + e + 1 = 0 := by decide
-
-/-- In `𝔽₂`, a product of a list is `1` exactly when every factor is `1`. -/
-private theorem list_prod_eq_one_iff' (l : List (ZMod 2)) : l.prod = 1 ↔ ∀ a ∈ l, a = 1 := by
-  induction l with
-  | nil => simp
-  | cons a l ih => rw [List.prod_cons, zmod_mul_eq_one, ih, List.forall_mem_cons]
-
 /-- A point lies in the affine subspace of a `ΠΣ` circuit exactly when the linear parts take the
 prescribed values. -/
 theorem PiSigma.eval_eq_one_iff (f : PiSigma V) (x : V → Bool) :
     f.eval x = 1 ↔ f.mat *ᵥ bits x = fun j => 1 + (f.get j).const := by
   have key : ∀ a c : ZMod 2, a + c = 1 ↔ a = 1 + c := by decide
-  rw [PiSigma.eval, list_prod_eq_one_iff', List.forall_mem_map, funext_iff]
+  rw [PiSigma.eval_eq_one_iff_forall, funext_iff]
   constructor
   · intro h j
     have := h _ (List.get_mem f j)
@@ -107,8 +98,6 @@ theorem PiSigma.eval_eq_one_iff (f : PiSigma V) (x : V → Bool) :
     obtain ⟨j, rfl⟩ := List.get_of_mem hL
     rw [AffineForm.eval_eq_dotProduct, key]
     exact h j
-
-private theorem eq_one_of_ne_zero : ∀ a : ZMod 2, a ≠ 0 → a = 1 := by decide
 
 omit [Fintype V] in
 /-- **Rank against the matrix of linear parts.** For a nonzero `ΠΣ` circuit, a relation among the
@@ -165,7 +154,9 @@ theorem PiSigma.rank_le_rank_mat [Finite V] (f : PiSigma V) (hf : f.eval ≠ 0) 
         change (f.get j).row ⬝ᵥ bits a + (f.get j).const + 1 = 0
         rw [show f.mat j = (f.get j).row from rfl] at hj
         rw [hj]
-        exact zmod_one_add_add_add_one _
+        rw [show (1 : ZMod 2) + (f.get j).const + (f.get j).const + 1 =
+            ((f.get j).const + (f.get j).const) + (1 + 1) by ring,
+          CharTwo.add_self_eq_zero, CharTwo.add_self_eq_zero, add_zero]
       simp only [μ, g, Fintype.linearCombination_apply, Finset.sum_apply, Pi.smul_apply,
         smul_eq_mul]
       exact Finset.sum_eq_zero fun j _ => by
