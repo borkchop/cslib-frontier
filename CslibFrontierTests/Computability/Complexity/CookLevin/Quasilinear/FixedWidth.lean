@@ -17,4 +17,14 @@ axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Layout.satisfiable_formulaFW_iff
 
+/-- info: 'Cslib.Complexity.CookLevin.Quasilinear.Layout.length_encClause_of_mem_formulaFW' depends
+on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Layout.length_encClause_of_mem_formulaFW
+
+/-- info: 'Cslib.Complexity.CookLevin.Quasilinear.Layout.length_encCNFOver_formulaFW' depends on
+axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Layout.length_encCNFOver_formulaFW
+
 end CslibFrontierTests.Quasilinear.FixedWidth

@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Formula
+public import CslibFrontier.Logics.Propositional.CNF.FixedWidth
 
 /-!
 # The fixed-width formula of a layout
@@ -16,7 +17,10 @@ public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Formu
 of the formula is below `2 ^ variableBits` (`Layout.lt_of_mem_formula`), so after the shift every
 variable has exactly `variableBits + 1` binary digits. The shift is injective, so the shifted
 formula is satisfiable exactly when all constraints can be met
-(`Layout.satisfiable_formulaFW_iff`).
+(`Layout.satisfiable_formulaFW_iff`). Every clause then encodes to exactly
+`3 * (4 * variableBits + 9)` bits (`Layout.length_encClause_of_mem_formulaFW`), so the encoded
+formula has exactly `2 ^ addressBits * (6 * (4 * variableBits + 9) + 1)` bits
+(`Layout.length_encCNFOver_formulaFW`), and bit `q` of it lies in a clause found by division.
 
 ## Main definitions
 
@@ -25,13 +29,15 @@ formula is satisfiable exactly when all constraints can be met
 ## Main results
 
 * `Cslib.Complexity.CookLevin.Quasilinear.Layout.satisfiable_formulaFW_iff`.
+* `Cslib.Complexity.CookLevin.Quasilinear.Layout.length_encClause_of_mem_formulaFW`,
+  `Layout.length_encCNFOver_formulaFW`.
 -/
 
 public section
 
 namespace Cslib.Complexity.CookLevin.Quasilinear
 
-open Cslib.Logic.PL
+open Cslib.Encoding Cslib.Logic.PL
 
 namespace Layout
 
@@ -46,6 +52,25 @@ variable has the same number of binary digits. -/
 theorem satisfiable_formulaFW_iff (hD : D.Fits Λ) :
     (Λ.formulaFW D x).Satisfiable ↔ ∃ σ : ℕ → Bool, Λ.Sat D x σ :=
   (CNF.satisfiable_relabel (add_left_injective _) _).trans (Λ.satisfiable_formula_iff D x hD)
+
+/-- **Every clause of the fixed-width formula has the same encoded width**,
+`3 * (4 * variableBits + 9)` bits. -/
+theorem length_encClause_of_mem_formulaFW (hD : D.Fits Λ) {d : Clause ℕ}
+    (hd : d ∈ Λ.formulaFW D x) :
+    (encClause encNat d).length = 3 * (4 * Λ.variableBits D.pairs.length + 9) := by
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hd
+  rw [length_encClause_relabel_add_two_pow c fun l hl => Λ.lt_of_mem_formula D x hD hc hl,
+    Λ.length_of_mem_formula D x hc]
+
+/-- **The encoded fixed-width formula has an exact length**: `2 ^ addressBits` clauses of
+`2 * (3 * (4 * variableBits + 9)) + 1` bits each, delimiters included. -/
+theorem length_encCNFOver_formulaFW (hD : D.Fits Λ) :
+    (encCNFOver encNat (Λ.formulaFW D x)).length =
+      2 ^ Λ.addressBits D.pairs.length *
+        (2 * (3 * (4 * Λ.variableBits D.pairs.length + 9)) + 1) := by
+  rw [formulaFW, length_encCNFOver_relabel_add_two_pow _
+    (fun c hc => Λ.length_of_mem_formula D x hc)
+    (fun c hc l hl => Λ.lt_of_mem_formula D x hD hc hl), length_formula]
 
 end Layout
 
