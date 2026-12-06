@@ -230,4 +230,55 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
       · rw [← h, hmc, hw]
         exact zero_ne_one
 
+private theorem zmod2_eq_add_one_of_ne {x y : ZMod 2} (h : x ≠ y) : x = y + 1 := by
+  revert x y; decide
+
+/-- **The looping split** ([Benes1964]; [DeVosVanRentergem2008]). Every permutation `π` of words
+is a gate on bit `i`, then a bijection that keeps bit `i`, then a gate on bit `i`. The middle
+bijection also keeps every bit that `π` keeps. -/
+theorem exists_bitGate_split (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
+    ∃ A B C : (Fin n → ZMod 2) → Fin n → ZMod 2, IsBitGate i A ∧ IsBitGate i C ∧
+      Function.Bijective B ∧ (∀ w, B w i = w i) ∧
+      (∀ j, (∀ w, π w j = w j) → ∀ w, B w j = w j) ∧ ∀ w, π w = A (B (C w)) := by
+  obtain ⟨c, hin, hout⟩ := exists_looping_coloring π i
+  -- Controls of the two gates.
+  let hC : (Fin n → ZMod 2) → ZMod 2 := fun w => w i + c w
+  let hA : (Fin n → ZMod 2) → ZMod 2 := fun y => y i + c (π.symm y)
+  have hflip_i : ∀ w, flipBit i w i = w i + 1 := fun w => by simp [flipBit]
+  have hCinv : ∀ w, hC (flipBit i w) = hC w := fun w => by
+    simp only [hC, hflip_i, zmod2_eq_add_one_of_ne (hin w)]
+    generalize w i = a; generalize c w = b; revert a b; decide
+  have hAinv : ∀ y, hA (flipBit i y) = hA y := fun y => by
+    have h := hout (π.symm y)
+    rw [Equiv.apply_symm_apply] at h
+    simp only [hA, hflip_i, zmod2_eq_add_one_of_ne h]
+    generalize y i = a; generalize c (π.symm y) = b; revert a b; decide
+  let A := bitGate i hA
+  let C := bitGate i hC
+  let B : (Fin n → ZMod 2) → Fin n → ZMod 2 := fun w => A (π (C w))
+  have hAA : ∀ y, A (A y) = y := bitGate_bitGate hAinv
+  have hCC : ∀ w, C (C w) = w := bitGate_bitGate hCinv
+  have hAi : ∀ y, A y i = c (π.symm y) := fun y => by
+    simp only [A, bitGate, hA, Function.update_self, ← add_assoc, CharTwo.add_self_eq_zero,
+      zero_add]
+  have hCi : ∀ w, C w i = c w := fun w => by
+    simp only [C, bitGate, hC, Function.update_self, ← add_assoc, CharTwo.add_self_eq_zero,
+      zero_add]
+  have hBi : ∀ w, B w i = w i := fun w => by
+    simp only [B, hAi, Equiv.symm_apply_apply]
+    conv_rhs => rw [← hCC w]
+    rw [hCi]
+  refine ⟨A, B, C, ⟨hA, hAinv, rfl⟩, ⟨hC, hCinv, rfl⟩, ?_, hBi, ?_, ?_⟩
+  · refine ⟨fun w w' h => ?_, fun y => ⟨C (π.symm (A y)), by simp [B, hCC, hAA]⟩⟩
+    have := congrArg A h
+    simp only [B, hAA] at this
+    simpa [hCC] using congrArg C (π.injective this)
+  · intro j hj w
+    by_cases hji : j = i
+    · subst hji
+      exact hBi w
+    · simp only [B, A, C, bitGate_apply_of_ne hji, hj]
+  · intro w
+    simp [B, hAA, hCC]
+
 end Cslib
