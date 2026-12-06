@@ -191,4 +191,60 @@ theorem sum_pow_hammingNorm_add_le (T : AddSubgroup (ι → ZMod 2)) [DecidableP
 
 end Hamming
 
+section Monotone
+
+variable {G : Type*} [AddCommGroup G] [Fintype G]
+
+private theorem sum_sum_add_eq (T T' : AddSubgroup G) [DecidablePred (· ∈ T)]
+    [DecidablePred (· ∈ T')] (hle : T' ≤ T) (f : G → ℝ) :
+    ∑ y ∈ univ.filter (· ∈ T), ∑ x' ∈ univ.filter (· ∈ T'), f (y + x') =
+      (univ.filter (· ∈ T')).card * ∑ y ∈ univ.filter (· ∈ T), f y := by
+  rw [Finset.sum_comm]
+  have : ∀ x' ∈ univ.filter (· ∈ T'),
+      ∑ y ∈ univ.filter (· ∈ T), f (y + x') = ∑ y ∈ univ.filter (· ∈ T), f y := by
+    intro x' hx'
+    have hxT : x' ∈ T := hle (Finset.mem_filter.1 hx').2
+    refine Finset.sum_nbij' (fun y => y + x') (fun z => z - x') ?_ ?_ ?_ ?_ ?_
+    · intro y hy
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy ⊢
+      exact T.add_mem hy hxT
+    · intro z hz
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hz ⊢
+      exact T.sub_mem hz hxT
+    · intro y _; simp
+    · intro z _; simp
+    · intro y _; rfl
+  rw [Finset.sum_congr rfl this, Finset.sum_const, nsmul_eq_mul]
+
+/-- **Monotonicity of the normalized sum.** If every coset sum of a subgroup `T'` is at most
+its sum over `T'`, then for `T' ≤ T` the average of `f` over `T` is at most its average over
+`T'`: `|T'| * ∑_{y ∈ T} f y ≤ |T| * ∑_{x ∈ T'} f x`. -/
+theorem card_mul_sum_le_card_mul_sum (T T' : AddSubgroup G) [DecidablePred (· ∈ T)]
+    [DecidablePred (· ∈ T')] (hle : T' ≤ T) (f : G → ℝ)
+    (hcoset : ∀ y, ∑ x' ∈ univ.filter (· ∈ T'), f (y + x') ≤ ∑ x' ∈ univ.filter (· ∈ T'), f x') :
+    ((univ.filter (· ∈ T')).card : ℝ) * ∑ y ∈ univ.filter (· ∈ T), f y ≤
+      (univ.filter (· ∈ T)).card * ∑ x' ∈ univ.filter (· ∈ T'), f x' := by
+  rw [← sum_sum_add_eq T T' hle f]
+  calc ∑ y ∈ univ.filter (· ∈ T), ∑ x' ∈ univ.filter (· ∈ T'), f (y + x')
+      ≤ ∑ y ∈ univ.filter (· ∈ T), ∑ x' ∈ univ.filter (· ∈ T'), f x' :=
+        Finset.sum_le_sum (fun y _ => hcoset y)
+    _ = _ := by rw [Finset.sum_const, nsmul_eq_mul]
+
+end Monotone
+
+section HammingMonotone
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+
+/-- **Monotonicity of the normalized weight sum.** For binary linear codes `T' ≤ T` and
+`λ ∈ [-1, 1]`, `Z(T) / |T| ≤ Z(T') / |T'|`, where `Z(T) = ∑_{x ∈ T} λ ^ |x|`. -/
+theorem card_mul_sum_pow_hammingNorm_le (T T' : AddSubgroup (ι → ZMod 2))
+    [DecidablePred (· ∈ T)] [DecidablePred (· ∈ T')] (hle : T' ≤ T) (lam : ℝ) (hl0 : -1 ≤ lam)
+    (hl1 : lam ≤ 1) :
+    ((univ.filter (· ∈ T')).card : ℝ) * ∑ y ∈ univ.filter (· ∈ T), lam ^ hammingNorm y ≤
+      (univ.filter (· ∈ T)).card * ∑ x ∈ univ.filter (· ∈ T'), lam ^ hammingNorm x :=
+  card_mul_sum_le_card_mul_sum T T' hle _ (fun y => sum_pow_hammingNorm_add_le T' lam hl0 hl1 y)
+
+end HammingMonotone
+
 end Cslib.Code
