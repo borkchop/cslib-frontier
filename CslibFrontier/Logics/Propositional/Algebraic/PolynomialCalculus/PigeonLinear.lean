@@ -1,7 +1,7 @@
 /-
-Copyright (c) 2026 Daniel M. Borkhus. All rights reserved.
+Copyright (c) 2026 Josh Liebow-Feeser, Daniel M. Borkhus. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Daniel M. Borkhus
+Authors: Josh Liebow-Feeser, Daniel M. Borkhus
 -/
 
 module
