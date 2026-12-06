@@ -260,6 +260,6 @@ theorem PiSigma.finrank_map_mulLeft_lowDegree_le (f : PiSigma V) (k : ℕ) :
     _ ≤ finrank (ZMod 2) (lowDegree (ZMod 2) (Fin d) k) := Submodule.finrank_mono hdeg
     _ ≤ #{T : Finset (Fin d) | #T ≤ k} := finrank_lowDegree_le k
     _ ≤ #{T : Finset (Fin (Fintype.card V - f.rank)) | #T ≤ k} :=
-        card_filter_card_le_mono (by simpa using hdle) k
+        card_filter_card_le_mono hdle k
 
 end Cslib.Logic.PL.SemanticPC

@@ -178,12 +178,7 @@ theorem exists_pigeonLinear_annihilator {m ℓ k : ℕ} (S : Finset (PiSigma (Fi
           Submodule.finrank_mono (Submodule.map_mono (hK.trans (pigeonLinear_le_lowDegree m ℓ k)))
       _ ≤ #{T : Finset (Fin (Fintype.card (Fin m × Fin ℓ) - f.rank)) | #T ≤ k} :=
           f.finrank_map_mulLeft_lowDegree_le k
-      _ ≤ c := by
-        refine card_filter_card_le_mono ?_ k
-        simp only [Fintype.card_fin]
-        rw [hcardV]
-        have := hrank f hf
-        omega
+      _ ≤ c := card_filter_card_le_mono (by rw [hcardV]; have := hrank f hf; omega) k
   -- Intersecting the kernels loses at most `c` dimensions per circuit.
   let Kt : Finset (PiSigma (Fin m × Fin ℓ)) → Submodule (ZMod 2) _ := fun T =>
     T.inf (fun f => LinearMap.ker (φ f)) ⊓ H
@@ -211,8 +206,7 @@ theorem exists_pigeonLinear_annihilator {m ℓ k : ℕ} (S : Finset (PiSigma (Fi
   have hmain := hKt S subset_rfl
   -- The dimension count leaves a nonzero vector.
   have hlt : #S * c < finrank (ZMod 2) H :=
-    (Nat.mul_le_mul_left _
-      (by simpa using card_filter_card_le_le_add_choose (ι := Fin D) k)).trans_lt
+    (Nat.mul_le_mul_left _ (card_filter_card_le_le_add_choose D k)).trans_lt
       (card_mul_choose_lt hℓ hm (choose_mul_pow_le_finrank_pigeonLinear m ℓ k) hS)
   have hne : Kt S ≠ ⊥ := by
     intro h
