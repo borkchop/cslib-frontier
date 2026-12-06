@@ -44,10 +44,12 @@ general-clock bridge `Turing.TM2.computableInTimeAndSpace_of_outputsInTime` appl
 
 ## Implementation notes
 
-Ported from borkchop/weak-eth-bridge-palomar@567d7c599437e538363c1f6de807ca038f203d83,
-`WeakETHBridge/Sim.lean` (namespace `WeakETHBridge.Sim`), itself ported from
-borkchop/weak-eth-bridge@676307b. The source module imported the vendored polynomial-time toolkit
-of that repository, but this simulation uses only the OpenAI definitions and Mathlib.
+Ported from
+[`WeakETHBridge/Sim.lean`](https://github.com/borkchop/weak-eth-bridge-palomar/blob/567d7c599437e538363c1f6de807ca038f203d83/WeakETHBridge/Sim.lean)
+at borkchop/weak-eth-bridge-palomar revision `567d7c59` (namespace `WeakETHBridge.Sim`), itself
+ported from borkchop/weak-eth-bridge@676307b. The source module imported the vendored
+polynomial-time toolkit of that repository, but this simulation uses only the OpenAI definitions and
+Mathlib.
 -/
 
 @[expose] public section
