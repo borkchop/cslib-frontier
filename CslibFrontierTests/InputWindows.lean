@@ -33,4 +33,9 @@ example : inputWindows [] = [(none, none)] := by decide
 #guard_msgs (whitespace := lax) in
 #print axioms getElem_inputWindows
 
+/-- info: 'Turing.MultiTapeTM.ComputableInO.inputWindows' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ComputableInO.inputWindows
+
 end CslibFrontierTests.InputWindows

@@ -8,6 +8,10 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.StreamPasses
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO.FunPropLists
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.Degree.BitString
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.Degree.Bounds
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Option
 
 /-!
 # The windows of an input
@@ -25,11 +29,14 @@ these windows to `ComputableInO.streamBlocks`.
 ## Main results
 
 * `Turing.MultiTapeTM.length_inputWindows`, `Turing.MultiTapeTM.getElem_inputWindows`.
+* `Turing.MultiTapeTM.ComputableInO.inputWindows`: linear time and space from the raw input.
 -/
 
 public section
 
 namespace Turing.MultiTapeTM
+
+open Cslib Cslib.Encoding
 
 /-- The windows of the input: consecutive pairs of the cells of the input framed by an end
 marker `none` at `0` and a blank after it. -/
@@ -88,5 +95,67 @@ theorem getElem_inputWindows (x : List Bool) {m : ℕ} (hm : m < (inputWindows x
     (inputWindows x)[m] = (bitAt x (2 * m), bitAt x (2 * m + 1)) := by
   unfold inputWindows at hm ⊢
   rw [getElem_pairAdjacent, getElem_frame, getElem_frame]
+
+private theorem listMax_encBool_le (l : List Bool) : listMax (fun a => (encBool a).length) l ≤ 1 :=
+  listMax_le fun a _ => by simp [encBool_apply]
+
+private theorem listMax_encSilentOption_le (l : List (Option Bool)) :
+    listMax (fun a => (encSilentOption encBool a).length) l ≤ 2 :=
+  listMax_le fun a _ => by cases a <;> simp [encSilentOption, encBool_apply]
+
+private theorem length_encList_frame (x : List Bool) :
+    (encList (encSilentOption encBool) ([none] ++ x.map some ++ [none])).length =
+      5 * x.length + 2 := by
+  induction x with
+  | nil => simp [encSilentOption]
+  | cons b x ih =>
+    simp only [List.map_cons, List.singleton_append, length_encList, List.map_append,
+      List.map_map, List.length_cons, List.sum_cons, List.sum_append] at ih ⊢
+    simp [encSilentOption, encBool_apply] at ih ⊢
+    omega
+
+
+/-- **The windows are computable in linear time and space** from the raw input bits: the input
+is converted to framed cells, wrapped in the end marker and the blank, and paired in one pass. -/
+theorem ComputableInO.inputWindows : ComputableInO inputWindows encBits
+    (encList (encProd (encSilentOption encBool) (encSilentOption encBool)))
+    (fun x => x.length) (fun x => x.length) := by
+  have h1 := ComputableInDegree.bitsToList.inO_one
+  obtain ⟨d2, h2⟩ := ComputableInO.streamMap (encA := encBool) (encB := encSilentOption encBool)
+    (f := some) (by fun_prop)
+  obtain ⟨d5, h5⟩ := ComputableInO.streamPairAdjacentWith (encP := encUnit)
+    (encA := encSilentOption encBool)
+    (encB := encProd (encSilentOption encBool) (encSilentOption encBool))
+    (f := fun (_ : Unit) a b => (a, b)) (by fun_prop)
+  have h := h5.comp (ComputableInO.prod (ComputableInO.const ()) (ComputableInO.listAppend'
+    (ComputableInO.listAppend' (ComputableInO.const [none]) (h2.comp h1))
+      (ComputableInO.const [none])))
+  refine (h.mono (3 ^ d2 + 4 ^ d5 * 9 + 20) (fun x => ?_) (fun x => ?_)).of_enc_eq fun x => rfl
+  all_goals
+    simp only [Function.comp, encBits_apply, length_encProd, encUnit_apply,
+      List.length_nil, encStreamInput, length_encList_frame]
+    have e1 : ((encList encBool) x).length = 3 * x.length := by
+      simp [length_encList, encBool_apply]; ring
+    have e2 : ([none] ++ List.map some x ++ [none] : List (Option Bool)).length = x.length + 2 := by
+      simp
+    have p1 : (x.length + 1) * (listMax (fun a => (encBool a).length) x + 1) ^ d2 ≤
+        3 ^ d2 * (x.length + 1) := by
+      have := listMax_encBool_le x
+      calc _ ≤ (x.length + 1) * 3 ^ d2 :=
+            Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) d2)
+        _ = _ := by ring
+    have p2 : (x.length + 2 + 1) *
+        (0 + listMax (fun a => (encSilentOption encBool a).length)
+          ([none] ++ List.map some x ++ [none]) + 1) ^ d5 ≤ 4 ^ d5 * 9 * (x.length + 1) := by
+      have := listMax_encSilentOption_le ([none] ++ List.map some x ++ [none])
+      have h3 : (0 + listMax (fun a => (encSilentOption encBool a).length)
+          ([none] ++ List.map some x ++ [none]) + 1) ^ d5 ≤ 4 ^ d5 :=
+        Nat.pow_le_pow_left (by omega) d5
+      have h4 : 1 ≤ 4 ^ d5 := Nat.one_le_pow _ _ (by norm_num)
+      calc _ ≤ (x.length + 2 + 1) * 4 ^ d5 := Nat.mul_le_mul_left _ h3
+        _ ≤ 4 ^ d5 * 9 * (x.length + 1) := by nlinarith
+    rw [e1, e2]
+    have h5 : 1 ≤ 3 ^ d2 := Nat.one_le_pow _ _ (by norm_num)
+    nlinarith [p1, p2, h5]
 
 end Turing.MultiTapeTM
