@@ -40,25 +40,17 @@ open Cslib
 
 variable {P β : Type} {encP : P ↪ List Bool} {enc : β ↪ List Bool}
 
-namespace Tabulate
-
-/-- The counter step `(p, i) ↦ (p, i + 1)` of a tabulation. -/
-private def tick (s : P × ℕ) : P × ℕ := (s.1, s.2 + 1)
-
-private theorem computableInPolyTime_tick :
-    ComputableInPolyTime (tick (P := P)) (encProd encP encNat) (encProd encP encNat) := by
-  have h : ComputableInPolyTime (fun s : P × ℕ => s.2 + 1) (encProd encP encNat) encNat :=
-    ComputableInPolyTime.binary_add' (by fun_prop) (.const 1)
-  unfold tick
-  fun_prop
-
-private theorem iterate_tick (s : P × ℕ) (i : ℕ) : tick^[i] s = (s.1, s.2 + i) := by
-  induction i generalizing s with
+/-- `k` steps of the counter `(p, i) ↦ (p, i + 1)` add `k` to the counter. -/
+theorem iterate_succ_snd {σ : Type*} (s : σ × ℕ) (k : ℕ) :
+    (fun s : σ × ℕ => (s.1, s.2 + 1))^[k] s = (s.1, s.2 + k) := by
+  induction k generalizing s with
   | zero => rfl
-  | succ i ih =>
+  | succ k ih =>
     rw [Function.iterate_succ_apply, ih]
-    simp only [tick, Prod.mk.injEq, true_and]
+    simp only [Prod.mk.injEq, true_and]
     omega
+
+namespace Tabulate
 
 private theorem encList_flatMap {γ : Type*} (l : List γ) (g : γ → List β) :
     encList enc (l.flatMap g) = (l.map fun x => encList enc (g x)).flatten := by
@@ -111,7 +103,8 @@ theorem ComputableInBigO.tabulate {emit : P × ℕ → List Bool}
       (encProd (encProd encP encNat) encUnary) encBits
       (fun q => (q.2 + 1) * ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D)
       (fun q => ((encP q.1.1).length + Nat.size (q.1.2 + q.2) + 1) ^ D) := by
-  obtain ⟨dN, _, hN⟩ := (computableInPolyTime_tick (P := P) (encP := encP)).exists_degree
+  obtain ⟨dN, _, hN⟩ := (show ComputableInPolyTime (fun s : P × ℕ => (s.1, s.2 + 1))
+    (encProd encP encNat) (encProd encP encNat) by fun_prop).exists_degree
   obtain ⟨tN, sN, ⟨cN, htN⟩, ⟨cN', hsN⟩, hN⟩ := hN.1
   obtain ⟨dE, _, hE⟩ := hemit.exists_degree
   obtain ⟨tE, sE, ⟨cE, htE⟩, ⟨cE', hsE⟩, hE⟩ := hE.1
@@ -123,11 +116,12 @@ theorem ComputableInBigO.tabulate {emit : P × ℕ → List Bool}
   have hY1 (x : (P × ℕ) × ℕ) : 1 ≤ Y x := by simp only [Y]; omega
   have hYD (x : (P × ℕ) × ℕ) : Y x ≤ Y x ^ D := Nat.le_self_pow (by omega) _
   have hst (x : (P × ℕ) × ℕ) (i : ℕ) (hi : i ≤ x.2) :
-      (encProd encP encNat (tick^[i] x.1)).length ≤ 2 * Y x := by
-    rw [iterate_tick]; exact length_encProd_le _ (by omega)
+      (encProd encP encNat ((fun s : P × ℕ => (s.1, s.2 + 1))^[i] x.1)).length ≤ 2 * Y x := by
+    rw [iterate_succ_snd]; exact length_encProd_le _ (by omega)
   have hpw (x : (P × ℕ) × ℕ) (i : ℕ) (hi : i ≤ x.2) (d : ℕ) (hd : d ≤ D) :
-      ((encProd encP encNat (tick^[i] x.1)).length + 1) ^ d ≤ 3 ^ d * Y x ^ D := by
-    rw [iterate_tick]; exact pow_le _ (by omega) le_rfl hd
+      ((encProd encP encNat ((fun s : P × ℕ => (s.1, s.2 + 1))^[i] x.1)).length + 1) ^ d ≤
+        3 ^ d * Y x ^ D := by
+    rw [iterate_succ_snd]; exact pow_le _ (by omega) le_rfl hd
   have hM (x : (P × ℕ) × ℕ) : M * Y x ^ D = cN * (3 ^ dN * Y x ^ D) + cE * (3 ^ dE * Y x ^ D) +
       cN' * (3 ^ dN * Y x ^ D) + cE' * (3 ^ dE * Y x ^ D) + 5 * Y x ^ D := by
     simp only [M]; ring
@@ -148,12 +142,12 @@ theorem ComputableInBigO.tabulate {emit : P × ℕ → List Bool}
       have := hM x
       omega)
     (fun x i hi => hst x i hi)
-  have he (x : (P × ℕ) × ℕ) : ((List.range x.2).map fun i => emit (tick^[i] x.1)).flatten ++
-      Function.const (P × ℕ) finish (tick^[x.2] x.1) =
+  have he (x : (P × ℕ) × ℕ) :
+      ((List.range x.2).map fun i => emit ((fun s : P × ℕ => (s.1, s.2 + 1))^[i] x.1)).flatten ++
+      Function.const (P × ℕ) finish ((fun s : P × ℕ => (s.1, s.2 + 1))^[x.2] x.1) =
       (List.range x.2).flatMap (fun r => emit (x.1.1, x.1.2 + r)) ++ finish := by
-    simp [iterate_tick, List.flatMap_def]
-  rw [show (fun x : (P × ℕ) × ℕ => ((List.range x.2).map fun i => emit (tick^[i] x.1)).flatten ++
-      Function.const (P × ℕ) finish (tick^[x.2] x.1)) = _ from funext he] at h
+    simp [iterate_succ_snd, List.flatMap_def]
+  simp only [he] at h
   refine ⟨D, ComputableInBigO.of_bounds h ⟨k * (cF + M + 10), fun x => ?_⟩
     ⟨k * (M + 3), fun x => ?_⟩⟩
   · rw [Nat.mul_assoc]
