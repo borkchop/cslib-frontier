@@ -139,4 +139,56 @@ theorem sum_autocorr_add_le (T : AddSubgroup G) [DecidablePred (· ∈ T)] (h : 
 
 end Autocorrelation
 
+section Hamming
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+
+/-- The one-coordinate factor `h₀` with `h₀ 0 ^ 2 + h₀ 1 ^ 2 = 1` and `2 * h₀ 0 * h₀ 1 = λ`. -/
+private noncomputable def coordFactor (lam : ℝ) : ZMod 2 → ℝ :=
+  fun a => if a = 0 then (√(1 + lam) + √(1 - lam)) / 2 else (√(1 + lam) - √(1 - lam)) / 2
+
+private theorem sum_coordFactor_mul (lam : ℝ) (hl0 : -1 ≤ lam) (hl1 : lam ≤ 1) (b : ZMod 2) :
+    ∑ a : ZMod 2, coordFactor lam a * coordFactor lam (a + b) = if b = 0 then 1 else lam := by
+  have s1 := Real.sq_sqrt (by linarith : (0 : ℝ) ≤ 1 + lam)
+  have s2 := Real.sq_sqrt (by linarith : (0 : ℝ) ≤ 1 - lam)
+  have h11 : (1 : ZMod 2) + 1 = 0 := by decide
+  have h10 : (1 : ZMod 2) ≠ 0 := by decide
+  have hs : ∀ f : ZMod 2 → ℝ, ∑ a, f a = f 0 + f 1 := fun f => Fin.sum_univ_two f
+  have hz : coordFactor lam 0 = (√(1 + lam) + √(1 - lam)) / 2 := by simp [coordFactor]
+  have ho : coordFactor lam 1 = (√(1 + lam) - √(1 - lam)) / 2 := by simp [coordFactor, h10]
+  have r0 : (if (0 : ZMod 2) = 0 then (1 : ℝ) else lam) = 1 := by simp
+  have r1 : (if (1 : ZMod 2) = 0 then (1 : ℝ) else lam) = lam := by simp [h10]
+  rcases (show ∀ b : ZMod 2, b = 0 ∨ b = 1 by decide) b with rfl | rfl
+  · rw [hs, r0]; simp only [add_zero, hz, ho]
+    linear_combination (s1 + s2) / 2
+  · rw [hs, r1]; simp only [zero_add, h11, hz, ho]
+    linear_combination (s1 - s2) / 2
+
+private theorem pow_hammingNorm_eq_autocorr (lam : ℝ) (hl0 : -1 ≤ lam) (hl1 : lam ≤ 1)
+    (z : ι → ZMod 2) :
+    lam ^ hammingNorm z = autocorr (fun u : ι → ZMod 2 => ∏ i, coordFactor lam (u i)) z := by
+  unfold autocorr
+  have hprod : ∀ u : ι → ZMod 2,
+      (∏ i, coordFactor lam (u i)) * (∏ i, coordFactor lam ((u + z) i)) =
+      ∏ i, (coordFactor lam (u i) * coordFactor lam (u i + z i)) := fun u => by
+    rw [← Finset.prod_mul_distrib]; rfl
+  simp_rw [hprod]
+  rw [← Fintype.prod_sum (fun i a => coordFactor lam a * coordFactor lam (a + z i))]
+  simp_rw [sum_coordFactor_mul lam hl0 hl1]
+  rw [Finset.prod_ite, Finset.prod_const_one, one_mul, Finset.prod_const]
+  rfl
+
+/-- **The coset inequality for binary linear codes** (Sullivan's inequality, qualitative form
+[Sullivan1967]). For a subgroup `T` of `𝔽₂ⁿ`, a word `y` and `λ ∈ [-1, 1]`, the sum of
+`λ ^ |x|` over the coset `y + T` is at most the sum over `T`. For `0 ≤ λ ≤ 1` this says that on a
+binary symmetric channel the all-zero syndrome is the most probable. -/
+theorem sum_pow_hammingNorm_add_le (T : AddSubgroup (ι → ZMod 2)) [DecidablePred (· ∈ T)]
+    (lam : ℝ) (hl0 : -1 ≤ lam) (hl1 : lam ≤ 1) (y : ι → ZMod 2) :
+    ∑ x ∈ univ.filter (· ∈ T), lam ^ hammingNorm (y + x) ≤
+      ∑ x ∈ univ.filter (· ∈ T), lam ^ hammingNorm x := by
+  simp_rw [pow_hammingNorm_eq_autocorr lam hl0 hl1]
+  exact sum_autocorr_add_le T _ y
+
+end Hamming
+
 end Cslib.Code
