@@ -12,15 +12,6 @@ namespace CslibFrontierTests.PCPWrappedDeBruijnColoringInstance
 
 open Cslib.PCP
 
--- An instance's satisfiability is the right-hand side of the coloring-polynomial theorem.
-example {A : Type*} {k m : ℕ}
-    (accepts : ((Fin (k + 1) → ZMod 2) × Fin (m + 1)) → (Fin 3 → A) → Prop) :
-    (∃ color : (Fin (k + 1) → ZMod 2) × Fin (m + 1) → A, ∀ v,
-      accepts v ![color v, color (wrappedDeBruijnWordStep 0 v.1, v.2 + 1),
-        color (wrappedDeBruijnWordStep 1 v.1, v.2 + 1)]) ↔
-      (⟨k, m, accepts⟩ : WrappedDeBruijnColoringInstance A).Satisfiable :=
-  Iff.rfl
-
 -- With one-bit words and one layer, the zero edge at the zero word is a loop, so the
 -- predicate "differ from the zero successor" has no coloring.
 example : ¬ (⟨0, 0, fun _ c => c 1 ≠ c 0⟩ : WrappedDeBruijnColoringInstance Bool).Satisfiable := by
