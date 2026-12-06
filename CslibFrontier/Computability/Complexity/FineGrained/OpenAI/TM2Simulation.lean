@@ -98,27 +98,48 @@ open TM2.Stmt
 
 variable {M}
 
+/-- The head buffer of the local state. -/
+abbrev buf (v : Var M) : M.K → M.Γ := v.2.1
+/-- The scratch symbol of the local state. -/
+abbrev got (v : Var M) : Option M.Γ := v.2.2.1
+/-- The scratch bit of the local state. -/
+abbrev gotB (v : Var M) : Option Bool := v.2.2.2.1
+/-- The emptiness flags of the local state. -/
+abbrev flags (v : Var M) : Stk M → Bool := v.2.2.2.2.1
+/-- The answer bit of the local state. -/
+abbrev ans (v : Var M) : Bool := v.2.2.2.2.2
+/-- The components of the local state after the head buffer: scratch symbol, scratch bit, flags
+and answer. -/
+abbrev afterBuf (v : Var M) : Option M.Γ × Option Bool × (Stk M → Bool) × Bool := v.2.2
+/-- The written symbols of a source transition result. -/
+abbrev writes (o : M.Q × (M.K → M.Γ) × (M.K → HeadMove)) : M.K → M.Γ := o.2.1
+/-- The head moves of a source transition result. -/
+abbrev moves (o : M.Q × (M.K → M.Γ) × (M.K → HeadMove)) : M.K → HeadMove := o.2.2
+
+attribute [local simp] buf got gotB flags ans afterBuf writes moves
+
 /-- The result of one simulated multitape step, read from the internal state. -/
-def act (v : Var M) := M.code v.1 v.2.1
+def act (v : Var M) := M.code v.1 (buf v)
 
 /-- Record the symbol just read from a tape stack. -/
-def setGot (v : Var M) (o : Option M.Γ) : Var M := (v.1, v.2.1, o, v.2.2.2)
+def setGot (v : Var M) (o : Option M.Γ) : Var M := (v.1, buf v, o, gotB v, flags v, ans v)
 /-- Record the bit just read from a Boolean stack. -/
-def setGotB (v : Var M) (o : Option Bool) : Var M := (v.1, v.2.1, v.2.2.1, o, v.2.2.2.2)
+def setGotB (v : Var M) (o : Option Bool) : Var M := (v.1, buf v, got v, o, flags v, ans v)
 /-- Store the symbol under head `k` in the read buffer. -/
-def setBuf (v : Var M) (k : M.K) (g : M.Γ) : Var M := (v.1, Function.update v.2.1 k g, v.2.2)
+def setBuf (v : Var M) (k : M.K) (g : M.Γ) : Var M :=
+  (v.1, Function.update (buf v) k g, got v, gotB v, flags v, ans v)
 /-- Set the emptiness flag of stack `s`. -/
 def setFlag (v : Var M) (s : Stk M) (b : Bool) : Var M :=
-  (v.1, v.2.1, v.2.2.1, v.2.2.2.1, Function.update v.2.2.2.2.1 s b, v.2.2.2.2.2)
+  (v.1, buf v, got v, gotB v, Function.update (flags v) s b, ans v)
 /-- Record the answer bit. -/
-def setAns (v : Var M) (b : Bool) : Var M := (v.1, v.2.1, v.2.2.1, v.2.2.2.1, v.2.2.2.2.1, b)
+def setAns (v : Var M) (b : Bool) : Var M := (v.1, buf v, got v, gotB v, flags v, b)
 /-- Replace the simulated source state. -/
 def setQ (v : Var M) (q : M.Q) : Var M := (q, v.2)
 
 /-- Written symbol and head move for tape `k`, from the pending action. -/
-def wr (v : Var M) (k : M.K) : M.Γ := ((act v).map fun o => o.2.1 k).getD default
+def wr (v : Var M) (k : M.K) : M.Γ := ((act v).map fun o => writes o k).getD default
 /-- The move of head `k` in the source transition from the buffered symbols (stay if halted). -/
-def mv (v : Var M) (k : M.K) : HeadMove := ((act v).map fun o => o.2.2 k).getD .stay
+def mv (v : Var M) (k : M.K) : HeadMove := ((act v).map fun o => moves o k).getD .stay
 /-- The next source state from the buffered symbols (unchanged if halted). -/
 def nq (v : Var M) : M.Q := ((act v).map fun o => o.1).getD v.1
 
@@ -140,7 +161,7 @@ def stepTape (k : M.K) (s : Stm M) : Stm M :=
     (push (lft M k) (fun v => wr v k) s)
     (push (rgt M k) (fun v => wr v k) <|
       branch (fun v => isLeft (mv v k))
-        (pop (lft M k) setGot (push (rgt M k) (fun v => v.2.2.1.getD default) s))
+        (pop (lft M k) setGot (push (rgt M k) (fun v => (got v).getD default) s))
         s)
 
 /-- Apply the source transition to every tape in the list, one tape after another. -/
@@ -155,8 +176,8 @@ def flagAll : List (Stk M) → Stm M → Stm M
 
 /-- Pop from the first nonempty stack and loop; if all are empty, output the answer and halt. -/
 def popFirst : List (Stk M) → Stm M
-  | [] => push (out M) (fun v => v.2.2.2.2.2) (load (fun _ => var0 M) halt)
-  | t :: ts => branch (fun v => v.2.2.2.2.1 t) (pop t (fun v _ => v) (goto fun _ => 3)) (popFirst
+  | [] => push (out M) (fun v => (ans v)) (load (fun _ => var0 M) halt)
+  | t :: ts => branch (fun v => (flags v) t) (pop t (fun v _ => v) (goto fun _ => 3)) (popFirst
       ts)
 
 variable (M)
@@ -169,12 +190,12 @@ noncomputable def stks : List (Stk M) := (Finset.univ : Finset (Stk M)).toList
 /-- The program. -/
 noncomputable def prog : Lbl → Stm M
   | 0 => pop (inp M) setGotB <|
-      branch (fun v => v.2.2.2.1.isSome)
-        (push (lft M M.inputTape) (fun v => M.inputSymbol (v.2.2.2.1.getD false)) (goto fun _ => 0))
+      branch (fun v => (gotB v).isSome)
+        (push (lft M M.inputTape) (fun v => M.inputSymbol ((gotB v).getD false)) (goto fun _ => 0))
         (goto fun _ => 1)
   | 1 => pop (lft M M.inputTape) setGot <|
-      branch (fun v => v.2.2.1.isSome)
-        (push (rgt M M.inputTape) (fun v => v.2.2.1.getD default) (goto fun _ => 1))
+      branch (fun v => (got v).isSome)
+        (push (rgt M M.inputTape) (fun v => (got v).getD default) (goto fun _ => 1))
         (goto fun _ => 2)
   | 2 => readAll (tapes M) <|
       branch (fun v => (act v).isSome)
@@ -224,13 +245,13 @@ theorem readBuf_fst (S : Stks (M := M)) (ks : List M.K) (v : Var M) : (readBuf S
   | cons k ks ih => simp only [readBuf]; rw [ih]; rfl
 
 theorem readBuf_rest (S : Stks (M := M)) (ks : List M.K) (v : Var M) :
-    (readBuf S ks v).2.2 = v.2.2 := by
+    afterBuf (readBuf S ks v) = afterBuf v := by
   induction ks generalizing v with
   | nil => rfl
   | cons k ks ih => simp only [readBuf]; rw [ih]; rfl
 
 theorem readBuf_buf (S : Stks (M := M)) (ks : List M.K) (v : Var M) (k : M.K) :
-    (readBuf S ks v).2.1 k = if k ∈ ks then hd S k else v.2.1 k := by
+    buf (readBuf S ks v) k = if k ∈ ks then hd S k else (buf v) k := by
   induction ks generalizing v with
   | nil => simp [readBuf]
   | cons j ks ih =>
@@ -263,7 +284,7 @@ def tapeUpd (v : Var M) (k : M.K) (S : Stks (M := M)) : Stks (M := M) :=
 theorem lft_ne_rgt (k j : M.K) : lft M k ≠ rgt M j := by simp
 
 theorem stepAux_stepTape (k : M.K) (s : Stm M) (v : Var M) (S : Stks (M := M)) :
-    ∃ v' : Var M, v'.1 = v.1 ∧ v'.2.1 = v.2.1 ∧
+    ∃ v' : Var M, v'.1 = v.1 ∧ (buf v') = (buf v) ∧
       TM2.stepAux (stepTape k s) v S = TM2.stepAux s v' (tapeUpd v k S) := by
   unfold stepTape tapeUpd newL newR
   have hne : rgt M k ≠ lft M k := (lft_ne_rgt k k).symm
@@ -297,13 +318,13 @@ theorem stepAux_stepTape (k : M.K) (s : Stm M) (v : Var M) (S : Stks (M := M)) :
       · subst h2; simp [Function.update, h1]
       · simp [Function.update, h1, h2]
 
-theorem tapeUpd_congr {v w : Var M} (h1 : v.1 = w.1) (h2 : v.2.1 = w.2.1) :
+theorem tapeUpd_congr {v w : Var M} (h1 : v.1 = w.1) (h2 : (buf v) = (buf w)) :
     tapeUpd v = tapeUpd w := by
   funext k S
   simp only [tapeUpd, newL, newR, wr, mv, act, h1, h2]
 
 theorem stepAux_stepAll (ks : List M.K) (s : Stm M) (v : Var M) (S : Stks (M := M)) :
-    ∃ v' : Var M, v'.1 = v.1 ∧ v'.2.1 = v.2.1 ∧
+    ∃ v' : Var M, v'.1 = v.1 ∧ (buf v') = (buf v) ∧
       TM2.stepAux (stepAll ks s) v S = TM2.stepAux s v' (ks.foldl (fun S k => tapeUpd v k S) S)
           := by
   induction ks generalizing v S with
@@ -386,10 +407,10 @@ theorem head_rep {c : M.Cfg} {S : Stks (M := M)} (h : Rep c S) (k : M.K) :
 
 theorem tape_step {c : M.Cfg} {S : Stks (M := M)} (h : Rep c S) {v : Var M}
     {out : M.Q × (M.K → M.Γ) × (M.K → HeadMove)} (hout : act v = some out) (k : M.K) :
-    (out.2.2 k).apply ((c.tapes k).write (out.2.1 k)) =
+    (moves out k).apply ((c.tapes k).write (writes out k)) =
       Tape.mk₂ (newL v S k) (newR v S k) := by
-  have hw : wr v k = out.2.1 k := by simp [wr, hout]
-  have hm : mv v k = out.2.2 k := by simp [mv, hout]
+  have hw : wr v k = (writes out) k := by simp [wr, hout]
+  have hm : mv v k = moves out k := by simp [mv, hout]
   rw [h k, ← hw, ← hm]
   unfold newL newR
   generalize (S (lft M k) : List M.Γ) = L
@@ -418,7 +439,7 @@ theorem step2_some {c c' : M.Cfg} {v : Var M} {S : Stks (M := M)} (h : Rep c S) 
       v'.1 = c'.q ∧ Rep c' S' ∧ ∀ i, S' (.inl i) = S (.inl i) := by
   have hact := act_read h hq
   obtain ⟨out, hout, rfl⟩ : ∃ out, M.code c.q (fun k => (c.tapes k).head) = some out ∧
-      c' = multiTapeUpdate c out.1 out.2.1 out.2.2 := by
+      c' = multiTapeUpdate c out.1 (writes out) (moves out) := by
     simp only [FiniteMultiTapeMachine.step, multiTapeStep] at hc
     rcases e : M.code c.q (fun k => (c.tapes k).head) with _ | out
     · simp [e] at hc
@@ -437,7 +458,7 @@ theorem step2_some {c c' : M.Cfg} {v : Var M} {S : Stks (M := M)} (h : Rep c S) 
     simp [setQ, nq, this, hact', multiTapeUpdate]
   · intro k
     obtain ⟨A, B⟩ := hF.1 k (mem_tapes k)
-    change (out.2.2 k).apply ((c.tapes k).write (out.2.1 k)) = _
+    change (moves out k).apply ((c.tapes k).write (writes out k)) = _
     rw [tape_step h hact' k, A, B]
   · intro i
     exact hF.2 _ (fun k _ => ⟨by simp, by simp⟩)
@@ -445,7 +466,7 @@ theorem step2_some {c c' : M.Cfg} {v : Var M} {S : Stks (M := M)} (h : Rep c S) 
 theorem step2_none {c : M.Cfg} {v : Var M} {S : Stks (M := M)} (h : Rep c S) (hq : v.1 = c.q)
     (hc : M.step c = none) :
     ∃ v', TM2.step (prog M) (⟨some 2, v, S⟩ : TCfg (M := M)) = some ⟨some 3, v', S⟩ ∧
-      v'.2.2.2.2.2 = M.accept c.q := by
+      (ans v') = M.accept c.q := by
   have hact := act_read h hq
   have hnone : M.code c.q (fun k => (c.tapes k).head) = none := by
     simp only [FiniteMultiTapeMachine.step, multiTapeStep] at hc
@@ -567,7 +588,7 @@ theorem step2_some' {c c' : M.Cfg} {v : Var M} {S : Stks (M := M)} (h : Rep c S)
       tsz S' ≤ tsz S + 2 * Fintype.card M.K := by
   have hact := act_read h hq
   obtain ⟨out, hout, rfl⟩ : ∃ out, M.code c.q (fun k => (c.tapes k).head) = some out ∧
-      c' = multiTapeUpdate c out.1 out.2.1 out.2.2 := by
+      c' = multiTapeUpdate c out.1 (writes out) (moves out) := by
     simp only [FiniteMultiTapeMachine.step, multiTapeStep] at hc
     rcases e : M.code c.q (fun k => (c.tapes k).head) with _ | out
     · simp [e] at hc
@@ -586,7 +607,7 @@ theorem step2_some' {c c' : M.Cfg} {v : Var M} {S : Stks (M := M)} (h : Rep c S)
     simp [setQ, nq, this, hact', multiTapeUpdate]
   · intro k
     obtain ⟨A, B⟩ := hF.1 k (mem_tapes k)
-    change (out.2.2 k).apply ((c.tapes k).write (out.2.1 k)) = _
+    change (moves out k).apply ((c.tapes k).write (writes out k)) = _
     rw [tape_step h hact' k, A, B]
   · intro i
     exact hF.2 _ (fun k _ => ⟨by simp, by simp⟩)
@@ -615,7 +636,7 @@ theorem runSteps_succ (n : ℕ) (c : M.Cfg) :
 theorem sim_loop (k : ℕ) : ∀ (c c' : M.Cfg) (v : Var M) (S : Stks (M := M)), Rep c S → v.1 = c.q →
     runSteps M.step k (some c) = some c' → M.step c' = none →
     ∃ v' S', run (k + 1) (⟨some 2, v, S⟩ : TCfg (M := M)) = some ⟨some 3, v', S'⟩ ∧
-      v'.2.2.2.2.2 = M.accept c'.q ∧ (∀ i, S' (.inl i) = S (.inl i)) ∧
+      (ans v') = M.accept c'.q ∧ (∀ i, S' (.inl i) = S (.inl i)) ∧
       tsz S' ≤ tsz S + k * (2 * Fintype.card M.K) := by
   induction k with
   | zero =>
@@ -642,10 +663,6 @@ theorem sim_loop (k : ℕ) : ∀ (c c' : M.Cfg) (v : Var M) (S : Stks (M := M)),
 /-- Total length of all stacks. -/
 def sz (S : Stks (M := M)) : ℕ := ∑ s : Stk M, (S s).length
 
-/-- The emptiness flags of the local state. -/
-abbrev flags (v : Var M) := v.2.2.2.2.1
-/-- The answer bit of the local state. -/
-abbrev ans (v : Var M) := v.2.2.2.2.2
 
 theorem stepAux_flagAll (ts : List (Stk M)) (s : Stm M) (v : Var M) (S : Stks (M := M)) :
     ∃ v' : Var M, ans v' = ans v ∧ (∀ t ∈ ts, flags v' t = (S t).head?.isSome) ∧
