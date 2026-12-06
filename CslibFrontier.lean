@@ -147,6 +147,7 @@ public import CslibFrontier.Foundations.Data.BitString.DeltaMatroid.Operations
 public import CslibFrontier.Computability.Circuit.Arithmetic.Dictionary
 public import CslibFrontier.Foundations.Data.Finset.Quotient
 public import CslibFrontier.Logics.FirstOrder.Ordered.Basic
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.InputWindows
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.UCSymmetricAE
 public import CslibFrontier.GameTheory.LoadBalancing.IdlePadding
 public import CslibFrontier.DataStructure.ListUpdate.LowerBound
