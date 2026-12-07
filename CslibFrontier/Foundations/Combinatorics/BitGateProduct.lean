@@ -24,6 +24,7 @@ are the shape of the Beneš looping decomposition of a permutation of words
 
 * `Cslib.IsGateProduct`: a function is a product of gates on a list of target bits.
 * `Cslib.vShape`: the V-shaped target list `t₁ … t_{r-1} t_r t_{r-1} … t₁` of `t₁ … t_r`.
+* `Cslib.downSchedule`: `n` turns of the descending cycle of bits `n-1, …, 1, 0`.
 
 ## Main results
 
@@ -41,6 +42,7 @@ are the shape of the Beneš looping decomposition of a permutation of words
   `2n - 1` gates.
 * `Cslib.vShape_sublist_flatten_replicate`: `vShape ts` is a sublist of `ts.length` consecutive
   copies of `ts`, so a V shape fits in as many turns of `ts` as `ts` has entries.
+* `Cslib.length_downSchedule`: `downSchedule n` has `n ^ 2` entries.
 
 ## References
 
@@ -211,5 +213,14 @@ theorem vShape_sublist_flatten_replicate (ts : List (Fin n)) :
         exact ih.trans (List.Sublist.append (List.Sublist.refl r) h2)
       exact List.Sublist.cons_cons t
         (by simpa using h1.append (List.singleton_sublist.mpr List.mem_cons_self))
+
+/-- The gate schedule of the wrapped de Bruijn graph: `n` turns of the bits `n-1, …, 1, 0` in
+descending order. -/
+def downSchedule (n : ℕ) : List (Fin n) :=
+  (List.replicate n (List.finRange n).reverse).flatten
+
+/-- `downSchedule n` has `n ^ 2` entries. -/
+theorem length_downSchedule (n : ℕ) : (downSchedule n).length = n ^ 2 := by
+  simp [downSchedule, List.length_flatten, List.map_replicate, sq]
 
 end Cslib
