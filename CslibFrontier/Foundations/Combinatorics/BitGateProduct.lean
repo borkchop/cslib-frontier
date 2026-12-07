@@ -23,6 +23,7 @@ are the shape of the Beneš looping decomposition of a permutation of words
 ## Main definitions
 
 * `Cslib.IsGateProduct`: a function is a product of gates on a list of target bits.
+* `Cslib.vShape`: the V-shaped list of targets obtained from a list of bits.
 
 ## Main results
 
@@ -30,6 +31,9 @@ are the shape of the Beneš looping decomposition of a permutation of words
 * `Cslib.isBitGate_id`: the identity is a gate on every bit.
 * `Cslib.isBitGate_of_forall_ne`: a permutation of words that keeps every bit but `i` is a gate on
   bit `i`.
+* `Cslib.vShape`: the V-shaped target list `t₁ … t_{r-1} t_r t_{r-1} … t₁` of `t₁ … t_r`.
+* `Cslib.isGateProduct_vShape`: a permutation that keeps every bit outside a duplicate-free list
+  `ts` is a gate product on `vShape ts`.
 
 ## References
 
@@ -99,5 +103,43 @@ theorem IsGateProduct.append {ts us : List (Fin n)}
   | cons hH _ ih =>
     have h := IsGateProduct.cons hH ih
     exact h
+
+/-- The V-shaped target list of `t₁ … t_r`: `t₁ … t_{r-1} t_r t_{r-1} … t₁`, with `2r - 1`
+entries for `r ≥ 1`. -/
+def vShape : List (Fin n) → List (Fin n)
+  | [] => []
+  | [t] => [t]
+  | t :: s :: ts => t :: (vShape (s :: ts) ++ [t])
+
+/-- **The V-shaped decomposition** ([Benes1964]; [DeVosVanRentergem2008]). A permutation of words
+that keeps every bit outside the duplicate-free list `ts` is a product of single-target gates on
+the V-shaped list `vShape ts`. The proof peels off the outer gates with `exists_bitGate_split`,
+applies the induction hypothesis to the middle bijection, and ends with the permutation that moves
+only the innermost bit, which is one gate (`isBitGate_of_forall_ne`). -/
+theorem isGateProduct_vShape {ts : List (Fin n)} (hts : ts.Nodup)
+    (π : Equiv.Perm (Fin n → ZMod 2)) (hπ : ∀ j, j ∉ ts → ∀ w, π w j = w j) :
+    IsGateProduct (vShape ts) (π : (Fin n → ZMod 2) → Fin n → ZMod 2) := by
+  induction ts generalizing π with
+  | nil =>
+    have : (π : (Fin n → ZMod 2) → Fin n → ZMod 2) = id :=
+      funext fun w => funext fun j => hπ j (List.not_mem_nil) w
+    rw [this]
+    exact .nil
+  | cons t rest ih =>
+    rcases rest with _ | ⟨s, rest⟩
+    · exact .single (isBitGate_of_forall_ne π t fun j hj => hπ j (by simp [hj]))
+    · obtain ⟨A, B, C, hA, hC, hB, hBi, hBj, hABC⟩ := exists_bitGate_split π t
+      let B' : Equiv.Perm (Fin n → ZMod 2) := Equiv.ofBijective B hB
+      have hmid : IsGateProduct (vShape (s :: rest)) (B' : (Fin n → ZMod 2) → Fin n → ZMod 2) := by
+        refine ih (List.nodup_cons.mp hts).2 B' fun j hj w => ?_
+        by_cases hjt : j = t
+        · subst hjt
+          exact hBi w
+        · exact hBj j (hπ j (by simp [hjt, hj])) w
+      have hπeq : (π : (Fin n → ZMod 2) → Fin n → ZMod 2) = (A ∘ B') ∘ C :=
+        funext fun w => hABC w
+      rw [hπeq, vShape]
+      have h := IsGateProduct.cons hC ((hmid.append (IsGateProduct.single hA)))
+      exact h
 
 end Cslib
