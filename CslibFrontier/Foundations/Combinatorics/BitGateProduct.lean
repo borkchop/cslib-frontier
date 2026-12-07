@@ -39,6 +39,8 @@ are the shape of the Beneš looping decomposition of a permutation of words
 * `Cslib.isGateProduct_vShape_finRange`: every permutation of `n`-bit words is a product of gates
   on `vShape (List.finRange n).reverse`, that is on the bits `n-1, …, 1, 0, 1, …, n-1`, which are
   `2n - 1` gates.
+* `Cslib.vShape_sublist_flatten_replicate`: `vShape ts` is a sublist of `ts.length` consecutive
+  copies of `ts`, so a V shape fits in as many turns of `ts` as `ts` has entries.
 
 ## References
 
@@ -179,5 +181,35 @@ theorem isGateProduct_vShape_finRange (π : Equiv.Perm (Fin n → ZMod 2)) :
       (π : (Fin n → ZMod 2) → Fin n → ZMod 2) :=
   isGateProduct_vShape (List.nodup_reverse.mpr (List.nodup_finRange n)) π fun j hj _ =>
     absurd (by simp) hj
+
+private theorem flatten_replicate_sublist {α : Type*} {a b : List α} (h : a.Sublist b)
+    (k : ℕ) : (List.replicate k a).flatten.Sublist (List.replicate k b).flatten := by
+  induction k with
+  | zero => exact List.Sublist.slnil
+  | succ k ih => simpa [List.replicate_succ] using h.append ih
+
+/-- **A V shape fits in `r` turns.** `vShape ts` is a sublist of `ts.length` consecutive copies
+of `ts`: the first copy supplies the descent, and each later copy supplies one entry of the
+ascent. -/
+theorem vShape_sublist_flatten_replicate (ts : List (Fin n)) :
+    (vShape ts).Sublist (List.replicate ts.length ts).flatten := by
+  induction ts with
+  | nil => exact List.nil_sublist _
+  | cons t rest ih =>
+    rcases rest with _ | ⟨s, rest⟩
+    · simp [vShape]
+    · rw [vShape]
+      set r : List (Fin n) := s :: rest with hr
+      obtain ⟨m, hm⟩ : ∃ m, r.length = m + 1 := ⟨rest.length, rfl⟩
+      rw [hm] at ih
+      have hlen : (t :: r).length = m + 2 := by simp [hm]
+      rw [hlen, List.replicate_succ', List.replicate_succ, List.flatten_append, List.flatten_cons,
+        List.flatten_singleton, List.cons_append, List.cons_append]
+      have h1 : (vShape r).Sublist (r ++ (List.replicate m (t :: r)).flatten) := by
+        have h2 := flatten_replicate_sublist (List.sublist_cons_self t r) m
+        rw [List.replicate_succ, List.flatten_cons] at ih
+        exact ih.trans (List.Sublist.append (List.Sublist.refl r) h2)
+      exact List.Sublist.cons_cons t
+        (by simpa using h1.append (List.singleton_sublist.mpr List.mem_cons_self))
 
 end Cslib
