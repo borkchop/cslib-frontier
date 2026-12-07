@@ -43,6 +43,8 @@ are the shape of the Beneš looping decomposition of a permutation of words
 * `Cslib.vShape_sublist_flatten_replicate`: `vShape ts` is a sublist of `ts.length` consecutive
   copies of `ts`, so a V shape fits in as many turns of `ts` as `ts` has entries.
 * `Cslib.length_downSchedule`: `downSchedule n` has `n ^ 2` entries.
+* `Cslib.isGateProduct_downSchedule`: every permutation of `n`-bit words is a gate product on
+  `downSchedule n`.
 
 ## References
 
@@ -222,5 +224,15 @@ def downSchedule (n : ℕ) : List (Fin n) :=
 /-- `downSchedule n` has `n ^ 2` entries. -/
 theorem length_downSchedule (n : ℕ) : (downSchedule n).length = n ^ 2 := by
   simp [downSchedule, List.length_flatten, List.map_replicate, sq]
+
+/-- **Every permutation of `n`-bit words is a gate product on `n` turns of the descending
+cycle of bits** (`n ^ 2` gates, most of them identities). The V shape of
+`isGateProduct_vShape_finRange` fits in the schedule
+(`vShape_sublist_flatten_replicate`), and the gaps are filled with identity gates. -/
+theorem isGateProduct_downSchedule (π : Equiv.Perm (Fin n → ZMod 2)) :
+    IsGateProduct (downSchedule n) (π : (Fin n → ZMod 2) → Fin n → ZMod 2) := by
+  refine (isGateProduct_vShape_finRange π).of_sublist ?_
+  have h := vShape_sublist_flatten_replicate (List.finRange n).reverse
+  simpa [downSchedule] using h
 
 end Cslib
