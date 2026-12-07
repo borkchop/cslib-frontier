@@ -1,0 +1,72 @@
+/-
+Copyright (c) 2026 Daniel M. Borkhus. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Daniel M. Borkhus
+-/
+
+module
+-- upstream: local-only (tests)
+
+import CslibFrontier.Foundations.Combinatorics.BitGateProduct
+import Mathlib.Data.Fin.VecNotation
+
+/-! Checked clients for products of single-target bit gates and the V-shaped decomposition. -/
+
+set_option linter.privateModule false
+
+namespace CslibFrontierTests.Combinatorics.BitGateProduct
+
+open Cslib
+
+/-- The V shape of the bits `1, 0` is `1, 0, 1`, and of `2, 1, 0` it is `2, 1, 0, 1, 2`. -/
+example : vShape ([1, 0] : List (Fin 2)) = [1, 0, 1] := by decide
+
+example : vShape ([2, 1, 0] : List (Fin 3)) = [2, 1, 0, 1, 2] := by decide
+
+/-- The V shape of `n` targets has `2n - 1` entries. -/
+example : (vShape (List.finRange 4).reverse).length = 7 := by
+  rw [length_vShape]
+  simp
+
+/-- Exchange the two bits of a two-bit word. -/
+abbrev swapWords : Equiv.Perm (Fin 2 → ZMod 2) :=
+  Equiv.arrowCongr (Equiv.swap (0 : Fin 2) 1) (Equiv.refl (ZMod 2))
+
+/-- The exchange of two bits is a product of three gates, on bits `1`, `0`, `1`. -/
+example : ∃ F : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2, IsGateProduct [1, 0, 1] F ∧
+    ∀ w, swapWords w = F w := by
+  have h : vShape (List.finRange 2).reverse = [1, 0, 1] := by decide
+  refine ⟨swapWords, ?_, fun _ => rfl⟩
+  rw [← h]
+  exact isGateProduct_vShape_finRange swapWords
+
+/-- The exchange is not a single gate on bit `0`: it moves bit `1` too. This is why
+`isBitGate_of_forall_ne` needs its hypothesis. -/
+example : ¬ IsBitGate 0 (swapWords : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2) := by
+  rintro ⟨h, -, hG⟩
+  have h1 := congrFun (congrFun hG ![1, 0]) 1
+  rw [bitGate_apply_of_ne (by decide)] at h1
+  revert h1
+  decide
+
+/-- Gates on a single bit: the permutation that keeps bit `1` is a gate on bit `0`. -/
+example (π : Equiv.Perm (Fin 2 → ZMod 2)) (h : ∀ w, π w 1 = w 1) : IsBitGate 0 π :=
+  isBitGate_of_forall_ne π 0 fun j hj w => by
+    obtain rfl : j = 1 := by revert j; decide
+    exact h w
+
+/-- Identity gates fill the gaps: a product on `[1, 0, 1]` is also a product on
+`[1, 1, 0, 0, 1]`. -/
+example {G : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2} (hG : IsGateProduct [1, 0, 1] G) :
+    IsGateProduct [1, 1, 0, 0, 1] G :=
+  hG.of_sublist (by decide)
+
+/-- The identity is the empty product, and a product of two gates on the same bit stays a
+product. -/
+example : IsGateProduct ([] : List (Fin 2)) id := .nil
+
+example {G : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2} (hG : IsBitGate 0 G) :
+    IsGateProduct [0, 0] (G ∘ G) :=
+  (IsGateProduct.single hG).append (IsGateProduct.single hG)
+
+end CslibFrontierTests.Combinatorics.BitGateProduct
