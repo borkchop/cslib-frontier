@@ -23,7 +23,7 @@ are the shape of the Beneš looping decomposition of a permutation of words
 ## Main definitions
 
 * `Cslib.IsGateProduct`: a function is a product of gates on a list of target bits.
-* `Cslib.vShape`: the V-shaped list of targets obtained from a list of bits.
+* `Cslib.vShape`: the V-shaped target list `t₁ … t_{r-1} t_r t_{r-1} … t₁` of `t₁ … t_r`.
 
 ## Main results
 
@@ -31,9 +31,10 @@ are the shape of the Beneš looping decomposition of a permutation of words
 * `Cslib.isBitGate_id`: the identity is a gate on every bit.
 * `Cslib.isBitGate_of_forall_ne`: a permutation of words that keeps every bit but `i` is a gate on
   bit `i`.
-* `Cslib.vShape`: the V-shaped target list `t₁ … t_{r-1} t_r t_{r-1} … t₁` of `t₁ … t_r`.
 * `Cslib.isGateProduct_vShape`: a permutation that keeps every bit outside a duplicate-free list
   `ts` is a gate product on `vShape ts`.
+* `Cslib.IsGateProduct.of_sublist`: a gate product on `ts` is a gate product on every list that has
+  `ts` as a sublist, with identity gates in the gaps.
 
 ## References
 
@@ -141,5 +142,18 @@ theorem isGateProduct_vShape {ts : List (Fin n)} (hts : ts.Nodup)
       rw [hπeq, vShape]
       have h := IsGateProduct.cons hC ((hmid.append (IsGateProduct.single hA)))
       exact h
+
+/-- A gate product on `ts` is also one on any list `us` that contains `ts` as a sublist: the
+extra targets get identity gates. -/
+theorem IsGateProduct.of_sublist {ts us : List (Fin n)} (h : ts.Sublist us)
+    {G : (Fin n → ZMod 2) → Fin n → ZMod 2} (hG : IsGateProduct ts G) : IsGateProduct us G := by
+  induction h generalizing G with
+  | slnil => exact hG
+  | cons a _ ih =>
+    have h := IsGateProduct.cons (isBitGate_id a) (ih hG)
+    exact h
+  | cons_cons a _ ih =>
+    cases hG with
+    | cons hH hF => exact .cons hH (ih hF)
 
 end Cslib
