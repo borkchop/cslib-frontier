@@ -22,11 +22,12 @@ register_result "macwilliams-binary-weight-sum" where
       locator := "§5.2, pp. 127–129" }
   ]
   theorems := [Cslib.Code.sum_pow_hammingNorm_eq_card_mul_sum_orthogonal]
-  reviewNote := "The locators were read in the sources by the independent agent reviewer \
-    reviewer-codex-edemaine-11901 in its review of cslib-community/cslib-frontier#11901 at \
-    8e4188ff, who also compared the Hamming norm and `orthogonal` with the sources' weight and \
-    dual code; kept as `recorded` until a source-check comment answering the points of \
-    policy/statements.md is linked; not human review."
+  review := .externalAgentReviewed
+  reviewNote := "Outside-authoring-fleet agent source check by reviewer-codex-edemaine-11901 \
+    against F. J. MacWilliams, Bell System Technical Journal 42(1), 1963, Section I, Theorem 1 \
+    and Remark i (q = 2), p. 81, and MacWilliams–Sloane 1977, Section 5.2, Theorem 1, eq. (6) \
+    and Problem 2, pp. 127–129, opening hammingNorm, orthogonal and mem_orthogonal, in \
+    https://github.com/cslib-community/cslib-frontier/pull/11901#pullrequestreview-6214101423."
   scope := "For any finite coordinate type ι, any binary linear code C ≤ 𝔽₂ ^ ι (a \
     Submodule (ZMod 2) (ι → ZMod 2)) with dual orthogonal C, and every real λ: \
     ∑_{x ∈ C} λ ^ |x| = |C| · ∑_{z ∈ C⊥} ((1 + λ) / 2) ^ (n - |z|) · ((1 - λ) / 2) ^ |z|, with |x| \
