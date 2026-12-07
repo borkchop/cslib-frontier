@@ -36,6 +36,9 @@ are the shape of the Beneš looping decomposition of a permutation of words
 * `Cslib.IsGateProduct.of_sublist`: a gate product on `ts` is a gate product on every list that has
   `ts` as a sublist, with identity gates in the gaps.
 * `Cslib.length_vShape`: `vShape ts` has `2 * ts.length - 1` entries.
+* `Cslib.isGateProduct_vShape_finRange`: every permutation of `n`-bit words is a product of gates
+  on `vShape (List.finRange n).reverse`, that is on the bits `n-1, …, 1, 0, 1, …, n-1`, which are
+  `2n - 1` gates.
 
 ## References
 
@@ -167,5 +170,14 @@ theorem IsGateProduct.of_sublist {ts us : List (Fin n)} (h : ts.Sublist us)
   | cons_cons a _ ih =>
     cases hG with
     | cons hH hF => exact .cons hH (ih hF)
+
+/-- **Every permutation of `n`-bit words is a product of `2n - 1` single-target gates**, on the
+bits `n-1, …, 1, 0, 1, …, n-1` in that order ([Benes1964]; [DeVosVanRentergem2008]). This is
+`isGateProduct_vShape` for the list of all bits. -/
+theorem isGateProduct_vShape_finRange (π : Equiv.Perm (Fin n → ZMod 2)) :
+    IsGateProduct (vShape (List.finRange n).reverse)
+      (π : (Fin n → ZMod 2) → Fin n → ZMod 2) :=
+  isGateProduct_vShape (List.nodup_reverse.mpr (List.nodup_finRange n)) π fun j hj _ =>
+    absurd (by simp) hj
 
 end Cslib
