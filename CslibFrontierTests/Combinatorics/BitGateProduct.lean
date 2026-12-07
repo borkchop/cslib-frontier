@@ -69,4 +69,21 @@ example {G : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2} (hG : IsBitGate 0 G) :
     IsGateProduct [0, 0] (G ∘ G) :=
   (IsGateProduct.single hG).append (IsGateProduct.single hG)
 
+/-- The schedule of `n` turns of the descending bits: for two bits it is `1, 0, 1, 0`, and for
+three bits `2, 1, 0, 2, 1, 0, 2, 1, 0`. -/
+example : downSchedule 2 = [1, 0, 1, 0] := by decide
+
+example : downSchedule 3 = [2, 1, 0, 2, 1, 0, 2, 1, 0] := by decide
+
+example : (downSchedule 3).length = 9 := by
+  rw [length_downSchedule]
+  decide
+
+/-- The V shape `1, 0, 1` of two bits is a sublist of the two turns `1, 0, 1, 0`. -/
+example : (vShape ([1, 0] : List (Fin 2))).Sublist (downSchedule 2) := by decide
+
+/-- The exchange of two bits is a gate product on the schedule `1, 0, 1, 0`. -/
+example : IsGateProduct (downSchedule 2) (swapWords : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2) :=
+  isGateProduct_downSchedule swapWords
+
 end CslibFrontierTests.Combinatorics.BitGateProduct
