@@ -35,6 +35,7 @@ are the shape of the Beneš looping decomposition of a permutation of words
   `ts` is a gate product on `vShape ts`.
 * `Cslib.IsGateProduct.of_sublist`: a gate product on `ts` is a gate product on every list that has
   `ts` as a sublist, with identity gates in the gaps.
+* `Cslib.length_vShape`: `vShape ts` has `2 * ts.length - 1` entries.
 
 ## References
 
@@ -142,6 +143,17 @@ theorem isGateProduct_vShape {ts : List (Fin n)} (hts : ts.Nodup)
       rw [hπeq, vShape]
       have h := IsGateProduct.cons hC ((hmid.append (IsGateProduct.single hA)))
       exact h
+
+/-- The V shape of `r ≥ 1` targets has `2r - 1` entries. -/
+theorem length_vShape (ts : List (Fin n)) : (vShape ts).length = 2 * ts.length - 1 := by
+  induction ts with
+  | nil => rfl
+  | cons t rest ih =>
+    rcases rest with _ | ⟨s, rest⟩
+    · rfl
+    · rw [vShape]
+      simp only [List.length_cons, List.length_append, List.length_nil] at ih ⊢
+      omega
 
 /-- A gate product on `ts` is also one on any list `us` that contains `ts` as a sublist: the
 extra targets get identity gates. -/
