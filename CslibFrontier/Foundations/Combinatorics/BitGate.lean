@@ -261,14 +261,13 @@ theorem exists_bitGate_split (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
   -- Controls of the two gates.
   let hC : (Fin n → ZMod 2) → ZMod 2 := fun w => w i + c w
   let hA : (Fin n → ZMod 2) → ZMod 2 := fun y => y i + c (π.symm y)
-  have hflip_i : ∀ w, flipBit i w i = w i + 1 := fun w => by simp [flipBit]
   have hCinv : ∀ w, hC (flipBit i w) = hC w := fun w => by
     have h := ZMod.two_eq_add_one_of_ne (hin w)
-    simp only [hC, hflip_i, h]
+    simp only [hC, flipBit_apply_self, h]
     linear_combination CharTwo.add_self_eq_zero (1 : ZMod 2)
   have hAinv : ∀ y, hA (flipBit i y) = hA y := fun y => by
     have h := ZMod.two_eq_add_one_of_ne (Equiv.apply_symm_apply π y ▸ hout (π.symm y))
-    simp only [hA, hflip_i, h]
+    simp only [hA, flipBit_apply_self, h]
     linear_combination CharTwo.add_self_eq_zero (1 : ZMod 2)
   let A := bitGate i hA
   let C := bitGate i hC
