@@ -177,9 +177,10 @@ theorem IsGateProduct.of_sublist {ts us : List (Fin n)} (h : ts.Sublist us)
     cases hG with
     | cons hH hF => exact .cons hH (ih hF)
 
-/-- **Every permutation of `n`-bit words is a product of `2n - 1` single-target gates**, on the
-bits `n-1, …, 1, 0, 1, …, n-1` in that order ([Benes1964]; [DeVosVanRentergem2008]). This is
-`isGateProduct_vShape` for the list of all bits. -/
+/-- **Every permutation of `n`-bit words is a gate product on `2n - 1` gates for `n ≥ 1` and on
+zero gates at `n = 0`**, on the bits `n-1, …, 1, 0, 1, …, n-1` in that order
+([Benes1964]; [DeVosVanRentergem2008]). This is `isGateProduct_vShape` for the list of all bits.
+-/
 theorem isGateProduct_vShape_finRange (π : Equiv.Perm (Fin n → ZMod 2)) :
     IsGateProduct (vShape (List.finRange n).reverse)
       (π : (Fin n → ZMod 2) → Fin n → ZMod 2) :=
