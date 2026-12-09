@@ -376,6 +376,62 @@ theorem wrappedDeBruijnRead_pow_last_eq_downSchedule (k i : ℕ) (hi : i < (k + 
   rw [val_wrappedDeBruijnRead_pow_last, getElem_downSchedule (Nat.succ_pos k) hi]
   simp
 
+/-- Word obtained by `t` de Bruijn steps whose edge bit at step `s` is `dir s` of the current
+word. -/
+def wrappedDeBruijnWordRoute {k : ℕ} (dir : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2)
+    (w : Fin (k + 1) → ZMod 2) : ℕ → (Fin (k + 1) → ZMod 2)
+  | 0 => w
+  | t + 1 =>
+    wrappedDeBruijnWordStep (dir t (wrappedDeBruijnWordRoute dir w t))
+      (wrappedDeBruijnWordRoute dir w t)
+
+/-- Gates `bitGate ((read ^ s) (Fin.last k)) (η s)` for `s < t`, the first gate acting first. -/
+def wrappedDeBruijnPrefixGates {k : ℕ} (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) :
+    ℕ → (Fin (k + 1) → ZMod 2) → Fin (k + 1) → ZMod 2
+  | 0 => id
+  | s + 1 =>
+    bitGate ((wrappedDeBruijnRead k ^ s) (Fin.last k)) (η s) ∘ wrappedDeBruijnPrefixGates η s
+
+/-- A last-bit gate whose control is `η` pulled back along `read ^ s` is the rotation of the
+abstract gate on `(read ^ s) (Fin.last k)`. -/
+theorem bitGate_last_eq_read_conjugate {k s : ℕ} (η : (Fin (k + 1) → ZMod 2) → ZMod 2)
+    (w : Fin (k + 1) → ZMod 2) :
+    bitGate (Fin.last k) (fun u => η (wordPerm (wrappedDeBruijnRead k ^ s).symm u))
+        (wordPerm (wrappedDeBruijnRead k ^ s) w) =
+      wordPerm (wrappedDeBruijnRead k ^ s)
+        (bitGate ((wrappedDeBruijnRead k ^ s) (Fin.last k)) η w) := by
+  let σ := wrappedDeBruijnRead k ^ s
+  let hfun : (Fin (k + 1) → ZMod 2) → ZMod 2 := fun u => η (wordPerm σ.symm u)
+  have hleft : σ * σ.symm = (1 : Equiv.Perm (Fin (k + 1))) := by
+    ext j
+    simp [Equiv.Perm.mul_apply]
+  have hright : σ.symm * σ = (1 : Equiv.Perm (Fin (k + 1))) := by
+    ext j
+    simp [Equiv.Perm.mul_apply]
+  have hconj := conjugate_bitGate_read (k := k) s hfun w
+  have hctrl : (fun v => hfun (wordPerm σ v)) = η := by
+    funext v
+    simp [hfun, wordPerm_mul, hleft, wordPerm_one]
+  have hpush := congrArg (wordPerm σ) hconj
+  rw [wordPerm_mul, hright, wordPerm_one, hctrl] at hpush
+  simpa [hfun, σ] using hpush
+
+/-- After `t` steps with physical control `η s ∘ wordPerm (read ^ s)⁻¹`, the word is
+`read ^ t` applied after the abstract gate product. -/
+theorem wrappedDeBruijnWordRoute_eq_rot_prefix {k : ℕ}
+    (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) (t : ℕ) (w : Fin (k + 1) → ZMod 2) :
+    wrappedDeBruijnWordRoute (fun s u => η s (wordPerm (wrappedDeBruijnRead k ^ s).symm u)) w t =
+      wordPerm (wrappedDeBruijnRead k ^ t) (wrappedDeBruijnPrefixGates η t w) := by
+  induction t generalizing w with
+  | zero => simp [wrappedDeBruijnWordRoute, wrappedDeBruijnPrefixGates, wordPerm_one]
+  | succ t ih =>
+    rw [wrappedDeBruijnWordRoute, ih]
+    have hstep := wrappedDeBruijnWordStep_eq_rot_bitGate
+      (fun u => η t (wordPerm (wrappedDeBruijnRead k ^ t).symm u))
+      (wordPerm (wrappedDeBruijnRead k ^ t) (wrappedDeBruijnPrefixGates η t w))
+    rw [hstep, bitGate_last_eq_read_conjugate, wrappedDeBruijnWordRot, wordPerm_mul, pow_succ]
+    rfl
+
 /-! ### Width one: one graph step is a single-target gate -/
 
 private theorem wrappedDeBruijnWordStep_eq_bitGate_width_one (h : (Fin 1 → ZMod 2) → ZMod 2)
