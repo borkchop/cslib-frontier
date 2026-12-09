@@ -266,6 +266,28 @@ theorem wrappedDeBruijnWordStep_eq_rot_bitGate {k : ℕ}
     simp [wrappedDeBruijnWordStep, wrappedDeBruijnWordRot, wordPerm, bitGate, Function.update,
       wrappedDeBruijnRead_apply, Fin.cases_succ, hsub]
 
+/-- Conjugating a bit gate by a position permutation moves the target bit. -/
+theorem conjugate_bitGate_wordPerm {k : ℕ} (σ : Equiv.Perm (Fin (k + 1))) (i : Fin (k + 1))
+    (h : (Fin (k + 1) → ZMod 2) → ZMod 2) (w : Fin (k + 1) → ZMod 2) :
+    wordPerm σ.symm (bitGate i h (wordPerm σ w)) =
+      bitGate (σ i) (fun v => h (wordPerm σ v)) w := by
+  funext j
+  by_cases hj : j = σ i
+  · simp [wordPerm, bitGate, Function.update, hj, Equiv.symm_apply_apply]
+  · have hne : σ.symm j ≠ i := by
+      intro hσ
+      exact hj (by rw [← Equiv.apply_symm_apply σ j, hσ])
+    simp [wordPerm, bitGate, Function.update, hj, hne]
+
+/-- `s` forward reads conjugate a last-bit gate onto `(read ^ s) (Fin.last k)`. -/
+theorem conjugate_bitGate_read {k : ℕ} (s : ℕ) (h : (Fin (k + 1) → ZMod 2) → ZMod 2)
+    (w : Fin (k + 1) → ZMod 2) :
+    wordPerm (wrappedDeBruijnRead k ^ s).symm
+        (bitGate (Fin.last k) h (wordPerm (wrappedDeBruijnRead k ^ s) w)) =
+      bitGate ((wrappedDeBruijnRead k ^ s) (Fin.last k))
+        (fun v => h (wordPerm (wrappedDeBruijnRead k ^ s) v)) w :=
+  conjugate_bitGate_wordPerm (wrappedDeBruijnRead k ^ s) (Fin.last k) h w
+
 /-! ### Width one: one graph step is a single-target gate -/
 
 private theorem wrappedDeBruijnWordStep_eq_bitGate_width_one (h : (Fin 1 → ZMod 2) → ZMod 2)
