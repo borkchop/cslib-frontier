@@ -38,8 +38,8 @@ are the shape of the Beneš looping decomposition of a permutation of words
   `ts` as a sublist, with identity gates in the gaps.
 * `Cslib.length_vShape`: `vShape ts` has `2 * ts.length - 1` entries.
 * `Cslib.isGateProduct_vShape_finRange`: every permutation of `n`-bit words is a product of gates
-  on `vShape (List.finRange n).reverse`, that is on the bits `n-1, …, 1, 0, 1, …, n-1`, which are
-  `2n - 1` gates.
+  on `vShape (List.finRange n).reverse`, that is on the bits `n-1, …, 1, 0, 1, …, n-1`. The V shape
+  has `2n - 1` slots for `n ≥ 1`, and zero slots at `n = 0`.
 * `Cslib.vShape_sublist_flatten_replicate`: `vShape ts` is a sublist of `ts.length` consecutive
   copies of `ts`, so a V shape fits in as many turns of `ts` as `ts` has entries.
 * `Cslib.length_downSchedule`: `downSchedule n` has `n ^ 2` entries.
@@ -216,8 +216,8 @@ theorem vShape_sublist_flatten_replicate (ts : List (Fin n)) :
       exact List.Sublist.cons_cons t
         (by simpa using h1.append (List.singleton_sublist.mpr List.mem_cons_self))
 
-/-- The gate schedule of the wrapped de Bruijn graph: `n` turns of the bits `n-1, …, 1, 0` in
-descending order. -/
+/-- The descending schedule, intended for the wrapped de Bruijn routing step that #8457 still
+tracks: `n` turns of the bits `n-1, …, 1, 0` in descending order. -/
 def downSchedule (n : ℕ) : List (Fin n) :=
   (List.replicate n (List.finRange n).reverse).flatten
 
@@ -226,9 +226,12 @@ theorem length_downSchedule (n : ℕ) : (downSchedule n).length = n ^ 2 := by
   simp [downSchedule, List.length_flatten, List.map_replicate, sq]
 
 /-- **Every permutation of `n`-bit words is a gate product on `n` turns of the descending
-cycle of bits** (`n ^ 2` gates, most of them identities). The V shape of
+cycle of bits**, the descending schedule intended for the wrapped de Bruijn routing step that
+#8457 still tracks. The schedule has `n ^ 2` slots. The V shape of
 `isGateProduct_vShape_finRange` fits in the schedule
-(`vShape_sublist_flatten_replicate`), and the gaps are filled with identity gates. -/
+(`vShape_sublist_flatten_replicate`), and the padding positions are filled with identity gates.
+The padding is not always a majority: at widths two and three it is one of four and four of nine
+slots. -/
 theorem isGateProduct_downSchedule (π : Equiv.Perm (Fin n → ZMod 2)) :
     IsGateProduct (downSchedule n) (π : (Fin n → ZMod 2) → Fin n → ZMod 2) := by
   refine (isGateProduct_vShape_finRange π).of_sublist ?_
