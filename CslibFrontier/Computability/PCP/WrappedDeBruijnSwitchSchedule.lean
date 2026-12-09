@@ -20,10 +20,11 @@ indexes those stages, packages per-stage switch settings on `WrappedDeBruijnVert
 defines the route that follows one setting per graph step. The schedule bit at a stage is the
 corresponding entry of `downSchedule (k + 1)`.
 
-For width one (`k = 0`) each graph step is a single-target bit gate on the word, and every
-permutation of one-bit words is realized by some switch schedule (`isGateProduct_downSchedule`).
-Permutation routing for `k ≥ 1` remains open: one `wrappedDeBruijnSuccessor` rotates the full
-word and does not match a single-target gate at every stage in general (#8457).
+Every permutation of `(k + 1)`-bit words is a product of gates on `downSchedule (k + 1)`
+(`isGateProduct_downSchedule`). Stage `s` of that product targets `(read ^ s) (Fin.last k)`,
+so the physical switch at that stage is the same gate pulled back along `read ^ s`. After
+`(k + 1) ^ 2` steps the outer read is the identity
+(`exists_wrappedDeBruijnSwitchSchedule_routing`). Width one is the one-step case.
 
 ## Main definitions
 
@@ -42,8 +43,9 @@ word and does not match a single-target gate at every stage in general (#8457).
   a fixed switch setting.
 * `Cslib.PCP.wrappedDeBruijnSuccessor_fst_eq_bitGate_width_one`: at width one, one step realizes
   a single-target gate.
-* `Cslib.PCP.exists_wrappedDeBruijnSwitchSchedule_routing_width_one`: width-one permutation
-  routing along the descending schedule.
+* `Cslib.PCP.exists_wrappedDeBruijnSwitchSchedule_routing`: every word permutation is a
+  scheduled route of length `(k + 1) ^ 2`.
+* `Cslib.PCP.exists_wrappedDeBruijnSwitchSchedule_routing_width_one`: the width-one case.
 * `Cslib.PCP.exists_wrappedDeBruijnWireColoring_of_schedule_routing_width_one`: wire coloring
   from width-one scheduled routing.
 
@@ -519,13 +521,134 @@ theorem wrappedDeBruijnScheduledRoute_fst_eq_perm_width_one {m : ℕ} {ι : Type
   dsimp [wrappedDeBruijnSwitchSchedule_of_downSchedule_width_one]
   exact wrappedDeBruijnScheduledRoute_fst_eq_bitGate_width_one hG sources.ℓ₀ (sources.src a).1
 
+/-- Gate product written by peeling the earliest gate, starting at read-power `start`. -/
+private def wrappedDeBruijnPrefixFront {k : ℕ}
+    (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) (start len : ℕ) :
+    (Fin (k + 1) → ZMod 2) → Fin (k + 1) → ZMod 2 :=
+  match len with
+  | 0 => id
+  | len + 1 =>
+    wrappedDeBruijnPrefixFront (fun i => η (i + 1)) (start + 1) len ∘
+      bitGate ((wrappedDeBruijnRead k ^ start) (Fin.last k)) (η 0)
+
+private theorem wrappedDeBruijnPrefixFront_succ_last {k : ℕ}
+    (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) (start t : ℕ) :
+    wrappedDeBruijnPrefixFront η start (t + 1) =
+      bitGate ((wrappedDeBruijnRead k ^ (start + t)) (Fin.last k)) (η t) ∘
+        wrappedDeBruijnPrefixFront η start t := by
+  induction t generalizing η start with
+  | zero => rfl
+  | succ t ih =>
+    rw [wrappedDeBruijnPrefixFront, ih, Function.comp_assoc]
+    conv_rhs => rw [wrappedDeBruijnPrefixFront]
+    have hidx : start + 1 + t = start + (t + 1) := by omega
+    simp [hidx]
+
+private theorem wrappedDeBruijnPrefixFront_eq_prefixGates {k : ℕ}
+    (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) (t : ℕ) :
+    wrappedDeBruijnPrefixFront η 0 t = wrappedDeBruijnPrefixGates η t := by
+  induction t with
+  | zero => rfl
+  | succ t ih =>
+    rw [wrappedDeBruijnPrefixGates, wrappedDeBruijnPrefixFront_succ_last, ih]
+    simp
+
+/-- A gate product whose `i`-th target is `(read ^ (start + i)) (Fin.last k)` is the
+front-peeled product of its controls. -/
+private theorem exists_prefixFront_of_isGateProduct {k : ℕ} {ts : List (Fin (k + 1))}
+    {F : (Fin (k + 1) → ZMod 2) → Fin (k + 1) → ZMod 2} (h : IsGateProduct ts F) (start : ℕ)
+    (halign : ∀ i (hi : i < ts.length),
+      ts[i] = (wrappedDeBruijnRead k ^ (start + i)) (Fin.last k)) :
+    ∃ η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2,
+      F = wrappedDeBruijnPrefixFront η start ts.length := by
+  induction h generalizing start with
+  | nil =>
+    exact ⟨fun _ => fun _ => 0, rfl⟩
+  | cons hG hF ih =>
+    rename_i t ts G F
+    have ht : t = (wrappedDeBruijnRead k ^ start) (Fin.last k) := by
+      have h0 := halign 0 (by simp)
+      simpa [List.getElem_cons_zero] using h0
+    have htail : ∀ i (hi : i < ts.length),
+        ts[i] = (wrappedDeBruijnRead k ^ (start + 1 + i)) (Fin.last k) := by
+      intro i hi
+      have hget := halign (i + 1) (by simp [hi])
+      have hidx : start + (i + 1) = start + 1 + i := by omega
+      simpa [List.getElem_cons_succ, hidx] using hget
+    subst ht
+    obtain ⟨ηtail, ih'⟩ := ih (start + 1) htail
+    let target := (wrappedDeBruijnRead k ^ start) (Fin.last k)
+    let η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2 := fun i =>
+      match i with
+      | 0 => bitGateControl target hG
+      | i + 1 => ηtail i
+    refine ⟨η, ?_⟩
+    have hη0 : η 0 = bitGateControl target hG := rfl
+    have hηs : (fun i => η (i + 1)) = ηtail := by
+      funext i
+      rfl
+    rw [bitGate_eq_of_isBitGate target hG, ih', ← hη0, ← hηs]
+    rfl
+
+private theorem wrappedDeBruijnSwitchStage_val_of_lt {k t : ℕ} (ht : t < (k + 1) ^ 2) :
+    (wrappedDeBruijnSwitchStage k t).val = t := by
+  simp [wrappedDeBruijnSwitchStage, Nat.min_eq_left (Nat.le_sub_one_of_lt ht)]
+
+private theorem scheduledRoute_fst_eq_wordRoute {k m : ℕ}
+    (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) (sched : WrappedDeBruijnSwitchSchedule k m)
+    (hdir : ∀ (s : WrappedDeBruijnSwitchLayer k) (v : WrappedDeBruijnVertex k m),
+      sched.dir s v = η s.val (wordPerm (wrappedDeBruijnRead k ^ s.val).symm v.1))
+    (v : WrappedDeBruijnVertex k m) (t : ℕ) (ht : t ≤ (k + 1) ^ 2) :
+    (wrappedDeBruijnScheduledRoute sched v t).1 =
+      wrappedDeBruijnWordRoute
+        (fun s u => η s (wordPerm (wrappedDeBruijnRead k ^ s).symm u)) v.1 t := by
+  induction t with
+  | zero => simp [wrappedDeBruijnScheduledRoute, wrappedDeBruijnWordRoute]
+  | succ t ih =>
+    have ht' : t ≤ (k + 1) ^ 2 := Nat.le_trans (Nat.le_succ t) ht
+    have hlt : t < (k + 1) ^ 2 := Nat.lt_of_lt_of_le (Nat.lt_succ_self t) ht
+    rw [wrappedDeBruijnScheduledRoute_succ, wrappedDeBruijnSuccessor, wrappedDeBruijnWordRoute,
+      hdir, wrappedDeBruijnSwitchStage_val_of_lt hlt, ih ht']
+
+/-- Every permutation of `(k + 1)`-bit words is the word component of a scheduled route of
+length `(k + 1) ^ 2` on the wrapped de Bruijn graph. -/
+theorem exists_wrappedDeBruijnSwitchSchedule_routing {k m : ℕ}
+    (π : Equiv.Perm (Fin (k + 1) → ZMod 2)) (v : WrappedDeBruijnVertex k m) :
+    ∃ sched : WrappedDeBruijnSwitchSchedule k m,
+      (wrappedDeBruijnScheduledRoute sched v ((k + 1) ^ 2)).1 = π v.1 := by
+  have h : IsGateProduct (downSchedule (k + 1)) (π : (Fin (k + 1) → ZMod 2) → _) :=
+    isGateProduct_downSchedule π
+  have halign : ∀ i (hi : i < (downSchedule (k + 1)).length),
+      (downSchedule (k + 1))[i] =
+        (wrappedDeBruijnRead k ^ (0 + i)) (Fin.last k) := by
+    intro i hi
+    have hi' : i < (k + 1) ^ 2 := by simpa [length_downSchedule] using hi
+    simpa [Nat.zero_add] using (wrappedDeBruijnRead_pow_last_eq_downSchedule k i hi').symm
+  obtain ⟨η, hfront⟩ := exists_prefixFront_of_isGateProduct h 0 halign
+  have hprod : (π : (Fin (k + 1) → ZMod 2) → Fin (k + 1) → ZMod 2) =
+      wrappedDeBruijnPrefixGates η (downSchedule (k + 1)).length := by
+    rw [hfront, wrappedDeBruijnPrefixFront_eq_prefixGates]
+  let sched : WrappedDeBruijnSwitchSchedule k m :=
+    { dir := fun stage vertex =>
+        η stage.val (wordPerm (wrappedDeBruijnRead k ^ stage.val).symm vertex.1) }
+  refine ⟨sched, ?_⟩
+  have hdir : ∀ (s : WrappedDeBruijnSwitchLayer k) (vertex : WrappedDeBruijnVertex k m),
+      sched.dir s vertex =
+        η s.val (wordPerm (wrappedDeBruijnRead k ^ s.val).symm vertex.1) := by
+    intro s vertex
+    rfl
+  rw [scheduledRoute_fst_eq_wordRoute η sched hdir v _ (le_refl _),
+    wrappedDeBruijnWordRoute_eq_rot_prefix, wrappedDeBruijnRead_pow_depth, wordPerm_one]
+  have hlen : (downSchedule (k + 1)).length = (k + 1) ^ 2 := length_downSchedule _
+  rw [← hlen]
+  exact (congrFun hprod v.1).symm
+
 /-- Every width-one permutation is one scheduled step from `downSchedule 1`. -/
 theorem exists_wrappedDeBruijnSwitchSchedule_routing_width_one {m : ℕ} {ι : Type*}
     (π : Equiv.Perm (Fin 1 → ZMod 2)) (sources : WrappedDeBruijnSources 0 m ι) (a : ι) :
     ∃ sched : WrappedDeBruijnSwitchSchedule 0 m,
-      (wrappedDeBruijnScheduledRoute sched (sources.src a) 1).1 = π (sources.src a).1 :=
-  ⟨wrappedDeBruijnSwitchSchedule_of_downSchedule_width_one m π,
-    wrappedDeBruijnScheduledRoute_fst_eq_perm_width_one π sources a⟩
+      (wrappedDeBruijnScheduledRoute sched (sources.src a) 1).1 = π (sources.src a).1 := by
+  simpa using exists_wrappedDeBruijnSwitchSchedule_routing π (sources.src a)
 
 /-- With no wires, every coloring satisfies the wire instance. -/
 theorem exists_wrappedDeBruijnWireColoring_of_schedule_routing_width_one {A : Type*}
