@@ -18,15 +18,16 @@ import Mathlib.Logic.Equiv.Fin.Rotate
 A descending gate schedule (`downSchedule (k + 1)`) writes every permutation of `(k + 1)`-bit
 words as `(k + 1) ^ 2` single-target gates (`isGateProduct_downSchedule`). One step of the wrapped
 de Bruijn graph rotates a word and adds the switch bit at the front, which is a last-bit gate
-pulled back along that rotation. Because a vertex carries its layer, the stage-`s` gate becomes a
-static switch setting `dir (w, ℓ₀ + s)`.
+pulled back along that rotation. Because a vertex carries its layer, the stage is the cyclic
+offset of that layer from the starting layer, computed in `Fin (m + 1)`. The route may wrap.
 
-If the route starts at layer `ℓ₀` with `ℓ₀ + (k + 1) ^ 2 ≤ m`, the `(k + 1) ^ 2` steps stay on
-distinct layers and do not wrap. One setting then sends every word `w` to `π w`, and the routes
-are injective at every intermediate step.
+`(k + 1) ^ 2 ≤ m + 1` is enough layers: the switch is read on the first `(k + 1) ^ 2` steps and
+not at the endpoint, and those steps stay at distinct offsets from the start. One setting then
+sends every word `w` to `π w` from any starting layer, and the routes are injective at every
+intermediate step.
 
 This is a step toward the routing in [BenSassonSudan2008], §5.2. Wire constraints and the circuit
-reduction are not proved here.
+reduction are not proved here (#8457).
 
 ## Main results
 
@@ -53,24 +54,19 @@ variable {k m : ℕ}
 private def wrappedDeBruijnRead (k : ℕ) : Equiv.Perm (Fin (k + 1)) :=
   (finRotate (k + 1)).symm
 
-private theorem finRotate_iterate_apply (k s : ℕ) (j : Fin (k + 1)) :
-    (finRotate (k + 1))^[s] j = j + Fin.ofNat (k + 1) s := by
-  induction s with
-  | zero => simp
-  | succ s ih =>
-    rw [Function.iterate_succ_apply', ih, finRotate_apply, add_assoc]
-    refine congrArg (fun x => j + x) ?_
-    apply Fin.ext
-    rw [Fin.val_add, Fin.val_one', Fin.val_ofNat, Fin.val_ofNat]
-    exact (Nat.add_mod s 1 (k + 1)).symm
-
 private theorem read_pow_apply (k s : ℕ) (j : Fin (k + 1)) :
     (wrappedDeBruijnRead k ^ s) j = j - Fin.ofNat (k + 1) s := by
-  rw [wrappedDeBruijnRead]
-  have hinv : (finRotate (k + 1)).symm = (finRotate (k + 1))⁻¹ := rfl
-  rw [hinv, inv_pow]
-  exact (Equiv.symm_apply_eq _).mpr <| by
-    rw [Equiv.Perm.coe_pow, finRotate_iterate_apply, sub_add_cancel]
+  induction s generalizing j with
+  | zero => simp
+  | succ s ih =>
+    rw [pow_succ, Equiv.Perm.mul_apply]
+    have hstep : wrappedDeBruijnRead k j = j - 1 := by
+      rw [wrappedDeBruijnRead, finRotate_symm_apply]
+    rw [hstep, ih, sub_sub]
+    refine congrArg (fun x => j - x) ?_
+    apply Fin.ext
+    rw [Fin.val_add, Fin.val_one', Fin.val_ofNat, Fin.val_ofNat, Nat.add_comm s 1]
+    exact (Nat.add_mod 1 s (k + 1)).symm
 
 /-- `(read ^ s)` sends `Fin.last` to the bit of value `k - s % (k + 1)`. -/
 private theorem val_read_pow_last (k s : ℕ) :
@@ -349,16 +345,13 @@ private theorem prefixGates_injective (η : ℕ → (Fin (k + 1) → ZMod 2) →
     exact (bitGate_injective (h t (Nat.lt_succ_self t))).comp
       (ih fun s hs => h s (Nat.lt_succ_of_lt hs))
 
-/-- Static switch setting that reads stage `s` off the layer `ℓ₀ + s`. -/
+/-- Static switch setting. The stage is the cyclic layer offset `v.2 - ℓ₀`. -/
 private def stageSwitch (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) (ℓ₀ : Fin (m + 1))
     (v : WrappedDeBruijnVertex k m) : ZMod 2 :=
-  if _h : (ℓ₀ : ℕ) ≤ (v.2 : ℕ) ∧ (v.2 : ℕ) - (ℓ₀ : ℕ) < (k + 1) ^ 2 then
-    pulled η ((v.2 : ℕ) - (ℓ₀ : ℕ)) v.1
-  else
-    0
+  pulled η ((v.2 - ℓ₀ : Fin (m + 1)) : ℕ) v.1
 
 private theorem route_word (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) (ℓ₀ : Fin (m + 1))
-    (hℓ : (ℓ₀ : ℕ) + (k + 1) ^ 2 ≤ m) (w : Fin (k + 1) → ZMod 2) (t : ℕ)
+    (hm : (k + 1) ^ 2 ≤ m + 1) (w : Fin (k + 1) → ZMod 2) (t : ℕ)
     (ht : t ≤ (k + 1) ^ 2) :
     (wrappedDeBruijnRoute (stageSwitch η ℓ₀) (w, ℓ₀) t).1 =
       wordRoute (pulled η) w t := by
@@ -366,44 +359,38 @@ private theorem route_word (η : ℕ → (Fin (k + 1) → ZMod 2) → ZMod 2) (�
   | zero => rfl
   | succ t ih =>
     have htle : t ≤ (k + 1) ^ 2 := Nat.le_of_lt (Nat.lt_of_lt_of_le (Nat.lt_succ_self t) ht)
-    rw [wordRoute, wrappedDeBruijnRoute, wrappedDeBruijnSuccessor, ih htle]
-    have hlayer : ((wrappedDeBruijnRoute (stageSwitch η ℓ₀) (w, ℓ₀) t).2 : ℕ) =
-        (ℓ₀ : ℕ) + t := by
-      rw [val_wrappedDeBruijnRoute_snd]
-      have hv2 : ((w, ℓ₀).2 : ℕ) = (ℓ₀ : ℕ) := rfl
-      rw [hv2]
-      exact Nat.mod_eq_of_lt (by omega)
-    have hv : (ℓ₀ : ℕ) ≤ ((wrappedDeBruijnRoute (stageSwitch η ℓ₀) (w, ℓ₀) t).2 : ℕ) ∧
-        ((wrappedDeBruijnRoute (stageSwitch η ℓ₀) (w, ℓ₀) t).2 : ℕ) - (ℓ₀ : ℕ) <
-          (k + 1) ^ 2 := by
-      rw [hlayer]
-      exact ⟨Nat.le_add_right _ _, by omega⟩
-    have hs : ((wrappedDeBruijnRoute (stageSwitch η ℓ₀) (w, ℓ₀) t).2 : ℕ) - (ℓ₀ : ℕ) = t := by
-      rw [hlayer]
-      omega
-    rw [stageSwitch, dite_eq_left hv, hs, ih htle]
+    have htlt : t < m + 1 := by omega
+    rw [wordRoute, wrappedDeBruijnRoute, wrappedDeBruijnSuccessor, ih htle, stageSwitch]
+    have hlayer : (wrappedDeBruijnRoute (stageSwitch η ℓ₀) (w, ℓ₀) t).2 =
+        ℓ₀ + Fin.ofNat (m + 1) t := by
+      apply Fin.ext
+      rw [val_wrappedDeBruijnRoute_snd, Fin.val_add, Fin.val_ofNat, Nat.mod_eq_of_lt htlt]
+    have hs : (((wrappedDeBruijnRoute (stageSwitch η ℓ₀) (w, ℓ₀) t).2 -
+        ℓ₀ : Fin (m + 1)) : ℕ) = t := by
+      rw [hlayer, add_sub_cancel_left, Fin.val_ofNat, Nat.mod_eq_of_lt htlt]
+    rw [hs, ih htle]
 
 /-- Every permutation of `(k + 1)`-bit words is realized by one static switch setting on the
-wrapped de Bruijn graph. Starting at layer `ℓ₀`, with `ℓ₀ + (k + 1) ^ 2 ≤ m` so the
-`(k + 1) ^ 2` steps stay on distinct layers and do not wrap, the setting sends every word `w`
-to `π w`. The same routes are injective at every step `s ≤ (k + 1) ^ 2`.
+wrapped de Bruijn graph. With `(k + 1) ^ 2 ≤ m + 1` layers, the stage at a vertex is the cyclic
+offset of its layer from `ℓ₀`, so the route may wrap. The setting sends every word `w` to `π w`
+in `(k + 1) ^ 2` steps, and the routes are injective at every step `s ≤ (k + 1) ^ 2`.
 
-The setting at layer `ℓ₀ + s` is the stage-`s` gate of a `downSchedule (k + 1)` factorization of
-`π`, pulled back along the de Bruijn rotation. This is a step toward the routing in
-[BenSassonSudan2008], §5.2; the wire constraints are not proved here. -/
+The switch at stage `s` is the stage-`s` gate of a `downSchedule (k + 1)` factorization of `π`,
+pulled back along the de Bruijn rotation. This is a step toward the routing in
+[BenSassonSudan2008], §5.2; the wire constraints are not proved here (#8457). -/
 theorem exists_wrappedDeBruijnRoute_perm (π : Equiv.Perm (Fin (k + 1) → ZMod 2))
-    (ℓ₀ : Fin (m + 1)) (hℓ : (ℓ₀ : ℕ) + (k + 1) ^ 2 ≤ m) :
+    (ℓ₀ : Fin (m + 1)) (hm : (k + 1) ^ 2 ≤ m + 1) :
     ∃ dir : WrappedDeBruijnVertex k m → ZMod 2,
       (∀ w, (wrappedDeBruijnRoute dir (w, ℓ₀) ((k + 1) ^ 2)).1 = π w) ∧
         ∀ s ≤ (k + 1) ^ 2, Function.Injective fun w => wrappedDeBruijnRoute dir (w, ℓ₀) s := by
   obtain ⟨η, hπ, hign⟩ := exists_factorization (k := k) π
   refine ⟨stageSwitch η ℓ₀, ?_, ?_⟩
   · intro w
-    rw [route_word η ℓ₀ hℓ w _ le_rfl, wordRoute_eq_rot_prefix, read_pow_depth, wordPerm_one]
+    rw [route_word η ℓ₀ hm w _ le_rfl, wordRoute_eq_rot_prefix, read_pow_depth, wordPerm_one]
     exact (congrFun hπ w).symm
   · intro s hs w w' h
-    have hw := route_word η ℓ₀ hℓ w s hs
-    have hw' := route_word η ℓ₀ hℓ w' s hs
+    have hw := route_word η ℓ₀ hm w s hs
+    have hw' := route_word η ℓ₀ hm w' s hs
     have hfst : wordRoute (pulled η) w s = wordRoute (pulled η) w' s := by
       rw [← hw, ← hw']
       exact congrArg Prod.fst h
