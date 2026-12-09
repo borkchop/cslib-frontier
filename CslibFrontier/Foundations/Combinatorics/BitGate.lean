@@ -12,6 +12,7 @@ public import Mathlib.Data.ZMod.Basic
 import CslibFrontier.Foundations.Data.ZMod.Two
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Combinatorics.Hall.Basic
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Single-target bit gates and the looping step
@@ -39,13 +40,10 @@ the wrapped de Bruijn graph, and routing every permutation remain open under #84
 * `Cslib.flipBit`: flip one bit of a word.
 * `Cslib.bitGate`: the single-target gate on bit `i` with a given control.
 * `Cslib.IsBitGate`: a map is a single-target gate on bit `i` whose control ignores bit `i`.
-* `Cslib.pairBase`: the name of the pair `{w, flipBit i w}`, the word with bit `i` cleared.
 
 ## Main results
 
 * `Cslib.bitGate_bitGate`: a gate whose control ignores its target bit is an involution.
-* `Cslib.eq_or_eq_flipBit_of_pairBase_eq`: words with the same pair name are equal or differ by
-  `flipBit i`.
 * `Cslib.exists_looping_coloring`: the looping two-coloring, from Hall's theorem.
 * `Cslib.exists_bitGate_split`: every permutation of words is a gate on bit `i`, then a bijection
   that keeps bit `i` and every bit the permutation keeps, then a gate on bit `i`.
@@ -116,21 +114,21 @@ theorem bitGate_bitGate {i : Fin n} {h : (Fin n → ZMod 2) → ZMod 2}
     CharTwo.add_self_eq_zero, add_zero, Function.update_eq_self]
 
 /-- The word `w` with bit `i` cleared: the name of the pair `{w, flipBit i w}`. -/
-def pairBase (i : Fin n) (w : Fin n → ZMod 2) : Fin n → ZMod 2 :=
+private def pairBase (i : Fin n) (w : Fin n → ZMod 2) : Fin n → ZMod 2 :=
   Function.update w i 0
 
 @[simp]
-theorem pairBase_flipBit (i : Fin n) (w : Fin n → ZMod 2) :
+private theorem pairBase_flipBit (i : Fin n) (w : Fin n → ZMod 2) :
     pairBase i (flipBit i w) = pairBase i w := by
   simp [pairBase, flipBit, Function.update_idem]
 
 @[simp]
-theorem pairBase_apply_self (i : Fin n) (w : Fin n → ZMod 2) : pairBase i w i = 0 :=
+private theorem pairBase_apply_self (i : Fin n) (w : Fin n → ZMod 2) : pairBase i w i = 0 :=
   Function.update_self _ _ _
 
 /-- Setting bit `i` of the pair name to `a` gives the member of the pair with bit `i` equal to
 `a`. -/
-theorem update_pairBase (i : Fin n) (w : Fin n → ZMod 2) (a : ZMod 2) :
+private theorem update_pairBase (i : Fin n) (w : Fin n → ZMod 2) (a : ZMod 2) :
     Function.update (pairBase i w) i a = Function.update w i a :=
   Function.update_idem _ _ _
 
@@ -139,7 +137,7 @@ private theorem pairBase_update (i : Fin n) (w : Fin n → ZMod 2) (a : ZMod 2) 
   Function.update_idem _ _ _
 
 /-- Words with the same pair name are equal or differ by flipping bit `i`. -/
-theorem eq_or_eq_flipBit_of_pairBase_eq {i : Fin n} {u v : Fin n → ZMod 2}
+private theorem eq_or_eq_flipBit_of_pairBase_eq {i : Fin n} {u v : Fin n → ZMod 2}
     (h : pairBase i u = pairBase i v) : u = v ∨ u = flipBit i v := by
   have hu : u = Function.update (pairBase i u) i (u i) := by
     rw [update_pairBase, Function.update_eq_self]

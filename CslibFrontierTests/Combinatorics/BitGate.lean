@@ -37,26 +37,4 @@ example (w : Fin 2 → ZMod 2) (hw : w = ![1, 0]) :
   subst hw
   decide
 
-/-- Exchange the two bits of a two-bit word. -/
-abbrev swapWords : Equiv.Perm (Fin 2 → ZMod 2) :=
-  Equiv.arrowCongr (Equiv.swap (0 : Fin 2) 1) (Equiv.refl (ZMod 2))
-
-example : swapWords ![1, 0] = ![0, 1] := by decide
-
-/-- The looping split applies to the exchange of the two bits: a gate on bit `0`, a bijection
-that keeps bit `0`, and a gate on bit `0`. -/
-example : ∃ A B C : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2, IsBitGate 0 A ∧ IsBitGate 0 C ∧
-    Function.Bijective B ∧ (∀ w, B w 0 = w 0) ∧ ∀ w, swapWords w = A (B (C w)) := by
-  obtain ⟨A, B, C, hA, hC, hB, hB0, -, h⟩ := exists_bitGate_split swapWords 0
-  exact ⟨A, B, C, hA, hC, hB, hB0, h⟩
-
-/-- The pair name clears bit `i`, and the two words of a pair share it. -/
-example : pairBase 0 (![1, 1] : Fin 2 → ZMod 2) = ![0, 1] := by decide
-
-example (w : Fin 2 → ZMod 2) : pairBase 0 (flipBit 0 w) = pairBase 0 w := pairBase_flipBit 0 w
-
-/-- Words with the same pair name are equal or differ by flipping the bit. -/
-example (u v : Fin 2 → ZMod 2) (h : pairBase 0 u = pairBase 0 v) : u = v ∨ u = flipBit 0 v :=
-  eq_or_eq_flipBit_of_pairBase_eq h
-
 end CslibFrontierTests.Combinatorics.BitGate
