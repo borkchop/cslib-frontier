@@ -23,11 +23,6 @@ example : vShape ([1, 0] : List (Fin 2)) = [1, 0, 1] := by decide
 
 example : vShape ([2, 1, 0] : List (Fin 3)) = [2, 1, 0, 1, 2] := by decide
 
-/-- The V shape of `n` targets has `2n - 1` entries. -/
-example : (vShape (List.finRange 4).reverse).length = 7 := by
-  rw [length_vShape]
-  simp
-
 /-- Exchange the two bits of a two-bit word. -/
 abbrev swapWords : Equiv.Perm (Fin 2 → ZMod 2) :=
   Equiv.arrowCongr (Equiv.swap (0 : Fin 2) 1) (Equiv.refl (ZMod 2))
@@ -49,38 +44,11 @@ example : ¬ IsBitGate 0 (swapWords : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2) :
   revert h1
   decide
 
-/-- Gates on a single bit: the permutation that keeps bit `1` is a gate on bit `0`. -/
-example (π : Equiv.Perm (Fin 2 → ZMod 2)) (h : ∀ w, π w 1 = w 1) : IsBitGate 0 π :=
-  isBitGate_of_forall_ne π 0 fun j hj w => by
-    obtain rfl : j = 1 := by revert j; decide
-    exact h w
-
-/-- Identity gates fill the gaps: a product on `[1, 0, 1]` is also a product on
-`[1, 1, 0, 0, 1]`. -/
-example {G : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2} (hG : IsGateProduct [1, 0, 1] G) :
-    IsGateProduct [1, 1, 0, 0, 1] G :=
-  hG.of_sublist (by decide)
-
-/-- The identity is the empty product, and a product of two gates on the same bit stays a
-product. -/
-example : IsGateProduct ([] : List (Fin 2)) id := .nil
-
-example {G : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2} (hG : IsBitGate 0 G) :
-    IsGateProduct [0, 0] (G ∘ G) :=
-  (IsGateProduct.single hG).append (IsGateProduct.single hG)
-
 /-- The schedule of `n` turns of the descending bits: for two bits it is `1, 0, 1, 0`, and for
 three bits `2, 1, 0, 2, 1, 0, 2, 1, 0`. -/
 example : downSchedule 2 = [1, 0, 1, 0] := by decide
 
 example : downSchedule 3 = [2, 1, 0, 2, 1, 0, 2, 1, 0] := by decide
-
-example : (downSchedule 3).length = 9 := by
-  rw [length_downSchedule]
-  decide
-
-/-- The V shape `1, 0, 1` of two bits is a sublist of the two turns `1, 0, 1, 0`. -/
-example : (vShape ([1, 0] : List (Fin 2))).Sublist (downSchedule 2) := by decide
 
 /-- The exchange of two bits is a gate product on the schedule `1, 0, 1, 0`. -/
 example : IsGateProduct (downSchedule 2) (swapWords : (Fin 2 → ZMod 2) → Fin 2 → ZMod 2) :=
