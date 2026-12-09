@@ -168,4 +168,104 @@ theorem val_wrappedDeBruijnScheduledRoute_snd (sched : WrappedDeBruijnSwitchSche
     simp only [wrappedDeBruijnSuccessor, Fin.val_add, ih, Fin.val_one']
     rw [Nat.add_mod_mod, Nat.add_mod, Nat.mod_mod, ← Nat.add_mod, Nat.add_assoc]
 
+/-! ### Width one: one graph step is a single-target gate -/
+
+private theorem wrappedDeBruijnWordStep_eq_bitGate_width_one (h : (Fin 1 → ZMod 2) → ZMod 2)
+    (w : Fin 1 → ZMod 2) :
+    wrappedDeBruijnWordStep (k := 0) (h w) w = bitGate 0 h w := by
+  funext i
+  fin_cases i
+  simp [wrappedDeBruijnWordStep, bitGate, Fin.cases_zero, Fin.last]
+
+/-- Control function for a single-target gate. -/
+noncomputable def bitGateControl {n : ℕ} (i : Fin n) {G : (Fin n → ZMod 2) → Fin n → ZMod 2}
+    (hG : IsBitGate i G) : (Fin n → ZMod 2) → ZMod 2 :=
+  Classical.choose hG
+
+theorem bitGate_eq_of_isBitGate {n : ℕ} (i : Fin n) {G : (Fin n → ZMod 2) → Fin n → ZMod 2}
+    (hG : IsBitGate i G) : G = bitGate i (bitGateControl i hG) := by
+  classical
+  funext w
+  dsimp [bitGateControl]
+  rcases Classical.choose_spec hG with ⟨_, hGeq⟩
+  exact congrArg (fun f => f w) hGeq
+
+theorem wrappedDeBruijnSuccessor_fst_eq_bitGate_width_one {m : ℕ}
+    {G : (Fin 1 → ZMod 2) → Fin 1 → ZMod 2} (hG : IsBitGate 0 G) (ℓ : Fin (m + 1))
+    (w : Fin 1 → ZMod 2) :
+    (wrappedDeBruijnSuccessor (bitGateControl 0 hG w) (wrappedDeBruijnWordAtLayer w ℓ)).1 =
+      G w := by
+  rcases Classical.choose_spec hG with ⟨_, hGeq⟩
+  dsimp [bitGateControl, wrappedDeBruijnSuccessor, wrappedDeBruijnWordAtLayer]
+  simpa [← hGeq] using wrappedDeBruijnWordStep_eq_bitGate_width_one (Classical.choose hG) w
+
+theorem IsBitGate_of_isGateProduct_singleton {n : ℕ} {t : Fin n}
+    {G : (Fin n → ZMod 2) → Fin n → ZMod 2} (h : IsGateProduct [t] G) : IsBitGate t G := by
+  cases h with
+  | cons hG hNil =>
+    cases hNil
+    exact hG
+
+/-- Switch direction at a vertex for a gate on bit `i`. -/
+noncomputable def wrappedDeBruijnDirOfBitGate {m : ℕ} {i : Fin 1}
+    {G : (Fin 1 → ZMod 2) → Fin 1 → ZMod 2} (hG : IsBitGate i G)
+    (v : WrappedDeBruijnVertex 0 m) : ZMod 2 :=
+  bitGateControl i hG v.1
+
+noncomputable def wrappedDeBruijnSwitchScheduleOfBitGate {m : ℕ}
+    {G : (Fin 1 → ZMod 2) → Fin 1 → ZMod 2} (hG : IsBitGate 0 G) :
+    WrappedDeBruijnSwitchSchedule 0 m where
+  dir := fun _ v => wrappedDeBruijnDirOfBitGate hG v
+
+theorem wrappedDeBruijnScheduledRoute_fst_eq_bitGate_width_one {m : ℕ}
+    {G : (Fin 1 → ZMod 2) → Fin 1 → ZMod 2} (hG : IsBitGate 0 G)
+    (ℓ : Fin (m + 1)) (w : Fin 1 → ZMod 2) :
+    (wrappedDeBruijnScheduledRoute (wrappedDeBruijnSwitchScheduleOfBitGate hG)
+      (wrappedDeBruijnWordAtLayer w ℓ) 1).1 = G w := by
+  rw [wrappedDeBruijnScheduledRoute_succ, wrappedDeBruijnSwitchScheduleOfBitGate]
+  exact wrappedDeBruijnSuccessor_fst_eq_bitGate_width_one hG ℓ w
+
+/-- Sources indexed by `ι`, all at layer `ℓ₀`, with injective words. -/
+structure WrappedDeBruijnSources (k m : ℕ) (ι : Type*) where
+  ℓ₀ : Fin (m + 1)
+  src : ι → WrappedDeBruijnVertex k m
+  hlayer : ∀ a, (src a).2 = ℓ₀
+  hinj : Function.Injective fun a => (src a).1
+
+noncomputable def wrappedDeBruijnSwitchSchedule_of_downSchedule_width_one (m : ℕ)
+    (π : Equiv.Perm (Fin 1 → ZMod 2)) : WrappedDeBruijnSwitchSchedule 0 m :=
+  let h : IsGateProduct (downSchedule 1) π := isGateProduct_downSchedule π
+  have hG : IsBitGate 0 (π : (Fin 1 → ZMod 2) → Fin 1 → ZMod 2) := by
+    simpa [downSchedule] using IsBitGate_of_isGateProduct_singleton h
+  wrappedDeBruijnSwitchScheduleOfBitGate hG
+
+theorem wrappedDeBruijnScheduledRoute_fst_eq_perm_width_one {m : ℕ} {ι : Type*}
+    (π : Equiv.Perm (Fin 1 → ZMod 2)) (sources : WrappedDeBruijnSources 0 m ι) (a : ι) :
+    (wrappedDeBruijnScheduledRoute (wrappedDeBruijnSwitchSchedule_of_downSchedule_width_one m π)
+      (sources.src a) 1).1 = π (sources.src a).1 := by
+  have hprod : IsGateProduct (downSchedule 1) π := by
+    simpa [downSchedule] using isGateProduct_downSchedule π
+  have hG : IsBitGate 0 (π : (Fin 1 → ZMod 2) → Fin 1 → ZMod 2) :=
+    IsBitGate_of_isGateProduct_singleton hprod
+  dsimp [wrappedDeBruijnSwitchSchedule_of_downSchedule_width_one]
+  exact wrappedDeBruijnScheduledRoute_fst_eq_bitGate_width_one hG sources.ℓ₀ (sources.src a).1
+
+/-- Every width-one permutation is one scheduled step from `downSchedule 1`. -/
+theorem exists_wrappedDeBruijnSwitchSchedule_routing_width_one {m : ℕ} {ι : Type*}
+    (π : Equiv.Perm (Fin 1 → ZMod 2)) (sources : WrappedDeBruijnSources 0 m ι) (a : ι) :
+    ∃ sched : WrappedDeBruijnSwitchSchedule 0 m,
+      (wrappedDeBruijnScheduledRoute sched (sources.src a) 1).1 = π (sources.src a).1 :=
+  ⟨wrappedDeBruijnSwitchSchedule_of_downSchedule_width_one m π,
+    wrappedDeBruijnScheduledRoute_fst_eq_perm_width_one π sources a⟩
+
+/-- With no wires, every coloring satisfies the wire instance. -/
+theorem exists_wrappedDeBruijnWireColoring_of_schedule_routing_width_one {A : Type*}
+    {m : ℕ} (val : WrappedDeBruijnVertex 0 m → A) :
+    ∃ color : WrappedDeBruijnVertex 0 m → A,
+      color = val ∧
+        ∀ v, (wrappedDeBruijnWireInstance A 0 m fun _ => none).Valid color v := by
+  refine ⟨val, rfl, ?_⟩
+  intro v
+  exact valid_wrappedDeBruijnWireInstance_iff.mpr fun d hd => absurd hd (by simp)
+
 end Cslib.PCP
