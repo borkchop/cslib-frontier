@@ -102,7 +102,7 @@ theorem isBitGate_of_forall_ne (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
   · funext j
     by_cases hj : j = i
     · subst hj
-      rw [bitGate_apply_self, ← add_assoc, CharTwo.add_self_eq_zero, zero_add]
+      exact (bitGate_apply_self_add j (fun v => π v j) w).symm
     · rw [bitGate_apply_of_ne hj, hπ j hj]
 
 /-- Gate products compose along concatenated target lists: `G` after `F`. -/
