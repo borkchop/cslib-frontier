@@ -11,7 +11,7 @@ public import CslibFrontier.Foundations.BooleanAnalysis.LowDegree
 public import Mathlib.LinearAlgebra.Basis.Defs
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Data.ZMod.Defs
-import CslibFrontier.Foundations.Data.BitString.ZModTwo
+import CslibFrontier.Foundations.Data.ZMod.Two
 
 /-!
 # A seeded low-degree test for OR modulo two
@@ -92,11 +92,11 @@ theorem orTest_emod_two_ne_zero_iff (b : Module.Basis κ (ZMod 2) F) (e : ι →
   have hcast : ((orTest b e A y : ℤ) : ZMod 2) = 1 - ∏ j, (1 - b.repr P j) := by
     simp only [orTest, Int.cast_sub, Int.cast_one, Int.cast_prod, hcoord]
   have hmod : orTest b e A y % 2 ≠ 0 ↔ ((orTest b e A y : ℤ) : ZMod 2) ≠ 0 := by
-    simp only [Ne, ZMod.intCast_zmod_eq_zero_iff_dvd, Int.dvd_iff_emod_eq_zero, Nat.cast_ofNat]
+    simp [ZMod.intCast_zmod_eq_zero_iff_dvd, Int.dvd_iff_emod_eq_zero]
   rw [hmod, hcast, Ne, sub_eq_zero, eq_comm]
   have hprod : ∏ j, (1 - b.repr P j) = 1 ↔ b.repr P = 0 := ⟨fun h => by
     ext j
-    refine (ZMod.two_eq_zero_or_one (b.repr P j)).resolve_right fun hj => ?_
+    refine (ZMod.eq_zero_or_one (b.repr P j)).resolve_right fun hj => ?_
     rw [Finset.prod_eq_zero (Finset.mem_univ j) (sub_eq_zero.mpr hj.symm)] at h
     exact absurd h (by decide), fun h => by simp [h]⟩
   rw [hprod, LinearEquiv.map_eq_zero_iff]

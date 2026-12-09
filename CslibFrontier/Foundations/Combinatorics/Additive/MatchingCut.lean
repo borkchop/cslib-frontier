@@ -14,7 +14,7 @@ public import Mathlib.Data.Sym.Sym2
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 
-import CslibFrontier.Foundations.Data.BitString.ZModTwo
+import CslibFrontier.Foundations.Data.ZMod.Two
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import Mathlib.Data.Finset.Sum
@@ -185,7 +185,7 @@ private lemma cut_partition_card_add {V : Type*} (S : Finset V) (f : V → ZMod 
     (S.filter (fun v => f v = 0)).card + (S.filter (fun v => f v = 1)).card = S.card := by
   have h : S.filter (fun v => f v = 1) = S.filter (fun v => ¬ f v = 0) := by
     refine Finset.filter_congr fun v _ => ?_
-    rcases ZMod.two_eq_zero_or_one (f v) with h0 | h1
+    rcases ZMod.eq_zero_or_one (f v) with h0 | h1
     · simp [h0]
     · simp [h1]
   rw [h]
@@ -241,7 +241,7 @@ private lemma monochromatic_matching_card_split {V : Type*} [DecidableEq V] (S :
       rcases Sym2.mem_iff.mp hw with rfl | rfl
       · exact hb
       · exact hfg.symm.trans hb
-    rcases ZMod.two_eq_zero_or_one (f u) with h0 | h1
+    rcases ZMod.eq_zero_or_one (f u) with h0 | h1
     · exact Or.inl ⟨huv, hside 0 h0⟩
     · exact Or.inr ⟨huv, hside 1 h1⟩
   rw [← Finset.card_union_of_disjoint hdisj, hunion]

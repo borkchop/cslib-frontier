@@ -9,7 +9,7 @@ module
 
 public import CslibFrontier.Init
 public import Mathlib.Data.ZMod.Basic
-import CslibFrontier.Foundations.Data.BitString.ZModTwo
+import CslibFrontier.Foundations.Data.ZMod.Two
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Combinatorics.Hall.Basic
 
@@ -81,6 +81,11 @@ def bitGate (i : Fin n) (h : (Fin n → ZMod 2) → ZMod 2) (w : Fin n → ZMod 
 def IsBitGate (i : Fin n) (G : (Fin n → ZMod 2) → Fin n → ZMod 2) : Prop :=
   ∃ h : (Fin n → ZMod 2) → ZMod 2, (∀ w, h (flipBit i w) = h w) ∧ G = bitGate i h
 
+/-- Two different elements of `ZMod 2` differ by `1`. -/
+private theorem zmod_two_eq_add_one_of_ne {x y : ZMod 2} (h : x ≠ y) : x = y + 1 := by
+  revert x y
+  decide
+
 @[simp]
 theorem flipBit_apply_self (i : Fin n) (w : Fin n → ZMod 2) : flipBit i w i = w i + 1 :=
   Function.update_self _ _ _
@@ -103,7 +108,7 @@ theorem bitGate_bitGate {i : Fin n} {h : (Fin n → ZMod 2) → ZMod 2}
     (hh : ∀ w, h (flipBit i w) = h w) (w : Fin n → ZMod 2) :
     bitGate i h (bitGate i h w) = w := by
   have hb : h (bitGate i h w) = h w := by
-    rcases ZMod.two_eq_zero_or_one (h w) with h0 | h1
+    rcases ZMod.eq_zero_or_one (h w) with h0 | h1
     · simp [bitGate, h0, Function.update_eq_self]
     · have : bitGate i h w = flipBit i w := by simp [bitGate, flipBit, h1]
       rw [this, hh]
@@ -142,7 +147,7 @@ theorem eq_or_eq_flipBit_of_pairBase_eq {i : Fin n} {u v : Fin n → ZMod 2}
   · left
     rw [hu, h, update_pairBase, hi, Function.update_eq_self]
   · right
-    rw [hu, h, update_pairBase, ZMod.two_eq_add_one_of_ne hi]
+    rw [hu, h, update_pairBase, zmod_two_eq_add_one_of_ne hi]
     rfl
 
 /-- The pair names are the words with bit `i` equal to `0`. -/
@@ -231,8 +236,8 @@ theorem exists_looping_coloring (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n)
     have hvw : v ≠ w := fun h => by
       have := congrFun (hπv.symm.trans (congrArg π h)) i
       rw [flipBit_apply_self] at this
-      exact ZMod.two_add_one_ne _ this
-    rcases ZMod.two_eq_zero_or_one (c w) with hw | hw
+      exact add_ne_left.mpr one_ne_zero this
+    rcases ZMod.eq_zero_or_one (c w) with hw | hw
     · refine fun h => hvw (key v w ?_ (h.trans hw) hw)
       rw [hπv]
       exact Subtype.ext (pairBase_flipBit i (π w))
@@ -262,11 +267,11 @@ theorem exists_bitGate_split (π : Equiv.Perm (Fin n → ZMod 2)) (i : Fin n) :
   let hC : (Fin n → ZMod 2) → ZMod 2 := fun w => w i + c w
   let hA : (Fin n → ZMod 2) → ZMod 2 := fun y => y i + c (π.symm y)
   have hCinv : ∀ w, hC (flipBit i w) = hC w := fun w => by
-    have h := ZMod.two_eq_add_one_of_ne (hin w)
+    have h := zmod_two_eq_add_one_of_ne (hin w)
     simp only [hC, flipBit_apply_self, h]
     linear_combination CharTwo.add_self_eq_zero (1 : ZMod 2)
   have hAinv : ∀ y, hA (flipBit i y) = hA y := fun y => by
-    have h := ZMod.two_eq_add_one_of_ne (Equiv.apply_symm_apply π y ▸ hout (π.symm y))
+    have h := zmod_two_eq_add_one_of_ne (Equiv.apply_symm_apply π y ▸ hout (π.symm y))
     simp only [hA, flipBit_apply_self, h]
     linear_combination CharTwo.add_self_eq_zero (1 : ZMod 2)
   let A := bitGate i hA
