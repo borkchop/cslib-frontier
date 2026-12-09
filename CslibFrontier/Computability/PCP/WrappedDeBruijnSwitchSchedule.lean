@@ -322,6 +322,60 @@ theorem val_wrappedDeBruijnRead_pow_last (k s : ℕ) :
           rw [Nat.add_mod, Nat.mod_eq_of_lt (Nat.succ_lt_succ hpos), Nat.mod_eq_of_lt hsum]
         rw [hj, Nat.sub_sub, hmod]
 
+private theorem getElem_finRange_reverse {n i : ℕ} (hi : i < n) :
+    ((List.finRange n).reverse)[i]'(by simpa using hi) =
+      ⟨n - 1 - i, by omega⟩ := by
+  rw [List.getElem_reverse]
+  simp [List.getElem_finRange]
+
+private theorem getElem_flatten_replicate {α : Type} (l : List α) (n i : ℕ) (hl : 0 < l.length)
+    (hi : i < ((List.replicate n l).flatten).length) :
+    ((List.replicate n l).flatten)[i] = l[i % l.length]'(Nat.mod_lt i hl) := by
+  induction n generalizing i with
+  | zero =>
+    simp at hi
+  | succ n ih =>
+    have hflat : (List.replicate (n + 1) l).flatten = l ++ (List.replicate n l).flatten := by
+      simp [List.replicate_succ, List.flatten_cons]
+    rw [List.getElem_of_eq hflat]
+    by_cases hlt : i < l.length
+    · rw [List.getElem_append_left hlt]
+      exact getElem_congr_idx (Nat.mod_eq_of_lt hlt).symm
+    · have hle : l.length ≤ i := Nat.le_of_not_lt hlt
+      rw [List.getElem_append_right hle]
+      have hi' : i - l.length < ((List.replicate n l).flatten).length := by
+        have hi'' : i < (l ++ (List.replicate n l).flatten).length := by simpa [hflat] using hi
+        rw [List.length_append] at hi''
+        omega
+      rw [ih (i - l.length) hi']
+      exact getElem_congr_idx (Nat.mod_eq_sub_mod hle).symm
+
+/-- Entry `i` of `downSchedule n` is bit `n - 1 - i % n`, one descending pass per block. -/
+theorem getElem_downSchedule {n i : ℕ} (hn : 0 < n) (hi : i < n ^ 2) :
+    (downSchedule n)[i]'(by simpa [length_downSchedule] using hi) =
+      ⟨n - 1 - i % n, by
+        have hmod : i % n < n := Nat.mod_lt i hn
+        omega⟩ := by
+  set block : List (Fin n) := (List.finRange n).reverse
+  have hl : 0 < block.length := by simpa [block] using hn
+  have hlen : block.length = n := by simp [block]
+  have hds : downSchedule n = (List.replicate n block).flatten := by simp [downSchedule, block]
+  rw [List.getElem_of_eq hds]
+  have hi' : i < ((List.replicate n block).flatten).length := by
+    rw [← hds, length_downSchedule]
+    exact hi
+  rw [getElem_flatten_replicate block n i hl hi']
+  have hidx : i % block.length = i % n := by simp [hlen]
+  rw [getElem_congr_idx hidx, getElem_finRange_reverse (Nat.mod_lt i hn)]
+
+/-- `(read ^ i) (Fin.last k)` is stage `i` of `downSchedule (k + 1)`. -/
+theorem wrappedDeBruijnRead_pow_last_eq_downSchedule (k i : ℕ) (hi : i < (k + 1) ^ 2) :
+    (wrappedDeBruijnRead k ^ i) (Fin.last k) =
+      (downSchedule (k + 1))[i]'(by simpa [length_downSchedule] using hi) := by
+  apply Fin.ext
+  rw [val_wrappedDeBruijnRead_pow_last, getElem_downSchedule (Nat.succ_pos k) hi]
+  simp
+
 /-! ### Width one: one graph step is a single-target gate -/
 
 private theorem wrappedDeBruijnWordStep_eq_bitGate_width_one (h : (Fin 1 → ZMod 2) → ZMod 2)
