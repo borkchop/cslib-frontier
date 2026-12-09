@@ -32,8 +32,8 @@ are the shape of the Beneš looping decomposition of a permutation of words
 * `Cslib.isBitGate_id`: the identity is a gate on every bit.
 * `Cslib.isBitGate_of_forall_ne`: a permutation of words that keeps every bit but `i` is a gate on
   bit `i`.
-* `Cslib.isGateProduct_vShape`: a permutation that keeps every bit outside a duplicate-free list
-  `ts` is a gate product on `vShape ts`.
+* `Cslib.isGateProduct_vShape`: a permutation that keeps every bit outside a list `ts` is a gate
+  product on `vShape ts`.
 * `Cslib.IsGateProduct.of_sublist`: a gate product on `ts` is a gate product on every list that has
   `ts` as a sublist, with identity gates in the gaps.
 * `Cslib.length_vShape`: `vShape ts` has `2 * ts.length - 1` entries.
@@ -123,11 +123,11 @@ def vShape : List (Fin n) → List (Fin n)
   | t :: s :: ts => t :: (vShape (s :: ts) ++ [t])
 
 /-- **The V-shaped decomposition** ([Benes1964]; [DeVosVanRentergem2008]). A permutation of words
-that keeps every bit outside the duplicate-free list `ts` is a product of single-target gates on
-the V-shaped list `vShape ts`. The proof peels off the outer gates with `exists_bitGate_split`,
-applies the induction hypothesis to the middle bijection, and ends with the permutation that moves
-only the innermost bit, which is one gate (`isBitGate_of_forall_ne`). -/
-theorem isGateProduct_vShape {ts : List (Fin n)} (hts : ts.Nodup)
+that keeps every bit outside the list `ts` is a product of single-target gates on the V-shaped
+list `vShape ts`. The proof peels off the outer gates with `exists_bitGate_split`, applies the
+induction hypothesis to the middle bijection, and ends with the permutation that moves only the
+innermost bit, which is one gate (`isBitGate_of_forall_ne`). -/
+theorem isGateProduct_vShape {ts : List (Fin n)}
     (π : Equiv.Perm (Fin n → ZMod 2)) (hπ : ∀ j, j ∉ ts → ∀ w, π w j = w j) :
     IsGateProduct (vShape ts) (π : (Fin n → ZMod 2) → Fin n → ZMod 2) := by
   induction ts generalizing π with
@@ -142,7 +142,7 @@ theorem isGateProduct_vShape {ts : List (Fin n)} (hts : ts.Nodup)
     · obtain ⟨A, B, C, hA, hC, hB, hBi, hBj, hABC⟩ := exists_bitGate_split π t
       let B' : Equiv.Perm (Fin n → ZMod 2) := Equiv.ofBijective B hB
       have hmid : IsGateProduct (vShape (s :: rest)) (B' : (Fin n → ZMod 2) → Fin n → ZMod 2) := by
-        refine ih (List.nodup_cons.mp hts).2 B' fun j hj w => ?_
+        refine ih B' fun j hj w => ?_
         by_cases hjt : j = t
         · subst hjt
           exact hBi w
@@ -183,8 +183,7 @@ bits `n-1, …, 1, 0, 1, …, n-1` in that order ([Benes1964]; [DeVosVanRenterge
 theorem isGateProduct_vShape_finRange (π : Equiv.Perm (Fin n → ZMod 2)) :
     IsGateProduct (vShape (List.finRange n).reverse)
       (π : (Fin n → ZMod 2) → Fin n → ZMod 2) :=
-  isGateProduct_vShape (List.nodup_reverse.mpr (List.nodup_finRange n)) π fun j hj _ =>
-    absurd (by simp) hj
+  isGateProduct_vShape π fun j hj _ => absurd (by simp) hj
 
 private theorem flatten_replicate_sublist {α : Type*} {a b : List α} (h : a.Sublist b)
     (k : ℕ) : (List.replicate k a).flatten.Sublist (List.replicate k b).flatten := by
