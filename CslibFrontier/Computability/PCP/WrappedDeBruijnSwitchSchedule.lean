@@ -222,6 +222,11 @@ theorem wrappedDeBruijnRead_pow_width (k : ℕ) :
   have hinv : (finRotate (k + 1)).symm = (finRotate (k + 1))⁻¹ := rfl
   rw [hinv, inv_pow, finRotate_pow_width, inv_one]
 
+/-- `(k + 1) ^ 2` reads return every bit to itself. -/
+theorem wrappedDeBruijnRead_pow_depth (k : ℕ) :
+    wrappedDeBruijnRead k ^ ((k + 1) ^ 2) = 1 := by
+  rw [sq, pow_mul, wrappedDeBruijnRead_pow_width, one_pow]
+
 /-- Act on a word by permuting positions (`wordPerm σ w j = w (σ j)`). -/
 def wordPerm {k : ℕ} (σ : Equiv.Perm (Fin (k + 1))) (w : Fin (k + 1) → ZMod 2) :
     Fin (k + 1) → ZMod 2 :=
