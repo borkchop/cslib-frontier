@@ -117,7 +117,7 @@ theorem IsGateProduct.append {ts us : List (Fin n)}
 
 /-- The V-shaped target list of `t₁ … t_r`: `t₁ … t_{r-1} t_r t_{r-1} … t₁`, with `2r - 1`
 entries for `r ≥ 1`. -/
-def vShape : List (Fin n) → List (Fin n)
+def vShape {α : Type*} : List α → List α
   | [] => []
   | [t] => [t]
   | t :: s :: ts => t :: (vShape (s :: ts) ++ [t])
@@ -154,7 +154,7 @@ theorem isGateProduct_vShape {ts : List (Fin n)}
       exact h
 
 /-- The V shape of `r ≥ 1` targets has `2r - 1` entries. -/
-theorem length_vShape (ts : List (Fin n)) : (vShape ts).length = 2 * ts.length - 1 := by
+theorem length_vShape {α : Type*} (ts : List α) : (vShape ts).length = 2 * ts.length - 1 := by
   induction ts with
   | nil => rfl
   | cons t rest ih =>
@@ -194,7 +194,7 @@ private theorem flatten_replicate_sublist {α : Type*} {a b : List α} (h : a.Su
 /-- **A V shape fits in `r` turns.** `vShape ts` is a sublist of `ts.length` consecutive copies
 of `ts`: the first copy supplies the descent, and each later copy supplies one entry of the
 ascent. -/
-theorem vShape_sublist_flatten_replicate (ts : List (Fin n)) :
+theorem vShape_sublist_flatten_replicate {α : Type*} (ts : List α) :
     (vShape ts).Sublist (List.replicate ts.length ts).flatten := by
   induction ts with
   | nil => exact List.nil_sublist _
@@ -202,7 +202,7 @@ theorem vShape_sublist_flatten_replicate (ts : List (Fin n)) :
     rcases rest with _ | ⟨s, rest⟩
     · simp [vShape]
     · rw [vShape]
-      set r : List (Fin n) := s :: rest with hr
+      set r : List α := s :: rest with hr
       obtain ⟨m, hm⟩ : ∃ m, r.length = m + 1 := ⟨rest.length, rfl⟩
       rw [hm] at ih
       have hlen : (t :: r).length = m + 2 := by simp [hm]
