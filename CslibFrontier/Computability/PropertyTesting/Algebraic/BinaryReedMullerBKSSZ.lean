@@ -22,9 +22,9 @@ public import Mathlib.InformationTheory.Hamming
 import CslibFrontier.Foundations.Analysis.BernoulliInequality
 import CslibFrontier.Foundations.BooleanAnalysis.Fourier
 import CslibFrontier.Foundations.BooleanAnalysis.Mobius
-import CslibFrontier.Foundations.Data.ZMod.Two
 import CslibFrontier.Foundations.Data.Code.Linear
 import CslibFrontier.Foundations.Data.Fintype.AgreeOn
+import CslibFrontier.Foundations.Data.ZMod.Two
 import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Algebra.MvPolynomial.CommRing
