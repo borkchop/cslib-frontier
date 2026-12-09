@@ -288,6 +288,40 @@ theorem conjugate_bitGate_read {k : ℕ} (s : ℕ) (h : (Fin (k + 1) → ZMod 2)
         (fun v => h (wordPerm (wrappedDeBruijnRead k ^ s) v)) w :=
   conjugate_bitGate_wordPerm (wrappedDeBruijnRead k ^ s) (Fin.last k) h w
 
+/-- `(read ^ s)` sends `Fin.last` to the bit of value `k - s % (k + 1)`. -/
+theorem val_wrappedDeBruijnRead_pow_last (k s : ℕ) :
+    ((wrappedDeBruijnRead k ^ s) (Fin.last k)).val = k - s % (k + 1) := by
+  induction s with
+  | zero => simp [Fin.val_last]
+  | succ s ih =>
+    rw [pow_succ', Equiv.Perm.mul_apply, wrappedDeBruijnRead_apply]
+    set j := (wrappedDeBruijnRead k ^ s) (Fin.last k)
+    have hj : j.val = k - s % (k + 1) := ih
+    have hlt : s % (k + 1) < k + 1 := Nat.mod_lt s (Nat.succ_pos k)
+    by_cases hz : j.val = 0
+    · have hr : s % (k + 1) = k := by
+        have hsub : k - s % (k + 1) = 0 := by rw [← hj, hz]
+        have hle : k ≤ s % (k + 1) := Nat.sub_eq_zero_iff_le.mp hsub
+        exact Nat.le_antisymm (Nat.le_of_lt_succ hlt) hle
+      have hmod : (s + 1) % (k + 1) = 0 := by
+        by_cases hk : k = 0
+        · simp [hk, Nat.mod_one]
+        · have h1 : 1 % (k + 1) = 1 :=
+            Nat.mod_eq_of_lt (Nat.succ_lt_succ (Nat.pos_of_ne_zero hk))
+          rw [Nat.add_mod, hr, h1, Nat.mod_self]
+      have hj0 : j = 0 := Fin.ext hz
+      simp [hj0, hmod]
+    · rw [Fin.coe_sub_one]
+      split_ifs with h0
+      · exact absurd (congrArg Fin.val h0) hz
+      · have hne : s % (k + 1) ≠ k := fun h => hz (by rw [hj, h, Nat.sub_self])
+        have hr : s % (k + 1) < k := Nat.lt_of_le_of_ne (Nat.le_of_lt_succ hlt) hne
+        have hmod : (s + 1) % (k + 1) = s % (k + 1) + 1 := by
+          have hsum : s % (k + 1) + 1 < k + 1 := Nat.succ_lt_succ hr
+          have hpos : 0 < k := Nat.lt_of_le_of_lt (Nat.zero_le (s % (k + 1))) hr
+          rw [Nat.add_mod, Nat.mod_eq_of_lt (Nat.succ_lt_succ hpos), Nat.mod_eq_of_lt hsum]
+        rw [hj, Nat.sub_sub, hmod]
+
 /-! ### Width one: one graph step is a single-target gate -/
 
 private theorem wrappedDeBruijnWordStep_eq_bitGate_width_one (h : (Fin 1 → ZMod 2) → ZMod 2)
