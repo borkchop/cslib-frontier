@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Computability.PCP.WrappedDeBruijnRouting
 public import CslibFrontier.Foundations.Combinatorics.BitGateProduct
+import Mathlib.Logic.Equiv.Fin.Rotate
 import Mathlib.Tactic.FinCases
 
 /-!
@@ -167,6 +168,85 @@ theorem val_wrappedDeBruijnScheduledRoute_snd (sched : WrappedDeBruijnSwitchSche
     rw [wrappedDeBruijnScheduledRoute_succ]
     simp only [wrappedDeBruijnSuccessor, Fin.val_add, ih, Fin.val_one']
     rw [Nat.add_mod_mod, Nat.add_mod, Nat.mod_mod, ← Nat.add_mod, Nat.add_assoc]
+
+/-! ### Cyclic read
+
+One `wrappedDeBruijnWordStep` reads bit `j` from index `j - 1` (and bit `0` from
+`Fin.last`). That index map is `(finRotate (k + 1)).symm`. -/
+
+/-- Index read by one de Bruijn word step: output `j` comes from `j - 1`. -/
+def wrappedDeBruijnRead (k : ℕ) : Equiv.Perm (Fin (k + 1)) :=
+  (finRotate (k + 1)).symm
+
+theorem wrappedDeBruijnRead_apply (k : ℕ) (j : Fin (k + 1)) :
+    wrappedDeBruijnRead k j = j - 1 := by
+  simp [wrappedDeBruijnRead, finRotate_symm_apply]
+
+theorem wrappedDeBruijnRead_inv_apply (k : ℕ) (j : Fin (k + 1)) :
+    (wrappedDeBruijnRead k).symm j = j + 1 := by
+  simp [wrappedDeBruijnRead, finRotate_apply]
+
+/-- Add `s` to a bit index, modulo `k + 1`. -/
+def wrappedDeBruijnIndexShift (k s : ℕ) (j : Fin (k + 1)) : Fin (k + 1) :=
+  ⟨(j.val + s) % (k + 1), Nat.mod_lt _ (Nat.succ_pos k)⟩
+
+private theorem add_mod_succ {n a : ℕ} : (a % n + 1) % n = (a + 1) % n := by
+  simp
+
+theorem finRotate_iterate_shift (k s : ℕ) (j : Fin (k + 1)) :
+    (finRotate (k + 1))^[s] j = wrappedDeBruijnIndexShift k s j := by
+  apply Fin.ext
+  induction s with
+  | zero =>
+    simp [wrappedDeBruijnIndexShift, Nat.mod_eq_of_lt j.isLt]
+  | succ s ih =>
+    by_cases hk : k = 0
+    · subst hk
+      simp [finRotate_one, wrappedDeBruijnIndexShift]
+    · have h1 : 1 % (k + 1) = 1 := Nat.mod_eq_of_lt (by omega)
+      have ih' : ((finRotate (k + 1))^[s] j).val = (j.val + s) % (k + 1) := by
+        simpa [wrappedDeBruijnIndexShift] using ih
+      rw [Function.iterate_succ_apply', finRotate_apply]
+      simp only [Fin.val_add, Fin.val_one', wrappedDeBruijnIndexShift, ih', h1]
+      rw [add_mod_succ, Nat.add_assoc]
+
+theorem finRotate_pow_width (k : ℕ) : finRotate (k + 1) ^ (k + 1) = 1 := by
+  ext j
+  simp [Equiv.Perm.coe_pow, finRotate_iterate_shift, wrappedDeBruijnIndexShift,
+    Equiv.Perm.one_apply, Nat.mod_eq_of_lt j.isLt]
+
+/-- `k + 1` reads return every bit to itself. -/
+theorem wrappedDeBruijnRead_pow_width (k : ℕ) :
+    wrappedDeBruijnRead k ^ (k + 1) = 1 := by
+  rw [wrappedDeBruijnRead]
+  have hinv : (finRotate (k + 1)).symm = (finRotate (k + 1))⁻¹ := rfl
+  rw [hinv, inv_pow, finRotate_pow_width, inv_one]
+
+/-- Act on a word by permuting positions (`wordPerm σ w j = w (σ j)`). -/
+def wordPerm {k : ℕ} (σ : Equiv.Perm (Fin (k + 1))) (w : Fin (k + 1) → ZMod 2) :
+    Fin (k + 1) → ZMod 2 :=
+  fun j => w (σ j)
+
+theorem wordPerm_one {k : ℕ} (w : Fin (k + 1) → ZMod 2) :
+    wordPerm (1 : Equiv.Perm (Fin (k + 1))) w = w := by
+  funext j
+  simp [wordPerm]
+
+theorem wordPerm_mul {k : ℕ} (σ τ : Equiv.Perm (Fin (k + 1))) (w : Fin (k + 1) → ZMod 2) :
+    wordPerm σ (wordPerm τ w) = wordPerm (τ * σ) w := by
+  funext j
+  simp [wordPerm, Equiv.Perm.mul_apply]
+
+theorem wordPerm_pow {k : ℕ} (σ : Equiv.Perm (Fin (k + 1))) (s : ℕ) (w : Fin (k + 1) → ZMod 2) :
+    (wordPerm σ)^[s] w = wordPerm (σ ^ s) w := by
+  induction s generalizing w with
+  | zero => rfl
+  | succ s ih =>
+    rw [Function.iterate_succ_apply', ih, wordPerm_mul, ← pow_succ]
+
+/-- The word rotation of one de Bruijn step. -/
+def wrappedDeBruijnWordRot {k : ℕ} : (Fin (k + 1) → ZMod 2) → Fin (k + 1) → ZMod 2 :=
+  wordPerm (wrappedDeBruijnRead k)
 
 /-! ### Width one: one graph step is a single-target gate -/
 
