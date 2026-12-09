@@ -248,6 +248,24 @@ theorem wordPerm_pow {k : ℕ} (σ : Equiv.Perm (Fin (k + 1))) (s : ℕ) (w : Fi
 def wrappedDeBruijnWordRot {k : ℕ} : (Fin (k + 1) → ZMod 2) → Fin (k + 1) → ZMod 2 :=
   wordPerm (wrappedDeBruijnRead k)
 
+/-- One layer step is rotation after a gate on the bit that leaves the word. -/
+theorem wrappedDeBruijnWordStep_eq_rot_bitGate {k : ℕ}
+    (h : (Fin (k + 1) → ZMod 2) → ZMod 2) (w : Fin (k + 1) → ZMod 2) :
+    wrappedDeBruijnWordStep (h w) w =
+      wrappedDeBruijnWordRot (bitGate (Fin.last k) h w) := by
+  funext j
+  have hlast : (-1 : Fin (k + 1)) = Fin.last k := by
+    apply Fin.ext
+    simp [Fin.coe_neg_one, Fin.val_last]
+  refine Fin.cases ?_ (fun i => ?_) j
+  · simp [wrappedDeBruijnWordStep, wrappedDeBruijnWordRot, wordPerm, bitGate, Function.update,
+      wrappedDeBruijnRead_apply, Fin.cases_zero, hlast]
+  · have hsub : (Fin.succ i : Fin (k + 1)) - 1 = i.castSucc := by
+      apply Fin.ext
+      simp [Fin.val_succ, Fin.val_castSucc, Fin.coe_sub_one]
+    simp [wrappedDeBruijnWordStep, wrappedDeBruijnWordRot, wordPerm, bitGate, Function.update,
+      wrappedDeBruijnRead_apply, Fin.cases_succ, hsub]
+
 /-! ### Width one: one graph step is a single-target gate -/
 
 private theorem wrappedDeBruijnWordStep_eq_bitGate_width_one (h : (Fin 1 → ZMod 2) → ZMod 2)
