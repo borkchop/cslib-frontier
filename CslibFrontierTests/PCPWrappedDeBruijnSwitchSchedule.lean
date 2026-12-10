@@ -13,7 +13,8 @@ import Mathlib.Data.Fin.VecNotation
 /-!
 Checked client for static wrapped de Bruijn routing. At width two (`k = 1`), one switch setting
 sends the distinct words `00`, `01` and `10` along their images under a non-identity permutation,
-including after the layers wrap. Width one on a single layer is the `(k, m) = (0, 0)` boundary.
+including after the layers wrap. On five layers the same swap carries two different source colors
+along its wires. Width one on a single layer is the `(k, m) = (0, 0)` boundary.
 -/
 
 namespace CslibFrontierTests.PCPWrappedDeBruijnSwitchSchedule
@@ -36,6 +37,40 @@ example :
   · have hne0 : (![1, 0] : Fin 2 → ZMod 2) ≠ ![0, 0] := by decide
     have hne1 : (![1, 0] : Fin 2 → ZMod 2) ≠ ![0, 1] := by decide
     simpa [π, Equiv.swap_apply_of_ne_of_ne hne0 hne1] using hroute ![1, 0]
+
+/-- Five layers (`m = 4`) give four wired steps, so `(k + 1) ^ 2 ≤ m`. The swap of `00` and `01`
+keeps two different source colors at the sources and at the images. Four layers (`m = 3`) still
+route this swap, but that is the excluded case `(k + 1) ^ 2 = m + 1`. -/
+example :
+    ∃ dir : WrappedDeBruijnVertex 1 4 → ZMod 2,
+      ∃ wire : WrappedDeBruijnVertex 1 4 → Option (ZMod 2),
+        ∃ color : WrappedDeBruijnVertex 1 4 → Bool,
+          color (![0, 0], 0) = false ∧ color (![0, 1], 0) = true ∧
+            (∀ v, (wrappedDeBruijnWireInstance Bool 1 4 wire).Valid color v) ∧
+              color (wrappedDeBruijnRoute dir (![0, 0], 0) 4) = false ∧
+                color (wrappedDeBruijnRoute dir (![0, 1], 0) 4) = true ∧
+                  (wrappedDeBruijnRoute dir (![0, 0], 0) 4).1 = ![0, 1] ∧
+                    (wrappedDeBruijnRoute dir (![0, 1], 0) 4).1 = ![0, 0] := by
+  let π : Equiv.Perm (Fin 2 → ZMod 2) := Equiv.swap ![0, 0] ![0, 1]
+  let val : (Fin 2 → ZMod 2) → Bool := fun w => decide (w = ![0, 1])
+  obtain ⟨dir, wire, color, _hon, _hoff, hsrc, hvalid, hend, hroute⟩ :=
+    exists_color_wrappedDeBruijnRoute_perm (k := 1) (m := 4) π (0 : Fin 5) (by decide) val
+  have hpow : (1 + 1) ^ 2 = 4 := by decide
+  refine ⟨dir, wire, color, ?_, ?_, hvalid, ?_, ?_, ?_, ?_⟩
+  · rw [hsrc ![0, 0]]
+    decide
+  · rw [hsrc ![0, 1]]
+    decide
+  · have h := hend ![0, 0]
+    rw [hpow] at h
+    rw [h]
+    decide
+  · have h := hend ![0, 1]
+    rw [hpow] at h
+    rw [h]
+    decide
+  · simpa [π, Equiv.swap_apply_left] using hroute ![0, 0]
+  · simpa [π, Equiv.swap_apply_right] using hroute ![0, 1]
 
 /-- The same swap from layer `2` on `m = 4`. The four steps visit layers `2, 3, 4, 0`. -/
 example :

@@ -26,13 +26,18 @@ not at the endpoint, and those steps stay at distinct offsets from the start. On
 sends every word `w` to `π w` from any starting layer, and the routes are injective at every
 intermediate step.
 
-This is a step toward the routing in [BenSassonSudan2008], §5.2. Wire constraints and the circuit
-reduction are not proved here (#8457).
+`exists_color_wrappedDeBruijnRoute_perm` puts a wire on each of those steps when
+`(k + 1) ^ 2 ≤ m`, and extends any colors of the source words along the route. The stricter
+bound keeps the wired steps off the starting layer. This is a step toward the wiring in
+[BenSassonSudan2008], §5.2. Gate constraints, a circuit drawn as a coloring instance, size
+bounds and the reduction remain open (#8457).
 
 ## Main results
 
 * `Cslib.PCP.exists_wrappedDeBruijnRoute_perm`: one static switch setting routes every word by a
   permutation in `(k + 1) ^ 2` steps, and the routes are injective at every step.
+* `Cslib.PCP.exists_color_wrappedDeBruijnRoute_perm`: those routes carry wires on which any
+  source colors extend, when `(k + 1) ^ 2 ≤ m`.
 
 ## References
 
@@ -377,7 +382,8 @@ in `(k + 1) ^ 2` steps, and the routes are injective at every step `s ≤ (k + 1
 
 The switch at stage `s` is the stage-`s` gate of a `downSchedule (k + 1)` factorization of `π`,
 pulled back along the de Bruijn rotation. This is a step toward the routing in
-[BenSassonSudan2008], §5.2; the wire constraints are not proved here (#8457). -/
+[BenSassonSudan2008], §5.2. The wires along the route are
+`exists_color_wrappedDeBruijnRoute_perm`. -/
 theorem exists_wrappedDeBruijnRoute_perm (π : Equiv.Perm (Fin (k + 1) → ZMod 2))
     (ℓ₀ : Fin (m + 1)) (hm : (k + 1) ^ 2 ≤ m + 1) :
     ∃ dir : WrappedDeBruijnVertex k m → ZMod 2,
@@ -399,5 +405,62 @@ theorem exists_wrappedDeBruijnRoute_perm (π : Equiv.Perm (Fin (k + 1) → ZMod 
       intro i hi u
       simpa [Nat.zero_add, stageTarget] using hign i (Nat.lt_of_lt_of_le hi hs) u
     exact prefixGates_injective η s hign_s (wordPerm_injective _ hfst)
+
+/-- Wires along the static route of `exists_wrappedDeBruijnRoute_perm` accept any colors of the
+source words, when `(k + 1) ^ 2 ≤ m`.
+
+The switch setting is that route. A vertex carries `some (dir v)` when it lies on
+`wrappedDeBruijnRoute dir (w, ℓ₀)` at some step `s < (k + 1) ^ 2`, and `none` otherwise. Every
+assignment `val` of colors to words extends to a coloring of `wrappedDeBruijnWireInstance`: the
+source `(w, ℓ₀)` receives `val w`, every vertex satisfies the wire constraint, and the vertex at
+step `(k + 1) ^ 2` still has color `val w`. The word there is `π w`.
+
+`(k + 1) ^ 2 ≤ m` is stricter than the routing hypothesis `(k + 1) ^ 2 ≤ m + 1`. Equality with
+`m + 1` brings the route back to the layer of `ℓ₀`, and a wire on that last step would force the
+color of `π w` to equal the color of `w`. This theorem does not claim that case. It is a step
+toward the wiring in [BenSassonSudan2008], §5.2. Gate constraints, a circuit drawn as a coloring
+instance, size bounds and the reduction remain open (#8457). -/
+theorem exists_color_wrappedDeBruijnRoute_perm {A : Type*}
+    (π : Equiv.Perm (Fin (k + 1) → ZMod 2)) (ℓ₀ : Fin (m + 1)) (hm : (k + 1) ^ 2 ≤ m)
+    (val : (Fin (k + 1) → ZMod 2) → A) :
+    ∃ (dir : WrappedDeBruijnVertex k m → ZMod 2)
+      (wire : WrappedDeBruijnVertex k m → Option (ZMod 2))
+      (color : WrappedDeBruijnVertex k m → A),
+        (∀ w, ∀ s < (k + 1) ^ 2,
+          wire (wrappedDeBruijnRoute dir (w, ℓ₀) s) =
+            some (dir (wrappedDeBruijnRoute dir (w, ℓ₀) s))) ∧
+          (∀ u, wire u ≠ none →
+            ∃ w, ∃ s < (k + 1) ^ 2, wrappedDeBruijnRoute dir (w, ℓ₀) s = u) ∧
+          (∀ w, color (w, ℓ₀) = val w) ∧
+          (∀ v, (wrappedDeBruijnWireInstance A k m wire).Valid color v) ∧
+          (∀ w, color (wrappedDeBruijnRoute dir (w, ℓ₀) ((k + 1) ^ 2)) = val w) ∧
+          (∀ w, (wrappedDeBruijnRoute dir (w, ℓ₀) ((k + 1) ^ 2)).1 = π w) := by
+  obtain ⟨dir, hroute, hinj⟩ :=
+    exists_wrappedDeBruijnRoute_perm π ℓ₀ (hm.trans (Nat.le_succ m))
+  classical
+  let wire : WrappedDeBruijnVertex k m → Option (ZMod 2) := fun u =>
+    if ∃ w, ∃ s < (k + 1) ^ 2, wrappedDeBruijnRoute dir (w, ℓ₀) s = u then
+      some (dir u) else none
+  have hon : ∀ w, ∀ s < (k + 1) ^ 2,
+      wire (wrappedDeBruijnRoute dir (w, ℓ₀) s) =
+        some (dir (wrappedDeBruijnRoute dir (w, ℓ₀) s)) := by
+    intro w s hs
+    unfold wire
+    exact ite_eq_left ⟨w, s, hs, rfl⟩
+  have hoff : ∀ u, wire u ≠ none →
+      ∃ w, ∃ s < (k + 1) ^ 2, wrappedDeBruijnRoute dir (w, ℓ₀) s = u := by
+    intro u hu
+    by_contra h
+    exact hu <| by
+      unfold wire
+      exact ite_eq_right h
+  have : Inhabited A := ⟨val fun _ => (0 : ZMod 2)⟩
+  obtain ⟨color, hsrc, hvalid⟩ := exists_color_wrappedDeBruijnWireInstance
+    (src := fun w => (w, ℓ₀)) hm (fun _ _ => rfl) hinj hon hoff val
+  refine ⟨dir, wire, color, hon, hoff, hsrc, hvalid, ?_, hroute⟩
+  intro w
+  rw [color_wrappedDeBruijnRoute_eq (fun s hs => hon w s hs)
+    (fun s hs => hvalid (wrappedDeBruijnRoute dir (w, ℓ₀) s))]
+  exact hsrc w
 
 end Cslib.PCP
