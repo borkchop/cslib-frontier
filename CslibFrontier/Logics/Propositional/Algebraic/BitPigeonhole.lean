@@ -317,7 +317,9 @@ theorem two_pow_lt_six_mul_of_refutableInDegree_bitPigeonhole {m ℓ d : ℕ} (h
     have : 2 ^ (k + 1) ≤ 4 * (k + 1) := by
       calc
         2 ^ (k + 1) ≤ 2 * max (3 * d) (2 * (k + 1)) := hbound
-        _ = 4 * (k + 1) := by rw [hmax]; ring
+        _ = 4 * (k + 1) := by
+          rw [hmax]
+          ring
     exact not_le_of_gt hgrow this
   have hle : 2 ^ (k + 1) ≤ 6 * d := by
     simpa [max_eq_left h3d, show 2 * (3 * d) = 6 * d by ring] using hbound
@@ -327,7 +329,9 @@ theorem two_pow_lt_six_mul_of_refutableInDegree_bitPigeonhole {m ℓ d : ℕ} (h
   by_contra hge
   have heq : 2 ^ (k + 1) = 6 * d := by omega
   have hk : 2 ^ k = 3 * d := by
-    have hmul : 2 * 2 ^ k = 2 * (3 * d) := by rw [← Nat.pow_succ', heq]; ring
+    have hmul : 2 * 2 ^ k = 2 * (3 * d) := by
+      rw [← Nat.pow_succ', heq]
+      ring
     exact Nat.eq_of_mul_eq_mul_left (by decide) hmul
   exact h3 ⟨d, hk⟩
 
