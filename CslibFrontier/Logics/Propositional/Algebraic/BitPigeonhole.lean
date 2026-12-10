@@ -29,10 +29,10 @@ Theorem 3.7 of the ECCC preprint TR26-316
 large `n = 2 ^ ℓ` and every `m > n`. For `m ≤ n` the formula is satisfiable, so there is nothing to
 refute.
 
-The hypothesis `ℓ ≥ 5` stands for "sufficiently large". At `ℓ = 0` the conclusion would be false
-for `m ≥ 2`, since the formula then contains the empty clause and has a refutation of degree `0`.
-At `ℓ = 1, 2` it would only say `d ≠ 0`. At `ℓ = 3, 4` it would say `d ≥ 2` and `d ≥ 3`, which
-the argument below does not give.
+`two_pow_lt_six_mul_of_refutableInDegree_bitPigeonhole` keeps `ℓ ≥ 5`, the hypothesis of
+registered Theorem 3.7. The argument below gives `2 ^ ℓ < 6 * d` for every `ℓ ≥ 1`. At `ℓ = 0`
+the conclusion is false for `m ≥ 2`: the formula contains the empty clause and has a refutation
+of degree `0`.
 
 ## Proof
 
