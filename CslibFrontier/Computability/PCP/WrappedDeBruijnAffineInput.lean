@@ -11,6 +11,7 @@ public import CslibFrontier.Init
 public import CslibFrontier.Computability.PCP.BinaryAffineVerifier
 public import CslibFrontier.Computability.PCP.WrappedDeBruijnCNF
 public import CslibFrontier.Computability.PCP.WrappedDeBruijnConstraintTerms
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Structure
 import CslibFrontier.Foundations.Data.List.GetD
 import CslibFrontier.Foundations.Data.List.Lookup
 import CslibFrontier.Tactic.PolyTime
@@ -54,6 +55,10 @@ the terms from the supplied alphabet and local predicate.
   `1` read as `true`.
 * `Cslib.PCP.exists_wrappedDeBruijnCompiledAffineInput_constraint` puts the compiled
   polynomial on the verifier's finite slot type and certifies its individual degrees.
+* `Cslib.PCP.computableInPolyTime_wrappedDeBruijnEncodedCNFAccepts` accepts an encoded clause
+  list in polynomial time for an instance-varying width and order.
+* `Cslib.PCP.computableInPolyTime_wrappedDeBruijnCNFCompiledAffineInput` prepares the compiled
+  verifier from that callback.
 -/
 
 public section
@@ -658,8 +663,7 @@ private theorem injective_wrappedDeBruijnCNFAlphabet {modulusTail : List Bool}
 as `true`, have a labeling polynomial of degree below the vertex count that makes every compiled
 root equation vanish exactly when their CNF is satisfiable. The clock has full order. This is
 the successor-supported case of [BenSassonSudan2008], Definition 5.7. It is not Theorem 5.8, and
-routing an arbitrary CNF onto these clauses remains open (#8457). A polynomial-time certificate
-for `wrappedDeBruijnCNFAccepts` remains open (#8457). -/
+routing an arbitrary CNF onto these clauses remains open (#8457). -/
 theorem exists_wrappedDeBruijnCNFCompiledAffineInput_polynomial_iff {clockTail : List Bool}
     [Fact (Irreducible (polyOfBits (clockTail ++ [true])))]
     (g : (AdjoinRoot (polyOfBits (clockTail ++ [true])))ˣ)
@@ -695,5 +699,121 @@ theorem exists_wrappedDeBruijnCNFCompiledAffineInput_polynomial_iff {clockTail :
   exact (exists_wrappedDeBruijnCompiledAffineInput_polynomial_iff g hg horder alphabet accepts
       labelingWidth quotientWidth hinj).trans
     (satisfiable_wrappedDeBruijnCNFAccepts_iff cls)
+
+/-- A successor-triple clause in the form the compiled callback reads.
+
+The encoding is the framed tuple of the fields in this order. `anchorWord` is an unframed bit
+list (`encBits`), least-significant bit first; its length is the word width and is not stored
+separately. `anchorLayer` is unary (`encUnary`). `polarity` is the three slot bits in index
+order `0, 1, 2`, each a Boolean word, as the finite table `encPi encBool`. -/
+structure WrappedDeBruijnEncodedClause where
+  /-- Anchor bits, least-significant bit first. -/
+  anchorWord : List Bool
+  /-- Anchor layer, in unary. -/
+  anchorLayer : ℕ
+  /-- Satisfying color of slots 0, 1, and 2. -/
+  polarity : Fin 3 → Bool
+
+namespace WrappedDeBruijnEncodedClause
+
+noncomputable section
+
+/-- Delimit the unframed anchor bits, the unary layer, and the three polarity bits, in that
+order. The anchor bits are `encBits`. The layer is `encUnary`. The polarity table is
+`encPi encBool`, one Boolean word for each slot `0`, `1`, and `2`. -/
+enc_structure enc : WrappedDeBruijnEncodedClause where
+  anchorWord : encBits, anchorLayer : encUnary, polarity : (encPi (Index := Fin 3) encBool)
+
+end
+
+end WrappedDeBruijnEncodedClause
+
+/-- The encoded clause of a typed successor triple. The word is `k + 1` bits and the layer is
+the vertex layer of a graph with `m + 1` layers. -/
+def wrappedDeBruijnEncodedClauseOf {k m : ℕ} (cl : WrappedDeBruijnClause k m) :
+    WrappedDeBruijnEncodedClause where
+  anchorWord := List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)
+  anchorLayer := cl.anchor.2.val
+  polarity := cl.polarity
+
+/-- The same bit check as `wrappedDeBruijnCNFAccepts`, on encoded clauses. `width` is the
+parameter `k` and `depth` is the parameter `order`: a layer outside `0, …, depth` accepts, and a
+word whose length is not `width + 1` does not match the anchor. -/
+@[expose]
+def wrappedDeBruijnEncodedCNFAccepts (cls : List WrappedDeBruijnEncodedClause)
+    (width depth layer : ℕ) (payload : List Bool) (colors : Fin 3 → ℕ) : Bool :=
+  if layer < depth + 1 then
+    cls.all fun cl =>
+      decide (cl.anchorWord.length ≠ width + 1) ||
+        wrappedDeBruijnBitClause layer payload colors cl.anchorWord cl.anchorLayer cl.polarity
+  else
+    true
+
+private theorem length_wrappedDeBruijnEncodedClauseOf {k m : ℕ}
+    (cl : WrappedDeBruijnClause k m) :
+    (wrappedDeBruijnEncodedClauseOf cl).anchorWord.length = k + 1 := by
+  simp [wrappedDeBruijnEncodedClauseOf, List.length_ofFn]
+
+theorem wrappedDeBruijnEncodedCNFAccepts_ofClause {k m : ℕ}
+    (cls : List (WrappedDeBruijnClause k m)) (layer : ℕ) (payload : List Bool)
+    (colors : Fin 3 → ℕ) :
+    wrappedDeBruijnEncodedCNFAccepts (cls.map wrappedDeBruijnEncodedClauseOf) k m layer payload
+        colors =
+      wrappedDeBruijnCNFAccepts cls layer payload colors := by
+  unfold wrappedDeBruijnEncodedCNFAccepts wrappedDeBruijnCNFAccepts
+  split_ifs with h
+  · rw [List.all_map]
+    apply congrArg (List.all cls)
+    funext cl
+    rw [Function.comp_apply, length_wrappedDeBruijnEncodedClauseOf,
+      wrappedDeBruijnEncodedClauseOf]
+    simp
+  · rfl
+
+attribute [local fun_prop]
+  WrappedDeBruijnEncodedClause.enc_anchorWord_polyTime
+  WrappedDeBruijnEncodedClause.enc_anchorLayer_polyTime
+  WrappedDeBruijnEncodedClause.enc_polarity_polyTime
+  ComputableInPolyTime.bool_or'
+
+/-- The encoded callback is polynomial time in the clause list, the unary width, the unary
+order, the unary layer, the payload, and the three unary color indices. The order is the layer
+bound of the same callback. -/
+theorem computableInPolyTime_wrappedDeBruijnEncodedCNFAccepts {I : Type} {enc : I ↪ List Bool}
+    {cls : I → List WrappedDeBruijnEncodedClause} {width depth : I → ℕ}
+    (hcls : ComputableInPolyTime cls enc (encList WrappedDeBruijnEncodedClause.enc))
+    (hwidth : ComputableInPolyTime width enc encUnary)
+    (hdepth : ComputableInPolyTime depth enc encUnary) :
+    ComputableInPolyTime
+      (fun (((a, layer), payload), colors) =>
+        wrappedDeBruijnEncodedCNFAccepts (cls a) (width a) (depth a) layer payload colors)
+      (encProd (encProd (encProd enc encUnary) encBits) (encPi encUnary)) encBool := by
+  unfold wrappedDeBruijnEncodedCNFAccepts wrappedDeBruijnBitClause
+  dsimp only
+  polytime
+
+/-- Preparing the compiled verifier for encoded successor-triple clauses on alphabet
+`[false, true]` is polynomial time. `k x` is the word width and `order x` is the layer bound
+used by the callback. -/
+theorem computableInPolyTime_wrappedDeBruijnCNFCompiledAffineInput {I : Type} {enc : I ↪ List Bool}
+    {clockTail : I → List Bool} {k order labelingWidth quotientWidth : I → ℕ}
+    {cls : I → List WrappedDeBruijnEncodedClause}
+    (hclock : ComputableInPolyTime clockTail enc encBits)
+    (hk : ComputableInPolyTime k enc encUnary)
+    (horder : ComputableInPolyTime order enc encUnary)
+    (hlabeling : ComputableInPolyTime labelingWidth enc encUnary)
+    (hquotient : ComputableInPolyTime quotientWidth enc encUnary)
+    (hcls : ComputableInPolyTime cls enc (encList WrappedDeBruijnEncodedClause.enc))
+    (hbudget : PolyBounded (fun x => (enc x).length)
+      fun x => 2 ^ ((clockTail x).length + k x + 2)) :
+    ComputableInPolyTime (fun x => wrappedDeBruijnCompiledAffineInput (clockTail x) (k x)
+      (order x) [[false], [true]]
+      (fun layer payload colors =>
+        wrappedDeBruijnEncodedCNFAccepts (cls x) (k x) (order x) layer payload colors)
+      (labelingWidth x) (quotientWidth x)) enc BinaryAffineVerifierInput.enc :=
+  computableInPolyTime_wrappedDeBruijnCompiledAffineInput hclock hk horder
+    (ComputableInPolyTime.const (encOut := encList encBits) [[false], [true]])
+    hlabeling hquotient hbudget
+    (computableInPolyTime_wrappedDeBruijnEncodedCNFAccepts hcls hk horder)
 
 end Cslib.PCP
