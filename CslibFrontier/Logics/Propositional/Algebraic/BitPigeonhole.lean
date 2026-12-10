@@ -58,8 +58,6 @@ Here the translation is a substitution in the formal system: the bit `t` of the 
 
 ## Main results
 
-* `Cslib.Logic.PL.SemanticPC.not_mem_lowDegree_bitHoleClause`: a collision clause on `2 ℓ`
-  coordinates is not a function of degree less than `2 ℓ`.
 * `Cslib.Logic.PL.SemanticPC.two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole`: if the
   constant `1` is cube-derivable from the bit pigeonhole clause polynomials in degree `e` and
   `1 ≤ ℓ`, then `2 ^ ℓ ≤ 2 e`.
@@ -264,7 +262,7 @@ private theorem xor_not_eq (a x : Bool) : (!a ^^ x) = a ↔ x = true := by
   cases a <;> cases x <;> decide
 
 /-- A collision clause on `2 ℓ` coordinates is not a function of degree less than `2 ℓ`. -/
-theorem not_mem_lowDegree_bitHoleClause {m ℓ e : ℕ} {i i' : Fin m} (hlt : e < 2 * ℓ)
+private theorem not_mem_lowDegree_bitHoleClause {m ℓ e : ℕ} {i i' : Fin m} (hlt : e < 2 * ℓ)
     (hii : i < i') (a : Fin ℓ → Bool) :
     evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ((CNF.bitHoleClause i i' a).toBoolPoly (ZMod 2)) ∉
       lowDegree (ZMod 2) (Fin m × Fin ℓ) e := by
