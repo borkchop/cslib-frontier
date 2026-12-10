@@ -10,6 +10,8 @@ module
 public import CslibFrontier.Logics.Propositional.Algebraic.CNF.Boolean
 public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Semantic
 public import CslibFrontier.Logics.Propositional.Pigeonhole.Bit
+import CslibFrontier.Foundations.BooleanAnalysis.Mobius
+import CslibFrontier.Foundations.BooleanAnalysis.Symmetrization
 import CslibFrontier.Foundations.Data.BitString.Binary
 import CslibFrontier.Logics.Propositional.Algebraic.FunctionalPigeonhole.Degree
 import CslibFrontier.Tactic.TotalDegree
@@ -34,13 +36,16 @@ the argument below does not give.
 
 ## Proof
 
-The first step is the report's: a semantic refutation of degree `d` becomes a polynomial calculus
-refutation of degree about `3 d` (its Lemma 2.1,
-`Cslib.Logic.PL.SemanticPC.RefutableInDegree.pc_refutableInDegree`). The rest differs. The report
-measures the *pigeon degree* of this refutation and translates it to the functional pigeonhole
-principle line by line (its Appendix A). Here the translation is a substitution in the formal
-system: the bit `t` of the address of pigeon `i` becomes the sum of the variables `x (i, j)` over
-the holes `j` whose bit `t` is set.
+A semantic refutation of degree `d` puts the constant `1` in the cube calculus in degree `3 d`
+(`Cslib.Logic.PL.SemanticPC.RefutableInDegree.one_mem_cubeDerivable`). That derivation forces
+`2 ^ ℓ ≤ 6 d`
+(`Cslib.Logic.PL.SemanticPC.two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole`), and the
+inequality is strict because `3` does not divide a power of two. Each collision clause is the
+indicator of one address on `2 ℓ` coordinates, so a derivation of `1` in degree `e` already has
+`2 ℓ ≤ e`. The bound then substitutes into the functional pigeonhole principle. The report
+measures the *pigeon degree* of this refutation and translates it line by line (its Appendix A).
+Here the translation is a substitution in the formal system: the bit `t` of the address of pigeon
+`i` becomes the sum of the variables `x (i, j)` over the holes `j` whose bit `t` is set.
 
 * The substituted polynomials have degree one, so they do not raise the degree of a refutation
   (`Cslib.Logic.PL.PC.RefutableInDegree.aeval_of_totalDegree_le_one`).
@@ -53,9 +58,11 @@ the holes `j` whose bit `t` is set.
 
 ## Main results
 
+* `Cslib.Logic.PL.SemanticPC.not_mem_lowDegree_bitHoleClause`: a collision clause on `2 ℓ`
+  coordinates is not a function of degree less than `2 ℓ`.
 * `Cslib.Logic.PL.SemanticPC.two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole`: if the
-  constant `1` is cube-derivable from the bit pigeonhole clause polynomials in degree `e`, and
-  `1 ≤ ℓ` and `2 ℓ ≤ e`, then `2 ^ ℓ ≤ 2 e`.
+  constant `1` is cube-derivable from the bit pigeonhole clause polynomials in degree `e` and
+  `1 ≤ ℓ`, then `2 ^ ℓ ≤ 2 e`.
 * `Cslib.Logic.PL.SemanticPC.two_pow_lt_six_mul_of_refutableInDegree_bitPigeonhole`: the semantic
   degree lower bound.
 
@@ -253,47 +260,115 @@ end Substitution
 
 namespace SemanticPC
 
-/-- For `k ≥ 4`, `4 (k + 1) < 2 ^ (k + 1)`. -/
-private theorem four_mul_succ_lt_pow {k : ℕ} (hk : 4 ≤ k) : 4 * (k + 1) < 2 ^ (k + 1) := by
-  induction k, hk using Nat.le_induction with
-  | base => norm_num
-  | succ n hn ih =>
-    have h4 : 4 ≤ 2 ^ (n + 1) := Nat.le_trans (by decide : 4 ≤ 2 ^ 2)
-      (Nat.pow_le_pow_right (by decide) (by omega))
-    calc
-      4 * (n + 2) = 4 * (n + 1) + 4 := by ring
-      _ < 2 ^ (n + 1) + 2 ^ (n + 1) := Nat.add_lt_add_of_lt_of_le ih h4
-      _ = 2 ^ (n + 2) := by rw [← two_mul, ← Nat.pow_succ']
+private theorem xor_not_eq (a x : Bool) : (!a ^^ x) = a ↔ x = true := by
+  cases a <;> cases x <;> decide
 
-/-- The constant `1` derivable on the cube from the bit pigeonhole clause polynomials forces
-`2 ^ ℓ ≤ 2 e` whenever `1 ≤ ℓ` and `2 ℓ ≤ e`. -/
+/-- A collision clause on `2 ℓ` coordinates is not a function of degree less than `2 ℓ`. -/
+theorem not_mem_lowDegree_bitHoleClause {m ℓ e : ℕ} {i i' : Fin m} (hlt : e < 2 * ℓ)
+    (hii : i < i') (a : Fin ℓ → Bool) :
+    evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ((CNF.bitHoleClause i i' a).toBoolPoly (ZMod 2)) ∉
+      lowDegree (ZMod 2) (Fin m × Fin ℓ) e := by
+  classical
+  intro hd
+  let left : Finset (Fin m × Fin ℓ) := (univ : Finset (Fin ℓ)).image (Prod.mk i)
+  let right : Finset (Fin m × Fin ℓ) := (univ : Finset (Fin ℓ)).image (Prod.mk i')
+  let S := left ∪ right
+  have hinj (p : Fin m) : Function.Injective (Prod.mk p : Fin ℓ → _) :=
+    fun _ _ h => congrArg Prod.snd h
+  have hdis : Disjoint left right := disjoint_left.2 fun v hv hv' => by
+    obtain ⟨_, -, rfl⟩ := mem_image.1 hv
+    obtain ⟨_, -, ht⟩ := mem_image.1 hv'
+    exact hii.ne (congrArg Prod.fst ht).symm
+  have hc (p : Fin m) : #((univ : Finset (Fin ℓ)).image (Prod.mk p)) = ℓ := by
+    rw [card_image_of_injective _ (hinj p), card_univ, Fintype.card_fin]
+  have hcard : #S = 2 * ℓ := by rw [card_union_of_disjoint hdis, hc i, hc i']; omega
+  let f := evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ((CNF.bitHoleClause i i' a).toBoolPoly (ZMod 2))
+  let φ : (Fin m × Fin ℓ → Bool) → Fin m × Fin ℓ → Bool := fun x v => xor (!a v.2) (x v)
+  have hφ (v) : (fun y => bitVal (ZMod 2) (φ y v)) ∈ lowDegree (ZMod 2) _ 1 := by
+    cases ha : a v.2
+    · convert one_sub_mem_lowDegree (bitVal_mem_lowDegree v) using 1
+      funext y; simp [φ, ha, bitVal_not]
+    · convert bitVal_mem_lowDegree v using 1
+      funext y; simp [φ, ha]
+  have hcomp := comp_mem_lowDegree hφ hd
+  have heq : (fun y => f (φ y)) = monomial (ZMod 2) S := by
+    funext x
+    unfold f
+    rw [monomial_apply, evalCubeHom_apply, Clause.eval_toBoolPoly]
+    by_cases hall : ∀ v ∈ S, x v = true
+    · have heval : ¬ (CNF.bitHoleClause i i' a).eval (φ x) = true := by
+        rw [CNF.eval_bitHoleClause]
+        push Not
+        exact ⟨funext fun t => (xor_not_eq _ _).2
+            (hall _ (mem_union_left _ (mem_image.2 ⟨t, mem_univ _, rfl⟩))),
+          funext fun t => (xor_not_eq _ _).2
+            (hall _ (mem_union_right _ (mem_image.2 ⟨t, mem_univ _, rfl⟩)))⟩
+      rw [Bool.eq_false_of_not_eq_true heval, ite_eq_right (by simp : ¬ false = true),
+        ite_eq_left hall]
+    · have heval : (CNF.bitHoleClause i i' a).eval (φ x) = true := by
+        rw [CNF.eval_bitHoleClause]
+        push Not at hall
+        obtain ⟨v, hv, hvx⟩ := hall
+        rcases mem_union.1 hv with hL | hR
+        · obtain ⟨t, -, rfl⟩ := mem_image.1 hL
+          exact Or.inl fun heq => hvx ((xor_not_eq (a t) (x (i, t))).1 (congrFun heq t))
+        · obtain ⟨t, -, rfl⟩ := mem_image.1 hR
+          exact Or.inr fun heq => hvx ((xor_not_eq (a t) (x (i', t))).1 (congrFun heq t))
+      rw [heval, ite_eq_left rfl, ite_eq_right hall]
+  rw [heq] at hcomp
+  have : Nontrivial (ZMod 2) := ⟨0, 1, by decide⟩
+  have hone : subsetMobius (fun T => monomial (ZMod 2) S fun v => decide (v ∈ T)) S = 1 :=
+    (subsetMobius_monomial (R := ZMod 2) S S).trans (ite_eq_left rfl)
+  exact one_ne_zero (hone.symm.trans (subsetMobius_eq_zero_of_mem_lowDegree hcomp (by omega)))
+
+private theorem two_mul_le_of_one_mem_cubeDerivable_bitPigeonhole {m ℓ e : ℕ}
+    (h : (1 : (Fin m × Fin ℓ → Bool) → ZMod 2) ∈ PC.cubeDerivable
+      (evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ''
+        {p | p ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2)}) e) : 2 * ℓ ≤ e := by
+  by_contra hlt
+  have : Nontrivial (ZMod 2) := ⟨0, 1, by decide⟩
+  have hsub : PC.cubeDerivable (evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ''
+      {p | p ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2)}) e ≤ ⊥ :=
+    PC.cubeDerivable_le (fun f hf hd => by
+      obtain ⟨g, hg, rfl⟩ := hf
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hg
+      obtain ⟨i, i', a, hii, rfl⟩ := CNF.mem_bitPigeonhole.1 hc
+      exact absurd hd (not_mem_lowDegree_bitHoleClause (Nat.lt_of_not_ge hlt) hii a))
+    (fun _ p hp _ => by
+      simp only [Submodule.mem_bot] at hp ⊢
+      simp [hp])
+  have hzero : (1 : (Fin m × Fin ℓ → Bool) → ZMod 2) = 0 := by
+    simpa [Submodule.mem_bot] using hsub h
+  exact one_ne_zero hzero
+
+/-- The constant `1`, derivable on the cube from the bit pigeonhole clause polynomials, forces
+`2 ^ ℓ ≤ 2 e` whenever `1 ≤ ℓ`. A derivation in degree below `2 ℓ` is impossible: each clause is
+the indicator of one address on `2 ℓ` coordinates. -/
 theorem two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole {m ℓ e : ℕ} (hℓ : 1 ≤ ℓ)
-    (he : 2 * ℓ ≤ e)
     (h : (1 : (Fin m × Fin ℓ → Bool) → ZMod 2) ∈ PC.cubeDerivable
       (evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ''
         {p | p ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2)}) e) :
     2 ^ ℓ ≤ 2 * e := by
   have : Nontrivial (ZMod 2) := ⟨0, 1, by decide⟩
-  have hG : ∀ g ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2), g.totalDegree ≤ e + 1 := by
+  have he := two_mul_le_of_one_mem_cubeDerivable_bitPigeonhole h
+  obtain ⟨k, rfl⟩ : ∃ k, ℓ = k + 1 := ⟨ℓ - 1, by omega⟩
+  have hG : ∀ g ∈ (CNF.bitPigeonhole m (k + 1)).toBoolPolys (ZMod 2), g.totalDegree ≤ e + 1 := by
     intro g hg
     obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hg
     obtain ⟨_, _, _, -, rfl⟩ := CNF.mem_bitPigeonhole.1 hc
-    calc
-      ((CNF.bitHoleClause _ _ _).toBoolPoly (ZMod 2)).totalDegree ≤
-          (CNF.bitHoleClause _ _ _).length := Clause.totalDegree_toBoolPoly_le _
-      _ = 2 * ℓ := CNF.length_bitHoleClause _ _ _
-      _ ≤ e + 1 := Nat.le_succ_of_le he
-  have hpc := PC.RefutableInDegree.of_one_mem_cubeDerivable hG h
-  have hdeg := le_of_pc_refutableInDegree_algFPHP (n := 2 ^ ℓ) Nat.one_le_two_pow
-    (refutableInDegree_algFPHP_of_bitPigeonhole hpc (by omega) (by omega))
-  have hdiv : (2 ^ ℓ + 1) / 2 = 2 ^ (ℓ - 1) := by
-    have hpow : 2 ^ ℓ = 2 * 2 ^ (ℓ - 1) := by rw [← Nat.pow_succ']; congr 1; omega
-    rw [hpow, Nat.mul_add_div (by decide)]
-    simp
-  have hhalf : 2 ^ (ℓ - 1) ≤ e := by rw [hdiv] at hdeg; omega
-  calc
-    2 ^ ℓ = 2 * 2 ^ (ℓ - 1) := by rw [← Nat.pow_succ']; congr 1; omega
-    _ ≤ 2 * e := Nat.mul_le_mul_left _ hhalf
+    total_degree [Clause.totalDegree_toBoolPoly_le, CNF.length_bitHoleClause]
+  have hdeg := le_of_pc_refutableInDegree_algFPHP (n := 2 ^ (k + 1)) Nat.one_le_two_pow
+    (refutableInDegree_algFPHP_of_bitPigeonhole
+      (PC.RefutableInDegree.of_one_mem_cubeDerivable hG h) (by omega) (by omega))
+  have hhalf : 2 ^ k ≤ e := by
+    rw [pow_succ] at hdeg
+    have hdiv : (2 ^ k * 2 + 1) / 2 = 2 ^ k := by
+      rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by decide : 0 < 2),
+        Nat.div_eq_of_lt (by decide : 1 < 2), Nat.zero_add]
+    rw [hdiv] at hdeg
+    omega
+  rw [pow_succ, mul_comm]
+  exact Nat.mul_le_mul_left 2 hhalf
 
 /-- **The semantic degree of the bit pigeonhole principle** (Theorem 3.7 of
 [AlekseevGryaznovItsyksonPitassiRobereTzameret2026]). Let `ℓ ≥ 5` and `n = 2 ^ ℓ`, and let `m` be
@@ -305,35 +380,14 @@ theorem two_pow_lt_six_mul_of_refutableInDegree_bitPigeonhole {m ℓ d : ℕ} (h
       {p | p ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2)}) d) :
     2 ^ ℓ < 6 * d := by
   obtain ⟨k, rfl⟩ : ∃ k, ℓ = k + 1 := ⟨ℓ - 1, by omega⟩
-  have hone := cubeDerivable_mono subset_rfl (le_max_left (3 * d) (2 * (k + 1)))
-    h.one_mem_cubeDerivable
   have hbound := two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole (by omega)
-    (le_max_right (3 * d) (2 * (k + 1))) hone
-  have hgrow := four_mul_succ_lt_pow (k := k) (by omega)
-  have h3d : 2 * (k + 1) ≤ 3 * d := by
-    by_contra hgt
-    have hmax : max (3 * d) (2 * (k + 1)) = 2 * (k + 1) :=
-      max_eq_right (Nat.le_of_lt (not_le.mp hgt))
-    have : 2 ^ (k + 1) ≤ 4 * (k + 1) := by
-      calc
-        2 ^ (k + 1) ≤ 2 * max (3 * d) (2 * (k + 1)) := hbound
-        _ = 4 * (k + 1) := by
-          rw [hmax]
-          ring
-    exact not_le_of_gt hgrow this
-  have hle : 2 ^ (k + 1) ≤ 6 * d := by
-    simpa [max_eq_left h3d, show 2 * (3 * d) = 6 * d by ring] using hbound
+    h.one_mem_cubeDerivable
   have h3 : ¬ 3 ∣ 2 ^ k := fun hdv => by
     have := Nat.prime_three.dvd_of_dvd_pow hdv
     omega
-  by_contra hge
-  have heq : 2 ^ (k + 1) = 6 * d := by omega
-  have hk : 2 ^ k = 3 * d := by
-    have hmul : 2 * 2 ^ k = 2 * (3 * d) := by
-      rw [← Nat.pow_succ', heq]
-      ring
-    exact Nat.eq_of_mul_eq_mul_left (by decide) hmul
-  exact h3 ⟨d, hk⟩
+  rw [pow_succ, mul_comm] at hbound ⊢
+  have h4 : 3 * d ≠ 2 ^ k := fun h => h3 ⟨d, h.symm⟩
+  omega
 
 end SemanticPC
 
