@@ -82,6 +82,7 @@ Section 5.5 / 6.3 `interpolationScale` domain-examination bounds
 * `CNF.countP_eval_toCNF_prop64Leaves`
 * `CNF.length_le_of_mem_prop64Leaves`
 * `CNF.exists_prop64ThresholdBase_le_mul_clog_sq`
+* `CNF.prop64ThresholdBase_three_le`: width 3 with explicit constant `128`.
 * `CNF.exists_prop64LeafClauseRatio_le_mul_clog_pow`
 * `CNF.ParityRowBranchExamBound.toRecovery`
 * `CNF.exists_branch_schedule_recovery_and_examBound_parityRowSystem_of_le_clog_pow`
@@ -226,6 +227,100 @@ theorem CNF.exists_prop64ThresholdBase_le_mul_clog_sq {k : ℕ} (hk : 2 ≤ k) :
       _ ≤ A * lam * (2 * lam) := by gcongr
       _ = (2 * A) * lam ^ 2 := by ring
       _ ≤ max (2 * A) 2 * lam ^ 2 := Nat.mul_le_mul_right _ (le_max_left _ _)
+
+/-- Two or more groups occur only once `⌈log₂ n⌉ ≥ 16`. -/
+private theorem lam_ge_sixteen_of_two_groups {n : ℕ} (hs : 2 ≤ numGroups n) :
+    16 ≤ Nat.clog 2 n := by
+  set lam := Nat.clog 2 n
+  by_contra hlt
+  have hlam : lam ≤ 15 := by omega
+  have hle : numGroups n ≤ 1 := by
+    have hdef : numGroups n = lam.sqrt / (Nat.clog 2 lam) ^ 2 := by simp [numGroups, lam]
+    rw [hdef]
+    have hsqrt : Nat.sqrt lam ≤ 3 := by
+      have : Nat.sqrt lam < 4 := (Nat.sqrt_lt').mpr (by omega)
+      omega
+    by_cases hnu : 2 ≤ Nat.clog 2 lam
+    · have hlt_div : Nat.sqrt lam < (Nat.clog 2 lam) ^ 2 := by
+        have h4 : 4 ≤ (Nat.clog 2 lam) ^ 2 := by nlinarith
+        omega
+      rw [Nat.div_eq_of_lt hlt_div]
+      exact Nat.zero_le _
+    · have hnu1 : Nat.clog 2 lam ≤ 1 := by omega
+      have hlam2 : lam ≤ 2 := (Nat.clog_le_iff_le_pow one_lt_two).mp hnu1
+      interval_cases lam
+      · simp
+      · simp
+      · have hsqrt2 : Nat.sqrt 2 = 1 := by
+          apply Nat.le_antisymm
+          · exact Nat.lt_succ_iff.mp ((Nat.sqrt_lt').mpr (by decide))
+          · exact Nat.le_sqrt.mpr (by decide)
+        simp [hsqrt2, show Nat.clog 2 2 = 1 by decide]
+  omega
+
+/-- For `s ≥ 2`, `⌈log₂ s⌉ + 1 ≤ s`. -/
+private theorem clog_succ_le_groups {s : ℕ} (hs : 2 ≤ s) : Nat.clog 2 s + 1 ≤ s := by
+  have hpred : s - 1 < 2 ^ (s - 1) := Nat.lt_two_pow_self
+  have hpow : s ≤ 2 ^ (s - 1) := by omega
+  have hclog : Nat.clog 2 s ≤ s - 1 := Nat.clog_le_of_le_pow hpow
+  omega
+
+/-- Width 3, at least two groups: `16 * s * (⌈log₂ s⌉ + 1) ≤ (⌈log₂ n⌉) ^ 2`. -/
+private theorem sixteen_mul_groups_le_sq {n : ℕ} (hs : 2 ≤ numGroups n) :
+    16 * numGroups n * (Nat.clog 2 (numGroups n) + 1) ≤ (Nat.clog 2 n) ^ 2 := by
+  set lam := Nat.clog 2 n
+  have hlam : 16 ≤ lam := lam_ge_sixteen_of_two_groups hs
+  have hs_sqrt : numGroups n ≤ lam.sqrt := by
+    simpa [numGroups, lam] using Nat.div_le_self lam.sqrt (Nat.clog 2 lam ^ 2)
+  have hsqrt : 4 ≤ lam.sqrt := Nat.le_sqrt.mpr (by omega)
+  have hclog : Nat.clog 2 (numGroups n) + 1 ≤ numGroups n := clog_succ_le_groups hs
+  have hfour : 4 * numGroups n ≤ lam := by
+    calc 4 * numGroups n
+        ≤ 4 * lam.sqrt := Nat.mul_le_mul_left _ hs_sqrt
+      _ ≤ lam.sqrt * lam.sqrt := Nat.mul_le_mul_right _ hsqrt
+      _ ≤ lam := Nat.sqrt_le lam
+  calc 16 * numGroups n * (Nat.clog 2 (numGroups n) + 1)
+      ≤ 16 * numGroups n * numGroups n := Nat.mul_le_mul_left _ hclog
+    _ = (4 * numGroups n) * (4 * numGroups n) := by ring
+    _ ≤ lam * lam := Nat.mul_le_mul hfour hfour
+    _ = lam ^ 2 := by ring
+
+/-- Width 3: `CNF.prop64ThresholdBase 3 n ≤ 128 * (⌈log₂ n⌉) ^ 2` for every `n ≥ 2`.
+One group gives the value `512`, and `512 = 128 * 2 ^ 2`, so `128` is tight at `n = 3`.
+`countingThresholdBase_three_le`'s constant `2048` is larger than `512` at `B = 1`, so it does
+not tighten `128`; it is used only when there are at least two groups. -/
+theorem CNF.prop64ThresholdBase_three_le {n : ℕ} (hn : 2 ≤ n) :
+    CNF.prop64ThresholdBase 3 n ≤ 128 * (Nat.clog 2 n) ^ 2 := by
+  set lam := Nat.clog 2 n
+  have hlam1 : 1 ≤ lam := (Nat.lt_clog_iff_pow_lt one_lt_two).mpr (by omega)
+  unfold CNF.prop64ThresholdBase
+  rcases lt_or_ge (numGroups n) 1 with hs0 | hs1
+  · have hs0' : numGroups n = 0 := by omega
+    rw [hs0', countingThresholdBase_zero]
+    have : 1 ≤ lam ^ 2 := Nat.one_le_pow _ lam hlam1
+    omega
+  · rcases lt_or_ge (numGroups n) 2 with hs1' | hs2
+    · have hs : numGroups n = 1 := by omega
+      have h512 : countingThresholdBase 3 1 = 512 :=
+        countingThresholdBase_eq_two_pow (m := 9) (by decide) (by decide) (by decide) (by decide)
+      have hlam2 : 2 ≤ lam := by
+        by_contra hlt
+        have hlam : lam ≤ 1 := by omega
+        have hdef : numGroups n = lam.sqrt / (Nat.clog 2 lam) ^ 2 := by simp [numGroups, lam]
+        have hclog0 : Nat.clog 2 lam = 0 := by interval_cases lam; decide
+        rw [hdef, hclog0] at hs
+        simp [Nat.div_zero] at hs
+      rw [hs, h512]
+      have hsq : 4 ≤ lam ^ 2 := by nlinarith
+      calc 512 = 128 * 4 := by decide
+        _ ≤ 128 * lam ^ 2 := Nat.mul_le_mul_left _ hsq
+    · have hB : 1 ≤ numGroups n := by omega
+      have hbase := countingThresholdBase_three_le hB
+      have hmul := sixteen_mul_groups_le_sq hs2
+      calc countingThresholdBase 3 (numGroups n)
+          ≤ 2048 * numGroups n * (Nat.clog 2 (numGroups n) + 1) := hbase
+        _ = 128 * (16 * numGroups n * (Nat.clog 2 (numGroups n) + 1)) := by ring
+        _ ≤ 128 * lam ^ 2 := Nat.mul_le_mul_left _ hmul
 
 /-- **Proposition 6.4 polylogarithmic leaf clause-density bound (`B = (log n)^{O_k(1)}`,
 printed p. 44):**

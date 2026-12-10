@@ -41,6 +41,16 @@ example :
     countingThresholdBase_of_lt_two (k := 1) (by decide) 3,
     countingThresholdBase_zero 3⟩
 
+-- The explicit width-3 constant `2048` dominates the selected bases at `B = 1` and `B = 2`.
+example :
+    countingThresholdBase 3 1 ≤ 2048 * 1 * (Nat.clog 2 1 + 1) ∧
+      countingThresholdBase 3 2 ≤ 2048 * 2 * (Nat.clog 2 2 + 1) := by
+  constructor
+  · rw [countingThresholdBase_eq_two_pow (m := 9) (by decide) (by decide) (by decide) (by decide)]
+    decide
+  · rw [countingThresholdBase_eq_two_pow (m := 10) (by decide) (by decide) (by decide) (by decide)]
+    decide
+
 -- The selected value feeds the numerical consumer at N = 16 (radius 1, tail 65) and N = 0.
 example :
     (∑ j ∈ range (countingBChoiceCoeff 2 * 16 / countingThresholdBase 2 1 + 1),
