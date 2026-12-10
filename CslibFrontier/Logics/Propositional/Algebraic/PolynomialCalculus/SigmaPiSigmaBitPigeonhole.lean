@@ -443,6 +443,10 @@ private theorem cube_of_refutation {m ℓ D k : ℕ}
     (fun j => ⟨lowDegree_mono (by omega) (hQ j), by simp [Q, P]⟩) hπ'
   exact cubeDerivable_mono subset_rfl (degree_clock_le hD) (by simpa using hmul)
 
+private theorem not_queried {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)} {i : Fin m}
+    (hi : ¬ ∃ p ∈ M, p.1 = i) : i ∈ (M.image Prod.fst)ᶜ := by
+  simpa [mem_image] using hi
+
 private theorem embed_trichotomy {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
     (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool) (v : Fin m × Fin ℓ) :
@@ -453,54 +457,23 @@ private theorem embed_trichotomy {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (F
   classical
   by_cases h : ∃ p ∈ M, p.1 = v.1
   · let q := M.choose (fun p => p.1 = v.1) (unique_hit hM h)
-    have hconst σ : quadrantEmbed M hM addr β σ v =
-        addr ⟨q, M.choose_mem _ _⟩ (β ⟨q, M.choose_mem _ _⟩) v.2 := by
-      simpa [q] using embed_queried M hM addr β σ h v.2
-    cases hbit : addr ⟨q, M.choose_mem _ _⟩ (β ⟨q, M.choose_mem _ _⟩) v.2
-    · left
-      funext σ
-      rw [hconst σ, hbit, bitVal_false]
-      rfl
-    · right; left
-      funext σ
-      rw [hconst σ, hbit, bitVal_true]
-      rfl
+    cases hbit : addr ⟨q, M.choose_mem _ _⟩ (β ⟨q, M.choose_mem _ _⟩) v.2 <;>
+      [left; (right; left)] <;> funext σ <;> simp [embed_queried M hM addr β σ h, hbit, q]
   · by_cases hs : v.2.val < 2
-    · left
-      funext σ
-      rw [embed_free M hM addr β σ (fun p hp hp1 => h ⟨p, hp, hp1⟩) v.2, quadrantBit_lt _ hs,
-        bitVal_false]
-      rfl
-    · right; right
-      let queried := M.image Prod.fst
+    · exact Or.inl (funext fun σ => by simp [embed_free M hM addr β σ
+        (fun p hp hp1 => h ⟨p, hp, hp1⟩), quadrantBit_lt _ hs])
+    · let queried := M.image Prod.fst
       let free := (queriedᶜ).orderIsoOfFin (by rw [card_compl, Fintype.card_fin])
-      refine ⟨(free.symm ⟨v.1, mem_compl.2 ?_⟩, ⟨v.2.val - 2, by have := v.2.isLt; omega⟩), ?_⟩
-      · intro hmem
-        obtain ⟨p, hp, hp1⟩ := mem_image.mp hmem
-        exact h ⟨p, hp, hp1⟩
-      · intro σ
-        rw [embed_free M hM addr β σ (fun p hp hp1 => h ⟨p, hp, hp1⟩) v.2]
-        simp [quadrantBit, hs, free, queried]
-
-private theorem pull_bit {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
-    (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
-    (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
-    (v : Fin m × Fin ℓ) :
-    (fun σ => bitVal (ZMod 2) (quadrantEmbed M hM addr β σ v)) ∈
-      lowDegree (ZMod 2) (Fin (m - #(M.image Prod.fst)) × Fin (ℓ - 2)) 1 := by
-  classical
-  rcases embed_trichotomy hℓ hM addr β v with h0 | h1 | ⟨u, hu⟩
-  · simp [h0]
-  · simpa [h1] using one_mem_lowDegree 1
-  · simpa [show (fun σ => bitVal (ZMod 2) (quadrantEmbed M hM addr β σ v)) =
-      fun σ => bitVal (ZMod 2) (σ u) from funext hu] using bitVal_mem_lowDegree u
+      refine Or.inr (Or.inr ⟨(free.symm ⟨v.1, not_queried h⟩,
+          ⟨v.2.val - 2, by have := v.2.isLt; omega⟩), fun σ => ?_⟩)
+      simp [embed_free M hM addr β σ (fun p hp hp1 => h ⟨p, hp, hp1⟩),
+        quadrantBit, hs, free, queried]
 
 /-- Pull a cube derivation back along `φ` when every output coordinate is `0`, `1`, or a copied
 input coordinate, and every axiom is either killed or sent to an axiom of the smaller instance. -/
 private theorem cubeDerivable_comp {κ ι : Type*} {E : ℕ}
     {F : Set ((κ → Bool) → ZMod 2)} {G : Set ((ι → Bool) → ZMod 2)}
     (φ : (κ → Bool) → ι → Bool)
-    (hbit : ∀ v, (fun σ => bitVal (ZMod 2) (φ σ v)) ∈ lowDegree (ZMod 2) κ 1)
     (hcoord : ∀ v, (fun σ => bitVal (ZMod 2) (φ σ v)) = 0 ∨
       (fun σ => bitVal (ZMod 2) (φ σ v)) = 1 ∨
       ∃ u, ∀ σ, bitVal (ZMod 2) (φ σ v) = bitVal (ZMod 2) (σ u))
@@ -508,6 +481,11 @@ private theorem cubeDerivable_comp {κ ι : Type*} {E : ℕ}
     {g : (ι → Bool) → ZMod 2} (hg : g ∈ cubeDerivable G E) :
     (fun σ => g (φ σ)) ∈ cubeDerivable F E := by
   classical
+  have hbit (v) : (fun σ => bitVal (ZMod 2) (φ σ v)) ∈ lowDegree (ZMod 2) κ 1 := by
+    rcases hcoord v with h0 | h1 | ⟨u, hu⟩
+    · simp [h0]
+    · simpa [h1] using one_mem_lowDegree 1
+    · simpa [funext hu] using bitVal_mem_lowDegree u
   let pulled := (cubeDerivable F E).comap (LinearMap.funLeft (ZMod 2) (ZMod 2) φ)
   refine cubeDerivable_le (F := G) (k := E) (M := pulled)
     (fun f hf hd => ?hF) (fun v q hq hd => ?hX) hg
@@ -540,21 +518,6 @@ private theorem cubeDerivable_comp {κ ι : Type*} {E : ℕ}
       rw [hfun]
       exact bitVal_mul_mem_cubeDerivable (by simpa [pulled] using hq)
         (by rw [← hfun]; exact comp_mem_lowDegree hbit hd)
-
-private theorem pullback_embed {m ℓ E : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
-    (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
-    (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
-    (haxiom : ∀ f ∈ bitAxioms m ℓ,
-      (fun σ : Fin (m - #(M.image Prod.fst)) × Fin (ℓ - 2) → Bool =>
-          f (quadrantEmbed M hM addr β σ)) = 0 ∨
-        (fun σ => f (quadrantEmbed M hM addr β σ)) ∈
-          bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2))
-    {g : (Fin m × Fin ℓ → Bool) → ZMod 2}
-    (hg : g ∈ cubeDerivable (bitAxioms m ℓ) E) :
-    (fun σ => g (quadrantEmbed M hM addr β σ)) ∈
-      cubeDerivable (bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2)) E := by
-  exact cubeDerivable_comp (quadrantEmbed M hM addr β) (pull_bit hℓ hM addr β)
-    (fun v => embed_trichotomy hℓ hM addr β v) haxiom hg
 
 private theorem eval_hole {m ℓ : ℕ} (i i' : Fin m) (a : Fin ℓ → Bool)
     (x : Fin m × Fin ℓ → Bool) :
@@ -651,10 +614,6 @@ private theorem outside_zero {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m
   intro ⟨hrow, _⟩
   have hq := embed_is_quadrant hℓ hM addr β σ (fun p hp hp1 => hi ⟨p, hp, hp1⟩)
   exact (ha ⟨by simpa [← hrow] using hq.1, by simpa [← hrow] using hq.2⟩).elim
-
-private theorem not_queried {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)} {i : Fin m}
-    (hi : ¬ ∃ p ∈ M, p.1 = i) : i ∈ (M.image Prod.fst)ᶜ := by
-  simpa [mem_image] using hi
 
 private theorem embed_free_row {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
@@ -921,7 +880,9 @@ theorem exp_div_four_lt_ncard_productTerms_bitPigeonhole {m ℓ : ℕ} (hℓ : 1
         (fun σ => f (quadrantEmbed M hinj addr β σ)) ∈
           bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2) :=
     axiom_embed (by omega) hinj addr htrue hinjA β hf
-  have hpull (β) := pullback_embed (by omega) hinj addr β (haxiom β) hder
+  have hpull (β) :=
+    cubeDerivable_comp (quadrantEmbed M hinj addr β)
+      (fun v => embed_trichotomy (by omega) hinj addr β v) (haxiom β) hder
   have hone : (1 : (Fin (m - #(M.image Prod.fst)) × Fin (ℓ - 2) → Bool) → ZMod 2) ∈
       cubeDerivable (bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2)) (3 * D) := by
     have hsum := sum_embed_eq_one hinj addr hbit hstable hsump hMmem hmax
