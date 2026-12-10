@@ -138,18 +138,11 @@ private theorem offset_budget {k : ℕ} (hk : 2 ≤ k) :
     _ ≤ 2 * t ^ 2 + 1 := by rw [show t * (2 * t) = 2 * t ^ 2 by ring]; omega
     _ ≤ 2 ^ (2 * t) := Nat.two_mul_sq_add_one_le_two_pow_two_mul t
 
-private theorem gamma_le_two_pow_offset (k : ℕ) :
-    countingBChoiceCoeff k ≤ 2 ^ offset k := by
-  have hgo : countingBChoiceCoeff k ≤ offset k :=
-    (Nat.le_mul_of_pos_right _ (by omega : 0 < Nat.clog 2 (4 * countingBChoiceCoeff k) +
-      3 * (k - 1) + 1)).trans (by unfold offset; omega)
-  exact hgo.trans Nat.lt_two_pow_self.le
-
 /-- The exponent `off + ⌈log₂ B⌉ + ⌈log₂ (⌈log₂ B⌉ + 1)⌉` passes when `off` clears the
-width-`k` coefficient: `Γ ≤ 2 ^ off` and
-`Γ * (⌈log₂ (4 Γ)⌉ + (k - 1) * off + 2 * (k - 1)) ≤ 2 ^ off`. -/
+width-`k` coefficient:
+`Γ * (⌈log₂ (4 Γ)⌉ + (k - 1) * off + 2 * (k - 1)) ≤ 2 ^ off`.
+That product bound gives `Γ ≤ 2 ^ off`, since `k ≥ 2` makes the second factor positive. -/
 private theorem accepts_at_offset {k B off : ℕ} (hk : 2 ≤ k)
-    (hgamma : countingBChoiceCoeff k ≤ 2 ^ off)
     (hbudget : countingBChoiceCoeff k * (Nat.clog 2 (4 * countingBChoiceCoeff k) +
       (k - 1) * off + 2 * (k - 1)) ≤ 2 ^ off) :
     CountingExponentAccepts k B
@@ -159,11 +152,10 @@ private theorem accepts_at_offset {k B off : ℕ} (hk : 2 ≤ k)
   let a := Nat.clog 2 (4 * g)
   let s := k - 1
   let m := off + L + Nat.clog 2 (L + 1)
+  have hgamma : g ≤ 2 ^ off := (Nat.le_mul_of_pos_right _ (by omega)).trans hbudget
   have hL : Nat.clog 2 (L + 1) ≤ L := Nat.clog_le_of_le_pow Nat.lt_two_pow_self
   have hm : m ≤ off + 2 * L := by
     dsimp only [m, L] at *; omega
-  have hbudget0 : g * (a + s * off + 2 * s) ≤ 2 ^ off := by
-    simpa [g, a, s] using hbudget
   have hcoeff : g * (a + s * m) ≤ 2 ^ off * (L + 1) := by
     calc g * (a + s * m)
         ≤ g * (a + s * (off + 2 * L)) := by gcongr
@@ -185,13 +177,10 @@ private theorem accepts_at_offset {k B off : ℕ} (hk : 2 ≤ k)
     _ = 2 ^ (off + L + Nat.clog 2 (L + 1)) := by
       rw [pow_add, pow_add]
       ring
-    _ = 2 ^ (off + Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1)) := by
-      dsimp only [L]
 
 private theorem candidate_accepts {k B : ℕ} (hk : 2 ≤ k) :
     CountingExponentAccepts k B (candidateExponent k B) := by
-  simpa [candidateExponent] using
-    accepts_at_offset hk (gamma_le_two_pow_offset k) (offset_budget hk)
+  simpa [candidateExponent] using accepts_at_offset hk (offset_budget hk)
 
 private theorem exists_accepts {k : ℕ} (hk : 2 ≤ k) (B : ℕ) :
     ∃ m, CountingExponentAccepts k B m := ⟨candidateExponent k B, candidate_accepts hk⟩
@@ -276,11 +265,10 @@ private theorem two_pow_clog_slack_le {B s : ℕ} (hB : 1 ≤ B) :
 `2 ^ (offset k + 2)`. -/
 theorem countingThresholdBase_three_le {B : ℕ} (hB : 1 ≤ B) :
     countingThresholdBase 3 B ≤ 2048 * B * (Nat.clog 2 B + 1) := by
-  have hgamma : countingBChoiceCoeff 3 ≤ 2 ^ 9 := by decide
   have hbudget : countingBChoiceCoeff 3 * (Nat.clog 2 (4 * countingBChoiceCoeff 3) +
       (3 - 1) * 9 + 2 * (3 - 1)) ≤ 2 ^ 9 := by decide
   refine (thresholdBase_le_two_pow_of_accepts (k := 3) (by decide) hB
-      (accepts_at_offset (by decide) hgamma hbudget)).trans ?_
+      (accepts_at_offset (off := 9) (by decide) hbudget)).trans ?_
   simpa [show (2048 : ℕ) = 2 ^ (9 + 2) by decide] using two_pow_clog_slack_le (s := 9) hB
 
 /-- The first-success base is at most a constant times `B * (Nat.clog 2 B + 1)` for `B ≥ 1`, an
