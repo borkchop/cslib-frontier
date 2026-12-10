@@ -145,33 +145,53 @@ private theorem gamma_le_two_pow_offset (k : ℕ) :
       3 * (k - 1) + 1)).trans (by unfold offset; omega)
   exact hgo.trans Nat.lt_two_pow_self.le
 
-private theorem candidate_accepts {k B : ℕ} (hk : 2 ≤ k) :
-    CountingExponentAccepts k B (candidateExponent k B) := by
-  let L := Nat.clog 2 B; let g := countingBChoiceCoeff k
-  let a := Nat.clog 2 (4 * g); let s := k - 1
+/-- The exponent `off + ⌈log₂ B⌉ + ⌈log₂ (⌈log₂ B⌉ + 1)⌉` passes when `off` clears the
+width-`k` coefficient: `Γ ≤ 2 ^ off` and
+`Γ * (⌈log₂ (4 Γ)⌉ + (k - 1) * off + 2 * (k - 1)) ≤ 2 ^ off`. -/
+private theorem accepts_at_offset {k B off : ℕ} (hk : 2 ≤ k)
+    (hgamma : countingBChoiceCoeff k ≤ 2 ^ off)
+    (hbudget : countingBChoiceCoeff k * (Nat.clog 2 (4 * countingBChoiceCoeff k) +
+      (k - 1) * off + 2 * (k - 1)) ≤ 2 ^ off) :
+    CountingExponentAccepts k B
+      (off + Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1)) := by
+  let L := Nat.clog 2 B
+  let g := countingBChoiceCoeff k
+  let a := Nat.clog 2 (4 * g)
+  let s := k - 1
+  let m := off + L + Nat.clog 2 (L + 1)
   have hL : Nat.clog 2 (L + 1) ≤ L := Nat.clog_le_of_le_pow Nat.lt_two_pow_self
-  have hm : candidateExponent k B ≤ offset k + 2 * L := by
-    dsimp only [candidateExponent, L] at *; omega
-  have hbudget : g * (a + s * offset k + 2 * s) ≤ 2 ^ offset k := offset_budget hk
-  have hcoeff : g * (a + s * candidateExponent k B) ≤ 2 ^ offset k * (L + 1) := by
-    calc g * (a + s * candidateExponent k B)
-        ≤ g * (a + s * (offset k + 2 * L)) := by gcongr
-      _ ≤ g * (a + s * offset k + 2 * s) * (L + 1) := by
-          have : g * (a + s * offset k + 2 * s) * (L + 1) =
-              g * (a + s * (offset k + 2 * L)) + g * (a + s * offset k) * L + 2 * g * s := by ring
+  have hm : m ≤ off + 2 * L := by
+    dsimp only [m, L] at *; omega
+  have hbudget0 : g * (a + s * off + 2 * s) ≤ 2 ^ off := by
+    simpa [g, a, s] using hbudget
+  have hcoeff : g * (a + s * m) ≤ 2 ^ off * (L + 1) := by
+    calc g * (a + s * m)
+        ≤ g * (a + s * (off + 2 * L)) := by gcongr
+      _ ≤ g * (a + s * off + 2 * s) * (L + 1) := by
+          have : g * (a + s * off + 2 * s) * (L + 1) =
+              g * (a + s * (off + 2 * L)) + g * (a + s * off) * L + 2 * g * s := by ring
           omega
-      _ ≤ 2 ^ offset k * (L + 1) := by gcongr
-  refine ⟨(gamma_le_two_pow_offset k).trans (Nat.pow_le_pow_right (by decide) (by
-    unfold candidateExponent; omega)), ?_⟩
-  calc B * g * Nat.clog 2 (4 * countingDepthCoeff k (2 ^ candidateExponent k B) *
-          2 ^ candidateExponent k B)
-      ≤ B * (g * (a + s * candidateExponent k B)) := by
-        rw [Nat.mul_assoc]; gcongr; exact clog_depthCoeff_le hk _
-    _ ≤ B * (2 ^ offset k * (L + 1)) := by gcongr
-    _ ≤ 2 ^ L * (2 ^ offset k * 2 ^ Nat.clog 2 (L + 1)) :=
+      _ ≤ 2 ^ off * (L + 1) := by gcongr
+  refine ⟨hgamma.trans (Nat.pow_le_pow_right (by decide) (by omega)), ?_⟩
+  calc B * g * Nat.clog 2 (4 * countingDepthCoeff k (2 ^ m) * 2 ^ m)
+      ≤ B * (g * (a + s * m)) := by
+        rw [Nat.mul_assoc]
+        gcongr
+        exact clog_depthCoeff_le hk _
+    _ ≤ B * (2 ^ off * (L + 1)) := by gcongr
+    _ ≤ 2 ^ L * (2 ^ off * 2 ^ Nat.clog 2 (L + 1)) :=
       Nat.mul_le_mul (Nat.le_pow_clog (by decide) B)
         (Nat.mul_le_mul_left _ (Nat.le_pow_clog (by decide) (L + 1)))
-    _ = 2 ^ candidateExponent k B := by unfold candidateExponent; rw [pow_add, pow_add]; ring
+    _ = 2 ^ (off + L + Nat.clog 2 (L + 1)) := by
+      rw [pow_add, pow_add]
+      ring
+    _ = 2 ^ (off + Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1)) := by
+      dsimp only [L]
+
+private theorem candidate_accepts {k B : ℕ} (hk : 2 ≤ k) :
+    CountingExponentAccepts k B (candidateExponent k B) := by
+  simpa [candidateExponent] using
+    accepts_at_offset hk (gamma_le_two_pow_offset k) (offset_budget hk)
 
 private theorem exists_accepts {k : ℕ} (hk : 2 ≤ k) (B : ℕ) :
     ∃ m, CountingExponentAccepts k B m := ⟨candidateExponent k B, candidate_accepts hk⟩
@@ -236,62 +256,31 @@ private theorem thresholdBase_le_candidate {k B : ℕ} (hk : 2 ≤ k) (hB : 1 �
     countingThresholdBase k B ≤ 2 ^ candidateExponent k B :=
   thresholdBase_le_two_pow_of_accepts hk hB (candidate_accepts hk)
 
-/-- `2 ^ (⌈log₂ B⌉ + ⌈log₂ (⌈log₂ B⌉ + 1)⌉ + s) ≤ 2 ^ (s + 2) * B * (⌈log₂ B⌉ + 1)`. -/
+/-- `2 ^ (s + ⌈log₂ B⌉ + ⌈log₂ (⌈log₂ B⌉ + 1)⌉) ≤ 2 ^ (s + 2) * B * (⌈log₂ B⌉ + 1)`. -/
 private theorem two_pow_clog_slack_le {B s : ℕ} (hB : 1 ≤ B) :
-    2 ^ (Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1) + s) ≤
+    2 ^ (s + Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1)) ≤
       2 ^ (s + 2) * B * (Nat.clog 2 B + 1) := by
-  calc 2 ^ (Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1) + s)
-      = 2 ^ Nat.clog 2 B * 2 ^ Nat.clog 2 (Nat.clog 2 B + 1) * 2 ^ s := by
+  calc 2 ^ (s + Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1))
+      = 2 ^ s * 2 ^ Nat.clog 2 B * 2 ^ Nat.clog 2 (Nat.clog 2 B + 1) := by
         rw [Nat.pow_add, Nat.pow_add]
-    _ ≤ (2 * B) * (2 * (Nat.clog 2 B + 1)) * 2 ^ s :=
-      Nat.mul_le_mul (Nat.mul_le_mul (Nat.pow_clog_le_mul (by decide) (by omega))
-        (Nat.pow_clog_le_mul (by decide) (by omega))) le_rfl
-    _ = 2 ^ (s + 2) * B * (Nat.clog 2 B + 1) := by rw [Nat.pow_add]; ring
-
-/-- At width 3 the exponent `⌈log₂ B⌉ + ⌈log₂ (⌈log₂ B⌉ + 1)⌉ + 9` passes the exact test.
-The slack `9` is enough for every `B ≥ 1`: `16 * (2 * m + 6) ≤ 512 * (⌈log₂ B⌉ + 1)`. -/
-private theorem countingExponentThree_accepts (B : ℕ) :
-    CountingExponentAccepts 3 B
-      (Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1) + 9) := by
-  set L := Nat.clog 2 B
-  set c := Nat.clog 2 (L + 1)
-  set m := L + c + 9
-  have hc : c ≤ L := Nat.clog_le_of_le_pow Nat.lt_two_pow_self
-  have hγ : countingBChoiceCoeff 3 = 16 := by decide
-  have hdepth : Nat.clog 2 (4 * countingDepthCoeff 3 (2 ^ m) * 2 ^ m) ≤ 2 * m + 6 := by
-    refine (clog_depthCoeff_le (k := 3) (by decide) m).trans ?_
-    rw [hγ, show (4 * 16 : ℕ) = 64 by decide, show Nat.clog 2 64 = 6 by decide,
-      show (3 : ℕ) - 1 = 2 by decide, Nat.add_comm]
-  have hbudget : 16 * (2 * m + 6) ≤ 512 * (L + 1) := by omega
-  refine ⟨?_, ?_⟩
-  · rw [hγ, show (16 : ℕ) = 2 ^ 4 by decide]
-    exact Nat.pow_le_pow_right (by decide) (by omega)
-  · calc B * countingBChoiceCoeff 3 *
-          Nat.clog 2 (4 * countingDepthCoeff 3 (2 ^ m) * 2 ^ m)
-        = B * 16 * Nat.clog 2 (4 * countingDepthCoeff 3 (2 ^ m) * 2 ^ m) := by rw [hγ]
-      _ ≤ B * (16 * (2 * m + 6)) := by
-        rw [Nat.mul_assoc]
-        gcongr
-      _ ≤ 2 ^ L * (16 * (2 * m + 6)) :=
-        Nat.mul_le_mul_right _ (Nat.le_pow_clog (by decide) B)
-      _ ≤ 2 ^ L * (512 * (L + 1)) := by gcongr
-      _ ≤ 2 ^ L * (2 ^ 9 * 2 ^ c) := by
-        rw [show (512 : ℕ) = 2 ^ 9 by decide]
-        gcongr
-        exact Nat.le_pow_clog (by decide) (L + 1)
-      _ = 2 ^ m := by
-        rw [← Nat.pow_add, ← Nat.pow_add]
-        congr 1
-        omega
+    _ ≤ 2 ^ s * (2 * B) * (2 * (Nat.clog 2 B + 1)) :=
+      Nat.mul_le_mul (Nat.mul_le_mul_left _ (Nat.pow_clog_le_mul (by decide) (by omega)))
+        (Nat.pow_clog_le_mul (by decide) (by omega))
+    _ = 2 ^ (s + 2) * B * (Nat.clog 2 B + 1) := by
+      rw [Nat.pow_add]
+      ring
 
 /-- Width 3: the first-success base is at most `2048 * B * (⌈log₂ B⌉ + 1)` for every `B ≥ 1`.
-`2048 = 2 ^ 11` is `2 ^ 9 * 2 * 2`, from the passing exponent
-`⌈log₂ B⌉ + ⌈log₂ (⌈log₂ B⌉ + 1)⌉ + 9` and `2 ^ ⌈log₂ n⌉ ≤ 2 * n`. This is not the
-width-uniform constant `2 ^ (offset k + 2)`. -/
+`2048 = 2 ^ 11` is `2 ^ 9 * 2 * 2`. The offset `9` clears the width-3 coefficient
+(`16 ≤ 512` and `16 * (6 + 18 + 4) = 448 ≤ 512`). This is not the width-uniform constant
+`2 ^ (offset k + 2)`. -/
 theorem countingThresholdBase_three_le {B : ℕ} (hB : 1 ≤ B) :
     countingThresholdBase 3 B ≤ 2048 * B * (Nat.clog 2 B + 1) := by
+  have hgamma : countingBChoiceCoeff 3 ≤ 2 ^ 9 := by decide
+  have hbudget : countingBChoiceCoeff 3 * (Nat.clog 2 (4 * countingBChoiceCoeff 3) +
+      (3 - 1) * 9 + 2 * (3 - 1)) ≤ 2 ^ 9 := by decide
   refine (thresholdBase_le_two_pow_of_accepts (k := 3) (by decide) hB
-      (countingExponentThree_accepts B)).trans ?_
+      (accepts_at_offset (by decide) hgamma hbudget)).trans ?_
   simpa [show (2048 : ℕ) = 2 ^ (9 + 2) by decide] using two_pow_clog_slack_le (s := 9) hB
 
 /-- The first-success base is at most a constant times `B * (Nat.clog 2 B + 1)` for `B ≥ 1`, an
@@ -301,9 +290,7 @@ theorem exists_countingThresholdBase_le_mul_clog {k : ℕ} (hk : 2 ≤ k) :
     ∃ A : ℕ, ∀ B : ℕ, 1 ≤ B →
       countingThresholdBase k B ≤ A * B * (Nat.clog 2 B + 1) := by
   refine ⟨2 ^ (offset k + 2), fun B hB => (thresholdBase_le_candidate hk hB).trans ?_⟩
-  rw [candidateExponent, show offset k + Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1) =
-    Nat.clog 2 B + Nat.clog 2 (Nat.clog 2 B + 1) + offset k by ring]
-  exact two_pow_clog_slack_le hB
+  simpa [candidateExponent] using two_pow_clog_slack_le (s := offset k) hB
 
 /-- For fixed width the first-success parameter is `O(B log(2B))` as `B` tends to infinity. -/
 theorem isBigO_countingThresholdBase {k : ℕ} (hk : 2 ≤ k) :
