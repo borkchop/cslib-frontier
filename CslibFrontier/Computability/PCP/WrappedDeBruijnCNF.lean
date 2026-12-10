@@ -90,7 +90,7 @@ abbrev wrappedDeBruijnCNFInstance {k m : ℕ} (cls : List (WrappedDeBruijnClause
   depth := m
   accepts v c := ∀ cl ∈ cls, cl.anchor = v → ∃ i, c i = cl.polarity i
 
-private theorem localColor_apply {k m : ℕ} (color : WrappedDeBruijnVertex k m → Bool)
+private theorem localColor_apply {k m : ℕ} {α : Type*} (color : WrappedDeBruijnVertex k m → α)
     (v : WrappedDeBruijnVertex k m) (i : Fin 3) :
     (![color v, color (wrappedDeBruijnSuccessor 0 v),
         color (wrappedDeBruijnSuccessor 1 v)] i) =
@@ -239,10 +239,8 @@ theorem satisfiable_wrappedDeBruijnCNFAccepts_iff {k m : ℕ}
           ![decide (color v = 1), decide (color (wrappedDeBruijnSuccessor 0 v) = 1),
             decide (color (wrappedDeBruijnSuccessor 1 v) = 1)] := by
       funext i
-      fin_cases i
-      · exact decide_eq_one_fin2 (color v)
-      · exact decide_eq_one_fin2 (color (wrappedDeBruijnSuccessor 0 v))
-      · exact decide_eq_one_fin2 (color (wrappedDeBruijnSuccessor 1 v))
+      rw [localColor_apply color v i, localColor_apply (fun u => decide (color u = 1)) v i]
+      exact decide_eq_one_fin2 _
     rw [hfun] at hv
     exact hv
   · rintro ⟨b, hb⟩
@@ -256,10 +254,8 @@ theorem satisfiable_wrappedDeBruijnCNFAccepts_iff {k m : ℕ}
             if b (wrappedDeBruijnSuccessor 1 v) then 1 else 0] i).val = 1)) =
           ![b v, b (wrappedDeBruijnSuccessor 0 v), b (wrappedDeBruijnSuccessor 1 v)] := by
       funext i
-      fin_cases i
-      · exact decide_bool_as_fin2 (b v)
-      · exact decide_bool_as_fin2 (b (wrappedDeBruijnSuccessor 0 v))
-      · exact decide_bool_as_fin2 (b (wrappedDeBruijnSuccessor 1 v))
+      rw [localColor_apply (fun u => if b u then (1 : Fin 2) else 0) v i, localColor_apply b v i]
+      exact decide_bool_as_fin2 _
     rw [hfun]
     exact hv
 
