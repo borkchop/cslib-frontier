@@ -12,7 +12,6 @@ public import CslibFrontier.Foundations.BooleanAnalysis.BooleanQuotient
 public import CslibFrontier.Logics.Propositional.Algebraic.CNF.Boolean
 public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaSize
 public import CslibFrontier.Logics.Propositional.Pigeonhole.Bit
-import CslibFrontier.Foundations.BooleanAnalysis.Symmetrization
 import CslibFrontier.Logics.Propositional.Algebraic.BitPigeonhole
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Annihilator
 import Mathlib.Algebra.CharP.Two
@@ -78,7 +77,10 @@ private theorem six_mul_degree_lt {ℓ : ℕ} (hℓ : 12 ≤ ℓ) :
     let k := 2 ^ ℓ / (192 * ℓ)
     6 * (4 * ℓ * (k + 1)) < 2 ^ (ℓ - 2) := by
   intro k
-  have hpow : 2 ^ ℓ = 2 * 2 ^ (ℓ - 1) := by rw [← Nat.pow_succ']; congr 1; omega
+  have hpow : 2 ^ ℓ = 2 * 2 ^ (ℓ - 1) := by
+    rw [← Nat.pow_succ']
+    congr 1
+    omega
   have hhalf : 96 * ℓ * k ≤ 2 ^ (ℓ - 1) :=
     Nat.le_of_mul_le_mul_left (by
       calc
@@ -97,7 +99,9 @@ private theorem six_mul_degree_lt {ℓ : ℕ} (hℓ : 12 ≤ ℓ) :
       _ < 2 ^ (ℓ - 1) + 2 ^ (ℓ - 1) := Nat.add_lt_add_of_le_of_lt hhalf htail
       _ = 2 ^ ℓ := by rw [← two_mul, ← hpow]
   have h4 : 4 * 2 ^ (ℓ - 2) = 2 ^ ℓ := by
-    rw [show (4 : ℕ) = 2 ^ 2 by decide, ← Nat.pow_add]; congr 1; omega
+    rw [show (4 : ℕ) = 2 ^ 2 by decide, ← Nat.pow_add]
+    congr 1
+    omega
   have h24 : 24 * ℓ * (k + 1) < 2 ^ (ℓ - 2) :=
     Nat.lt_of_mul_lt_mul_left (by
       calc
@@ -152,13 +156,7 @@ private def partner {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ) : Fin ℓ :=
   if a.val = 0 then ⟨1, hℓ⟩ else ⟨0, by omega⟩
 
 private theorem partner_ne {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ) : partner hℓ a ≠ a := by
-  intro h
-  by_cases h0 : a.val = 0
-  · have hv := congrArg Fin.val h
-    simp only [partner, h0, ite_true] at hv
-    exact absurd hv (by decide)
-  · simp only [partner, h0] at h
-    exact h0 (congrArg Fin.val h).symm
+  by_cases h : a.val = 0 <;> simp [partner, h, Fin.ext_iff, eq_comm]
 
 private theorem partner_blocks {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ) {f : Fin ℓ → Bool}
     (hf : f (partner hℓ a) = true) :
@@ -168,7 +166,9 @@ private theorem partner_blocks {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ) {f :
   split at hf <;> simp [hf] at h
 
 private def quadrantBit {ℓ : ℕ} (extra : Fin (ℓ - 2) → Bool) (s : Fin ℓ) : Bool :=
-  if h : s.val < 2 then false else extra ⟨s.val - 2, by have := s.isLt; omega⟩
+  if h : s.val < 2 then false else extra ⟨s.val - 2, by
+        have := s.isLt
+        omega⟩
 
 private theorem quadrantBit_lt {ℓ : ℕ} (extra : Fin (ℓ - 2) → Bool) {s : Fin ℓ}
     (hs : s.val < 2) : quadrantBit extra s = false := by
@@ -179,7 +179,9 @@ private theorem quadrantBit_blocks {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (extra : Fin (
   constructor <;> simp [quadrantBit]
 
 private theorem quadrantBit_leftInverse {ℓ : ℕ} :
-    Function.LeftInverse (fun a u => a ⟨u.val + 2, by have := u.isLt; omega⟩)
+    Function.LeftInverse (fun a u => a ⟨u.val + 2, by
+    have := u.isLt
+    omega⟩)
       (quadrantBit : (Fin (ℓ - 2) → Bool) → Fin ℓ → Bool) := by
   intro extra
   funext u
@@ -192,7 +194,9 @@ private theorem quadrantBit_injective {ℓ : ℕ} :
 /-- An address whose first two bits are `0` is the quadrant bitstring of its remaining bits. -/
 private theorem eq_quadrantBit {ℓ : ℕ} (hℓ : 2 ≤ ℓ) {a : Fin ℓ → Bool}
     (h0 : a ⟨0, by omega⟩ = false) (h1 : a ⟨1, by omega⟩ = false) :
-    a = quadrantBit (fun u => a ⟨u.val + 2, by have := u.isLt; omega⟩) := by
+    a = quadrantBit (fun u => a ⟨u.val + 2, by
+    have := u.isLt
+    omega⟩) := by
   funext s
   by_cases hs : s.val < 2
   · rw [quadrantBit_lt _ hs]
@@ -211,7 +215,8 @@ private theorem card_openAt {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ) :
   let rest : Finset (Fin ℓ) := (univ.erase a).erase (partner hℓ a)
   have hrest : #rest = ℓ - 2 := by
     rw [card_erase_of_mem (mem_erase.2 ⟨hne, mem_univ _⟩), card_erase_of_mem (mem_univ _),
-      card_univ, Fintype.card_fin]; omega
+      card_univ, Fintype.card_fin]
+    omega
   let e : {f : Fin ℓ → Bool // f a = false ∧ f (partner hℓ a) = true} ≃ (rest → Bool) :=
     { toFun := fun f i => f.val i.val
       invFun := fun g => ⟨fun j =>
@@ -283,14 +288,16 @@ private theorem extend_addr {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) (r : Fin m × Fin �
   let used : Finset (Fin ℓ → Bool) :=
     (univ : Finset ({p // p ∈ M} × Bool)).image fun x => addr x.1 x.2
   have hused : #used ≤ 2 * #M := card_image_le.trans <| by
-    rw [card_univ, Fintype.card_prod, Fintype.card_bool, Fintype.card_coe]; omega
+    rw [card_univ, Fintype.card_prod, Fintype.card_bool, Fintype.card_coe]
+    omega
   let openAt := univ.filter fun g : Fin ℓ → Bool =>
     g r.2 = false ∧ g (partner hℓ r.2) = true
   let bad := used.image fun u => Function.update u r.2 false
   have hroom : #bad < #openAt := by
     have hcard : #openAt = 2 ^ (ℓ - 2) := by simpa [openAt] using card_openAt hℓ r.2
     have hadd : 2 * #M < 2 ^ (ℓ - 2) := by
-      rw [card_insert_of_notMem hr, Nat.mul_succ] at hc; omega
+      rw [card_insert_of_notMem hr, Nat.mul_succ] at hc
+      omega
     exact (card_image_le.trans hused).trans_lt (hcard ▸ hadd)
   have hpos : 0 < #(openAt \ bad) := by
     rw [card_sdiff]
@@ -299,7 +306,8 @@ private theorem extend_addr {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) (r : Fin m × Fin �
   have hfA : f r.2 = false ∧ f (partner hℓ r.2) = true := (mem_filter.mp (mem_sdiff.mp hf).1).2
   have hfresh (b) : Function.update f r.2 b ∉ used := fun hmem =>
     (mem_sdiff.mp hf).2 (mem_image.mpr ⟨Function.update f r.2 b, hmem, by
-      ext s; by_cases hs : s = r.2 <;> simp [hs, hfA.left]⟩)
+      ext s
+      by_cases hs : s = r.2 <;> simp [hs, hfA.left]⟩)
   let addr' : {p // p ∈ insert r M} → Bool → Fin ℓ → Bool := fun p b =>
     if h : p.val = r then Function.update f r.2 b
     else addr ⟨p.val, mem_of_mem_insert_of_ne p.property h⟩ b
@@ -337,7 +345,9 @@ private theorem exists_addr {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m 
       fun p => (notMem_empty _ p.property).elim,
       fun p => (notMem_empty _ p.property).elim⟩
   | @insert r M hr ih =>
-    have hc' : 2 * #M ≤ 2 ^ (ℓ - 2) := by rw [card_insert_of_notMem hr] at hc; omega
+    have hc' : 2 * #M ≤ 2 ^ (ℓ - 2) := by
+      rw [card_insert_of_notMem hr] at hc
+      omega
     obtain ⟨addr, hbit, htrue, hstable, hinj⟩ := ih hc'
     exact extend_addr hℓ r hr addr hbit htrue hstable hinj hc
 
@@ -352,35 +362,42 @@ private theorem unique_hit {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
   rintro q ⟨hq, hq1⟩
   exact hM hq hp (hq1.trans hp1.symm)
 
+private noncomputable def freeOrder {m ℓ : ℕ} (M : Finset (Fin m × Fin ℓ)) :=
+  ((M.image Prod.fst)ᶜ).orderIsoOfFin (by rw [card_compl, Fintype.card_fin])
+
+private noncomputable def picked {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
+    (hM : Set.InjOn Prod.fst (↑M : Set (Fin m × Fin ℓ))) {i : Fin m}
+    (h : ∃ p ∈ M, p.1 = i) : {p // p ∈ M} :=
+  ⟨M.choose (fun p => p.1 = i) (unique_hit hM h), M.choose_mem _ _⟩
+
+private theorem picked_fst {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
+    (hM : Set.InjOn Prod.fst (↑M : Set (Fin m × Fin ℓ))) {i : Fin m}
+    (h : ∃ p ∈ M, p.1 = i) : (picked hM h).val.1 = i :=
+  (M.choose_spec (fun p => p.1 = i) (unique_hit hM h)).2
+
 private noncomputable def quadrantEmbed {m ℓ : ℕ} (M : Finset (Fin m × Fin ℓ))
     (hM : Set.InjOn Prod.fst (↑M : Set (Fin m × Fin ℓ)))
     (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
     (σ : Fin (m - #(M.image Prod.fst)) × Fin (ℓ - 2) → Bool) (v : Fin m × Fin ℓ) : Bool :=
   if h : ∃ p ∈ M, p.1 = v.1 then
-    let q := M.choose (fun p => p.1 = v.1) (unique_hit hM h)
-    addr ⟨q, M.choose_mem _ _⟩ (β ⟨q, M.choose_mem _ _⟩) v.2
+    addr (picked hM h) (β (picked hM h)) v.2
   else
-    let queried := M.image Prod.fst
-    let free := (queriedᶜ).orderIsoOfFin (by rw [card_compl, Fintype.card_fin])
-    quadrantBit (fun u => σ (free.symm ⟨v.1, mem_compl.2 (by
-      simpa [queried, mem_image] using h)⟩, u)) v.2
+    quadrantBit (fun u => σ ((freeOrder M).symm ⟨v.1, mem_compl.2 (by
+      simpa [mem_image] using h)⟩, u)) v.2
 
 private theorem embed_queried {m ℓ : ℕ} (M : Finset (Fin m × Fin ℓ))
     (hM : Set.InjOn Prod.fst (↑M : Set (Fin m × Fin ℓ)))
     (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
     (σ) {i : Fin m} (h : ∃ p ∈ M, p.1 = i) (s : Fin ℓ) :
-    quadrantEmbed M hM addr β σ (i, s) =
-      addr ⟨M.choose (fun p => p.1 = i) (unique_hit hM h), M.choose_mem _ _⟩
-        (β ⟨M.choose (fun p => p.1 = i) (unique_hit hM h), M.choose_mem _ _⟩) s := by
-  simp [quadrantEmbed, h]
+    quadrantEmbed M hM addr β σ (i, s) = addr (picked hM h) (β (picked hM h)) s := by
+  simp [quadrantEmbed, picked, h]
 
 private theorem embed_free {m ℓ : ℕ} (M : Finset (Fin m × Fin ℓ))
     (hM : Set.InjOn Prod.fst (↑M : Set (Fin m × Fin ℓ)))
     (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
     (σ) {i : Fin m} (h : ∀ p ∈ M, p.1 ≠ i) (s : Fin ℓ) :
     quadrantEmbed M hM addr β σ (i, s) =
-      quadrantBit (fun u => σ ((((M.image Prod.fst)ᶜ).orderIsoOfFin
-        (by rw [card_compl, Fintype.card_fin])).symm ⟨i,
+      quadrantBit (fun u => σ ((freeOrder M).symm ⟨i,
           mem_compl.2 (by
             intro hmem
             obtain ⟨p, hp, rfl⟩ := mem_image.mp hmem
@@ -456,68 +473,20 @@ private theorem embed_trichotomy {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (F
       ∃ u, ∀ σ, bitVal (ZMod 2) (quadrantEmbed M hM addr β σ v) = bitVal (ZMod 2) (σ u) := by
   classical
   by_cases h : ∃ p ∈ M, p.1 = v.1
-  · let q := M.choose (fun p => p.1 = v.1) (unique_hit hM h)
-    cases hbit : addr ⟨q, M.choose_mem _ _⟩ (β ⟨q, M.choose_mem _ _⟩) v.2 <;>
-      [left; (right; left)] <;> funext σ <;> simp [embed_queried M hM addr β σ h, hbit, q]
+  · let q := picked hM h
+    match hbit : addr q (β q) v.2 with
+    | false => exact Or.inl (funext fun σ => by
+        simp [embed_queried M hM addr β σ h, hbit, q])
+    | true => exact Or.inr <| Or.inl (funext fun σ => by
+        simp [embed_queried M hM addr β σ h, hbit, q])
   · by_cases hs : v.2.val < 2
     · exact Or.inl (funext fun σ => by simp [embed_free M hM addr β σ
         (fun p hp hp1 => h ⟨p, hp, hp1⟩), quadrantBit_lt _ hs])
-    · let queried := M.image Prod.fst
-      let free := (queriedᶜ).orderIsoOfFin (by rw [card_compl, Fintype.card_fin])
-      refine Or.inr (Or.inr ⟨(free.symm ⟨v.1, not_queried h⟩,
-          ⟨v.2.val - 2, by have := v.2.isLt; omega⟩), fun σ => ?_⟩)
-      simp [embed_free M hM addr β σ (fun p hp hp1 => h ⟨p, hp, hp1⟩),
-        quadrantBit, hs, free, queried]
-
-/-- Pull a cube derivation back along `φ` when every output coordinate is `0`, `1`, or a copied
-input coordinate, and every axiom is either killed or sent to an axiom of the smaller instance. -/
-private theorem cubeDerivable_comp {κ ι : Type*} {E : ℕ}
-    {F : Set ((κ → Bool) → ZMod 2)} {G : Set ((ι → Bool) → ZMod 2)}
-    (φ : (κ → Bool) → ι → Bool)
-    (hcoord : ∀ v, (fun σ => bitVal (ZMod 2) (φ σ v)) = 0 ∨
-      (fun σ => bitVal (ZMod 2) (φ σ v)) = 1 ∨
-      ∃ u, ∀ σ, bitVal (ZMod 2) (φ σ v) = bitVal (ZMod 2) (σ u))
-    (haxiom : ∀ f ∈ G, (fun σ => f (φ σ)) = 0 ∨ (fun σ => f (φ σ)) ∈ F)
-    {g : (ι → Bool) → ZMod 2} (hg : g ∈ cubeDerivable G E) :
-    (fun σ => g (φ σ)) ∈ cubeDerivable F E := by
-  classical
-  have hbit (v) : (fun σ => bitVal (ZMod 2) (φ σ v)) ∈ lowDegree (ZMod 2) κ 1 := by
-    rcases hcoord v with h0 | h1 | ⟨u, hu⟩
-    · simp [h0]
-    · simpa [h1] using one_mem_lowDegree 1
-    · simpa [funext hu] using bitVal_mem_lowDegree u
-  let pulled := (cubeDerivable F E).comap (LinearMap.funLeft (ZMod 2) (ZMod 2) φ)
-  refine cubeDerivable_le (F := G) (k := E) (M := pulled)
-    (fun f hf hd => ?hF) (fun v q hq hd => ?hX) hg
-  case hF =>
-    simp only [pulled, Submodule.mem_comap]
-    rcases haxiom f hf with h0 | hmem
-    · have h0' : f ∘ φ = 0 := by ext σ; exact congrFun h0 σ
-      rw [show LinearMap.funLeft (ZMod 2) (ZMod 2) φ f = 0 by
-        simpa [LinearMap.funLeft] using h0']
-      exact Submodule.zero_mem _
-    · exact mem_cubeDerivable_of_mem hmem (comp_mem_lowDegree hbit hd)
-  case hX =>
-    simp only [pulled, Submodule.mem_comap]
-    rcases hcoord v with h0 | h1 | ⟨u, hu⟩
-    · have : LinearMap.funLeft (ZMod 2) (ZMod 2) φ
-          ((fun x => bitVal (ZMod 2) (x v)) * q) = 0 := by
-        funext σ; simp [LinearMap.funLeft, congrFun h0 σ]
-      rw [this]; exact Submodule.zero_mem _
-    · have : LinearMap.funLeft (ZMod 2) (ZMod 2) φ
-          ((fun x => bitVal (ZMod 2) (x v)) * q) =
-          LinearMap.funLeft (ZMod 2) (ZMod 2) φ q := by
-        funext σ; simp [LinearMap.funLeft, congrFun h1 σ]
-      rw [this]
-      simpa [pulled] using hq
-    · have hfun : LinearMap.funLeft (ZMod 2) (ZMod 2) φ
-          ((fun x => bitVal (ZMod 2) (x v)) * q) =
-          (fun σ => bitVal (ZMod 2) (σ u)) *
-            LinearMap.funLeft (ZMod 2) (ZMod 2) φ q := by
-        funext σ; simp [LinearMap.funLeft, Pi.mul_apply, hu σ]
-      rw [hfun]
-      exact bitVal_mul_mem_cubeDerivable (by simpa [pulled] using hq)
-        (by rw [← hfun]; exact comp_mem_lowDegree hbit hd)
+    · refine Or.inr (Or.inr ⟨((freeOrder M).symm ⟨v.1, not_queried h⟩,
+          ⟨v.2.val - 2, by
+            have := v.2.isLt
+            omega⟩), fun σ => ?_⟩)
+      simp [embed_free M hM addr β σ (fun p hp hp1 => h ⟨p, hp, hp1⟩), quadrantBit, hs]
 
 private theorem eval_hole {m ℓ : ℕ} (i i' : Fin m) (a : Fin ℓ → Bool)
     (x : Fin m × Fin ℓ → Bool) :
@@ -544,10 +513,9 @@ private theorem embed_not_quadrant {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset 
     ¬ ((fun s => quadrantEmbed M hM addr β σ (i, s)) ⟨0, by omega⟩ = false ∧
         (fun s => quadrantEmbed M hM addr β σ (i, s)) ⟨1, by omega⟩ = false) := by
   classical
-  let q := M.choose (fun p => p.1 = i) (unique_hit hM hi)
-  have hmem := M.choose_mem (fun p => p.1 = i) (unique_hit hM hi)
+  let q := picked hM hi
   rw [funext fun s => embed_queried M hM addr β σ hi s]
-  exact partner_blocks hℓ q.2 (htrue ⟨q, hmem⟩ (β ⟨q, hmem⟩))
+  exact partner_blocks hℓ q.val.2 (htrue q (β q))
 
 private theorem embed_is_quadrant {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
@@ -590,16 +558,14 @@ private theorem queried_pair_zero {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
   funext σ
   refine eval_hole_ne i i' a _ ?_
   intro hrows
-  let qi := M.choose (fun p => p.1 = i) (unique_hit hM hi)
-  let qi' := M.choose (fun p => p.1 = i') (unique_hit hM hi')
-  have heq : addr ⟨qi, M.choose_mem _ _⟩ (β ⟨qi, M.choose_mem _ _⟩) =
-      addr ⟨qi', M.choose_mem _ _⟩ (β ⟨qi', M.choose_mem _ _⟩) := by
+  let qi := picked hM hi
+  let qi' := picked hM hi'
+  have heq : addr qi (β qi) = addr qi' (β qi') := by
     funext s
     rw [← embed_queried M hM addr β σ hi s, ← embed_queried M hM addr β σ hi' s]
     exact congrFun hrows s
   have hs := congrArg Prod.fst (congrArg Subtype.val (hinjA _ _ _ _ heq).1)
-  exact hlt.ne (((M.choose_spec (fun p => p.1 = i) _).2).symm.trans
-    (hs.trans (M.choose_spec (fun p => p.1 = i') _).2))
+  exact hlt.ne ((picked_fst hM hi).symm.trans (hs.trans (picked_fst hM hi')))
 
 private theorem outside_zero {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
@@ -621,8 +587,7 @@ private theorem embed_free_row {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
     {i : Fin m} (hi : ¬ ∃ p ∈ M, p.1 = i)
     (σ : Fin (m - #(M.image Prod.fst)) × Fin (ℓ - 2) → Bool) :
     (fun s => quadrantEmbed M hM addr β σ (i, s)) =
-      quadrantBit (fun u => σ ((((M.image Prod.fst)ᶜ).orderIsoOfFin
-        (by rw [card_compl, Fintype.card_fin])).symm ⟨i, not_queried (M := M) hi⟩, u)) := by
+      quadrantBit (fun u => σ ((freeOrder M).symm ⟨i, not_queried (M := M) hi⟩, u)) := by
   funext s
   rw [embed_free M hM addr β σ (fun p hp hp1 => hi ⟨p, hp, hp1⟩)]
 
@@ -633,9 +598,10 @@ private theorem row_eq_tail {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m 
     (σ : Fin (m - #(M.image Prod.fst)) × Fin (ℓ - 2) → Bool) {a : Fin ℓ → Bool}
     (h0 : a ⟨0, by omega⟩ = false) (h1 : a ⟨1, by omega⟩ = false) :
     (fun s => quadrantEmbed M hM addr β σ (i, s)) = a ↔
-      (fun u => σ ((((M.image Prod.fst)ᶜ).orderIsoOfFin
-          (by rw [card_compl, Fintype.card_fin])).symm ⟨i, not_queried (M := M) hi⟩, u)) =
-        fun u => a ⟨u.val + 2, by have := u.isLt; omega⟩ := by
+      (fun u => σ ((freeOrder M).symm ⟨i, not_queried (M := M) hi⟩, u)) =
+        fun u => a ⟨u.val + 2, by
+    have := u.isLt
+    omega⟩ := by
   rw [embed_free_row hM addr β hi σ]
   nth_rw 1 [eq_quadrantBit hℓ h0 h1]
   exact quadrantBit_injective.eq_iff
@@ -654,12 +620,13 @@ private theorem free_or {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × F
   by_cases ha : a ⟨0, hz⟩ = false ∧ a ⟨1, ho⟩ = false
   case pos =>
     right
-    let queried := M.image Prod.fst
-    let free := (queriedᶜ).orderIsoOfFin (by rw [card_compl, Fintype.card_fin])
-    let j : Fin (m - #queried) := free.symm ⟨i, not_queried (M := M) hi⟩
-    let j' : Fin (m - #queried) := free.symm ⟨i', not_queried (M := M) hi'⟩
+    let free := freeOrder M
+    let j : Fin (m - #(M.image Prod.fst)) := free.symm ⟨i, not_queried (M := M) hi⟩
+    let j' : Fin (m - #(M.image Prod.fst)) := free.symm ⟨i', not_queried (M := M) hi'⟩
     have hlt' : j < j' := free.symm.lt_iff_lt.2 (Subtype.mk_lt_mk.2 hlt)
-    let tail : Fin (ℓ - 2) → Bool := fun u => a ⟨u.val + 2, by have := u.isLt; omega⟩
+    let tail : Fin (ℓ - 2) → Bool := fun u => a ⟨u.val + 2, by
+    have := u.isLt
+    omega⟩
     refine ⟨(CNF.bitHoleClause j j' tail).toBoolPoly (ZMod 2),
       List.mem_map.mpr ⟨_, CNF.mem_bitPigeonhole.2 ⟨j, j', tail, hlt', rfl⟩, rfl⟩, ?_⟩
     · funext σ
@@ -716,25 +683,22 @@ private theorem monomial_agrees {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
   simp only [monomial]
   refine Finset.prod_congr rfl fun i hi => ?_
   by_cases hhit : ∃ p ∈ M, p.1 = i.1
-  · have huniq := unique_hit hM hhit
-    have hchoose := M.choose_mem (fun p => p.1 = i.1) huniq
-    have hspec := (M.choose_spec (fun p => p.1 = i.1) huniq).2
-    rw [embed_queried M hM addr (Function.update β ⟨q, hq⟩ (!β ⟨q, hq⟩)) σ hhit i.2,
+  · rw [embed_queried M hM addr (Function.update β ⟨q, hq⟩ (!β ⟨q, hq⟩)) σ hhit i.2,
       embed_queried M hM addr β σ hhit i.2]
     by_cases hqfst : q.1 = i.1
-    · have hqeq : M.choose (fun p => p.1 = i.1) huniq = q :=
-        huniq.unique ⟨hchoose, hspec⟩ ⟨hq, hqfst⟩
-      have hsub : (⟨M.choose (fun p => p.1 = i.1) huniq, hchoose⟩ : {p // p ∈ M}) = ⟨q, hq⟩ :=
-        Subtype.ext hqeq
+    · have hsub : picked hM hhit = ⟨q, hq⟩ := Subtype.ext
+        ((unique_hit hM hhit).unique ⟨(picked hM hhit).property, picked_fst hM hhit⟩
+          ⟨hq, hqfst⟩)
       have hbitne : i.2 ≠ q.2 := by
         intro hs
         exact hqS (show q ∈ S from (Prod.ext hqfst.symm hs) ▸ hi)
       rw [hsub, Function.update_self]
       rw [hstable ⟨q, hq⟩ (!β ⟨q, hq⟩) i.2 hbitne,
         hstable ⟨q, hq⟩ (β ⟨q, hq⟩) i.2 hbitne]
-    · have hne : (⟨M.choose (fun p => p.1 = i.1) huniq, hchoose⟩ : {p // p ∈ M}) ≠ ⟨q, hq⟩ := by
+    · have hne : picked hM hhit ≠ ⟨q, hq⟩ := by
         intro h
-        exact hqfst ((congrArg Prod.fst (congrArg Subtype.val h)).symm.trans hspec)
+        exact hqfst ((congrArg Prod.fst (congrArg Subtype.val h)).symm.trans
+          (picked_fst hM hhit))
       simp [Function.update_of_ne hne]
   · rw [embed_free M hM addr _ σ (fun p hp hp1 => hhit ⟨p, hp, hp1⟩) i.2,
       embed_free M hM addr β σ (fun p hp hp1 => hhit ⟨p, hp, hp1⟩) i.2]
@@ -751,11 +715,10 @@ private theorem monomial_max {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
   refine Finset.prod_congr rfl fun p _ => ?_
   have hhit : ∃ q ∈ M, q.1 = p.val.1 := ⟨p.val, p.property, rfl⟩
   rw [embed_queried M hM addr β σ hhit p.val.2]
-  have huniq := unique_hit hM hhit
-  have hch : M.choose (fun q => q.1 = p.val.1) huniq = p.val :=
-    huniq.unique ⟨M.choose_mem _ huniq, (M.choose_spec _ huniq).2⟩ ⟨p.property, rfl⟩
-  simp [show (⟨M.choose _ huniq, M.choose_mem _ huniq⟩ : {x // x ∈ M}) = p from Subtype.ext hch,
-    hbit]
+  have hch : picked hM hhit = p := Subtype.ext
+    ((unique_hit hM hhit).unique ⟨(picked hM hhit).property, picked_fst hM hhit⟩
+      ⟨p.property, rfl⟩)
+  simp [hch, hbit]
 
 private theorem orbit_zero {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
