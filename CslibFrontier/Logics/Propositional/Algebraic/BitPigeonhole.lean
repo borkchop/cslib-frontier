@@ -248,7 +248,59 @@ private theorem refutableInDegree_algFPHP_of_bitPigeonhole [Nontrivial R]
 
 end Substitution
 
+private theorem two_mul_add_three_le_pow {k : ℕ} (hk : 4 ≤ k) : 2 * k + 3 ≤ 2 ^ k := by
+  induction k, hk using Nat.le_induction with
+  | base => norm_num
+  | succ n hn ih =>
+    calc
+      2 * (n + 1) + 3 = (2 * n + 3) + 2 := by ring
+      _ ≤ 2 ^ n + 2 ^ n := by
+        have h2 : 2 ≤ 2 ^ n := Nat.le_trans (by norm_num : 2 ≤ 2 ^ 4)
+          (Nat.pow_le_pow_right (by decide) hn)
+        exact Nat.add_le_add ih h2
+      _ = 2 ^ (n + 1) := by rw [← two_mul, pow_succ, mul_comm]
+
 namespace SemanticPC
+
+/-- The constant `1` derivable on the cube from the bit pigeonhole clause polynomials, in degree
+`e ≥ 2 ℓ`, forces `2 ^ ℓ ≤ 2 e`. This is the cube-derivable bound inside Theorem 3.7. -/
+theorem two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole {m ℓ e : ℕ} (hℓ : 5 ≤ ℓ)
+    (he : 2 * ℓ ≤ e)
+    (h : (1 : (Fin m × Fin ℓ → Bool) → ZMod 2) ∈ PC.cubeDerivable
+      (evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ''
+        {p | p ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2)}) e) :
+    2 ^ ℓ ≤ 2 * e := by
+  have : Nontrivial (ZMod 2) := ⟨0, 1, by decide⟩
+  have hG : ∀ g ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2), g.totalDegree ≤ e + 1 := by
+    intro g hg
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hg
+    obtain ⟨_, _, _, -, rfl⟩ := CNF.mem_bitPigeonhole.1 hc
+    calc
+      ((CNF.bitHoleClause _ _ _).toBoolPoly (ZMod 2)).totalDegree ≤
+          (CNF.bitHoleClause _ _ _).length := Clause.totalDegree_toBoolPoly_le _
+      _ = 2 * ℓ := CNF.length_bitHoleClause _ _ _
+      _ ≤ e := he
+      _ ≤ e + 1 := Nat.le_succ _
+  have hpc := PC.RefutableInDegree.of_one_mem_cubeDerivable hG h
+  have hdeg := le_of_pc_refutableInDegree_algFPHP (n := 2 ^ ℓ) Nat.one_le_two_pow
+    (refutableInDegree_algFPHP_of_bitPigeonhole hpc (by omega) (by omega))
+  have hdiv : (2 ^ ℓ + 1) / 2 = 2 ^ (ℓ - 1) := by
+    have hpow : 2 ^ ℓ = 2 * 2 ^ (ℓ - 1) := by
+      rw [← Nat.pow_succ']
+      congr 1
+      omega
+    rw [hpow, Nat.mul_add_div (by decide)]
+    simp
+  have hhalf : 2 ^ (ℓ - 1) ≤ e := by
+    have := hdeg
+    rw [hdiv] at this
+    omega
+  calc
+    2 ^ ℓ = 2 * 2 ^ (ℓ - 1) := by
+      rw [← Nat.pow_succ']
+      congr 1
+      omega
+    _ ≤ 2 * e := Nat.mul_le_mul_left _ hhalf
 
 /-- **The semantic degree of the bit pigeonhole principle** (Theorem 3.7 of
 [AlekseevGryaznovItsyksonPitassiRobereTzameret2026]). Let `ℓ ≥ 5` and `n = 2 ^ ℓ`, and let `m` be
@@ -259,28 +311,32 @@ theorem two_pow_lt_six_mul_of_refutableInDegree_bitPigeonhole {m ℓ d : ℕ} (h
     (h : RefutableInDegree (evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ''
       {p | p ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2)}) d) :
     2 ^ ℓ < 6 * d := by
+  have h1 := h.one_mem_cubeDerivable
   obtain ⟨k, rfl⟩ : ∃ k, ℓ = k + 1 := ⟨ℓ - 1, by omega⟩
-  have hexp (j : ℕ) (hj : 4 ≤ j) : 2 * j + 3 ≤ 2 ^ j := by
-    induction j, hj using Nat.le_induction with
-    | base => norm_num
-    | succ j _ ih => rw [pow_succ]; omega
-  have hk := hexp k (by omega)
-  have : Nontrivial (ZMod 2) := ⟨0, 1, by decide⟩
-  -- a formal refutation of degree `max (3 d) (2 k + 2) + 1`
-  have hpc := h.pc_refutableInDegree (e := max (3 * d) (2 * (k + 1))) (le_max_left _ _)
-    fun g hg => by
+  have h3 : ¬ 3 ∣ 2 ^ k := fun hdv => by
+    have := Nat.prime_three.dvd_of_dvd_pow hdv
+    omega
+  by_cases hle : 2 * (k + 1) ≤ 3 * d
+  · have hbound := two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole
+      (by omega) hle h1
+    by_contra hge
+    have heq : 2 ^ (k + 1) = 6 * d := by omega
+    have hk : 2 ^ k = 3 * d := by
+      have hpow : 2 ^ (k + 1) = 2 * 2 ^ k := by rw [Nat.pow_succ']
+      have hmul : 2 * 2 ^ k = 2 * (3 * d) := by rw [← hpow, heq]; ring
+      exact Nat.eq_of_mul_eq_mul_left (by decide : 0 < 2) hmul
+    exact h3 ⟨d, hk⟩
+  · have hexp : 2 * (k + 1) < 2 ^ k := by
+      have hpow := two_mul_add_three_le_pow (k := k) (by omega)
+      omega
+    have : Nontrivial (ZMod 2) := ⟨0, 1, by decide⟩
+    have hpc := h.pc_refutableInDegree (e := 2 * (k + 1)) (by omega) fun g hg => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hg
       obtain ⟨i, i', a, -, rfl⟩ := CNF.mem_bitPigeonhole.1 hc
       total_degree [Clause.totalDegree_toBoolPoly_le, CNF.length_bitHoleClause]
-  have := le_of_pc_refutableInDegree_algFPHP Nat.one_le_two_pow
-    (refutableInDegree_algFPHP_of_bitPigeonhole hpc (by omega) (by omega))
-  -- `2 ^ k` is not a multiple of three
-  have h3 : ¬ 3 ∣ 2 ^ k := fun h => by
-    have := Nat.prime_three.dvd_of_dvd_pow h
+    have hdeg := le_of_pc_refutableInDegree_algFPHP Nat.one_le_two_pow
+      (refutableInDegree_algFPHP_of_bitPigeonhole hpc (by omega) (by omega))
     omega
-  rw [pow_succ] at this ⊢
-  have h4 : 3 * d ≠ 2 ^ k := fun h => h3 ⟨d, h.symm⟩
-  omega
 
 end SemanticPC
 

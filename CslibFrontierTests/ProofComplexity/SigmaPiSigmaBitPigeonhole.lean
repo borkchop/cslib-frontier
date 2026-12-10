@@ -12,9 +12,9 @@ import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSi
 /-!
 # Tests: the semantic `ΣΠΣ` size of the bit pigeonhole principle
 
-`k = ⌊2 ^ ℓ / (192 ℓ)⌋` is `0` at `ℓ = 11` and `1` at `ℓ = 12`, and at `ℓ = 12` the degree
-`4 ℓ (k + 1)` is at most `(2 ^ ℓ / 4) / 6`. At `ℓ = 12` and `m = 2 ^ 12 + 1` the size bound is
-`exp (1 / m) / 4`.
+At `ℓ = 28` and `m = 2 ^ 28 + 1`, `k = ⌊2 ^ 28 / (192 * 28)⌋` satisfies `k ^ 2 / m > 9`.
+`Real.add_one_le_exp` then gives `2 < exp (k ^ 2 / m) / 4`, so the size bound is stronger than
+the trivial `1 ≤ (productTerms π).ncard`.
 -/
 
 set_option linter.privateModule false
@@ -23,22 +23,24 @@ namespace CslibFrontierTests.ProofComplexity.SigmaPiSigmaBitPigeonhole
 
 open Cslib.BitString Cslib.Logic.PL Cslib.Logic.PL.SemanticPC
 
-example : 2 ^ 12 / (192 * 12) = 1 := by norm_num
-
-example : 2 ^ 11 / (192 * 11) = 0 := by norm_num
-
-example : 6 * (4 * 12 * (2 ^ 12 / (192 * 12) + 1)) ≤ 2 ^ (12 - 2) := by norm_num
-
-example {len : ℕ} (π : Fin len → SigmaPiSigma (Fin (2 ^ 12 + 1) × Fin 12))
+example {len : ℕ} (π : Fin len → SigmaPiSigma (Fin (2 ^ 28 + 1) × Fin 28))
     (hπ : IsSemanticRefutation
       ((fun g => {x | g x = 0}) ''
-        (evalCubeHom (Fin (2 ^ 12 + 1) × Fin 12) (ZMod 2) ''
-          {p | p ∈ (CNF.bitPigeonhole (2 ^ 12 + 1) 12).toBoolPolys (ZMod 2)}))
+        (evalCubeHom (Fin (2 ^ 28 + 1) × Fin 28) (ZMod 2) ''
+          {p | p ∈ (CNF.bitPigeonhole (2 ^ 28 + 1) 28).toBoolPolys (ZMod 2)}))
       (fun j => {x | (π j).eval x = 0})) :
-    Real.exp (1 / ((2 ^ 12 + 1 : ℕ) : ℝ)) / 4 < (productTerms π).ncard := by
-  have h := exp_div_four_lt_ncard_productTerms_bitPigeonhole (m := 2 ^ 12 + 1) (ℓ := 12)
-    (by norm_num) (by norm_num) hπ
-  have hk : (2 ^ 12 / (192 * 12) : ℕ) = 1 := by norm_num
-  simpa [hk, Nat.cast_one, one_pow] using h
+    2 < (productTerms π).ncard := by
+  have h := exp_div_four_lt_ncard_productTerms_bitPigeonhole (m := 2 ^ 28 + 1) (ℓ := 28)
+    (by norm_num) hπ
+  set x : ℝ := ((2 ^ 28 / (192 * 28) : ℕ) : ℝ) ^ 2 / ((2 ^ 28 + 1 : ℕ) : ℝ)
+  have hx : (9 : ℝ) < x := by norm_num
+  have hexp : (10 : ℝ) < Real.exp x := by
+    linarith [Real.add_one_le_exp x]
+  have hdiv : (2 : ℝ) < Real.exp x / 4 := by
+    have h10 : (10 : ℝ) / 4 < Real.exp x / 4 := by
+      exact div_lt_div_of_pos_right hexp (by norm_num)
+    linarith
+  have hreal : (2 : ℝ) < (productTerms π).ncard := hdiv.trans h
+  exact_mod_cast hreal
 
 end CslibFrontierTests.ProofComplexity.SigmaPiSigmaBitPigeonhole
