@@ -53,6 +53,9 @@ the holes `j` whose bit `t` is set.
 
 ## Main results
 
+* `Cslib.Logic.PL.SemanticPC.two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole`: if the
+  constant `1` is cube-derivable from the bit pigeonhole clause polynomials in degree `e`, and
+  `1 ≤ ℓ` and `2 ℓ ≤ e`, then `2 ^ ℓ ≤ 2 e`.
 * `Cslib.Logic.PL.SemanticPC.two_pow_lt_six_mul_of_refutableInDegree_bitPigeonhole`: the semantic
   degree lower bound.
 
@@ -250,6 +253,48 @@ end Substitution
 
 namespace SemanticPC
 
+/-- For `k ≥ 4`, `4 (k + 1) < 2 ^ (k + 1)`. -/
+private theorem four_mul_succ_lt_pow {k : ℕ} (hk : 4 ≤ k) : 4 * (k + 1) < 2 ^ (k + 1) := by
+  induction k, hk using Nat.le_induction with
+  | base => norm_num
+  | succ n hn ih =>
+    have h4 : 4 ≤ 2 ^ (n + 1) := Nat.le_trans (by decide : 4 ≤ 2 ^ 2)
+      (Nat.pow_le_pow_right (by decide) (by omega))
+    calc
+      4 * (n + 2) = 4 * (n + 1) + 4 := by ring
+      _ < 2 ^ (n + 1) + 2 ^ (n + 1) := Nat.add_lt_add_of_lt_of_le ih h4
+      _ = 2 ^ (n + 2) := by rw [← two_mul, ← Nat.pow_succ']
+
+/-- The constant `1` derivable on the cube from the bit pigeonhole clause polynomials forces
+`2 ^ ℓ ≤ 2 e` whenever `1 ≤ ℓ` and `2 ℓ ≤ e`. -/
+theorem two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole {m ℓ e : ℕ} (hℓ : 1 ≤ ℓ)
+    (he : 2 * ℓ ≤ e)
+    (h : (1 : (Fin m × Fin ℓ → Bool) → ZMod 2) ∈ PC.cubeDerivable
+      (evalCubeHom (Fin m × Fin ℓ) (ZMod 2) ''
+        {p | p ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2)}) e) :
+    2 ^ ℓ ≤ 2 * e := by
+  have : Nontrivial (ZMod 2) := ⟨0, 1, by decide⟩
+  have hG : ∀ g ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2), g.totalDegree ≤ e + 1 := by
+    intro g hg
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hg
+    obtain ⟨_, _, _, -, rfl⟩ := CNF.mem_bitPigeonhole.1 hc
+    calc
+      ((CNF.bitHoleClause _ _ _).toBoolPoly (ZMod 2)).totalDegree ≤
+          (CNF.bitHoleClause _ _ _).length := Clause.totalDegree_toBoolPoly_le _
+      _ = 2 * ℓ := CNF.length_bitHoleClause _ _ _
+      _ ≤ e + 1 := Nat.le_succ_of_le he
+  have hpc := PC.RefutableInDegree.of_one_mem_cubeDerivable hG h
+  have hdeg := le_of_pc_refutableInDegree_algFPHP (n := 2 ^ ℓ) Nat.one_le_two_pow
+    (refutableInDegree_algFPHP_of_bitPigeonhole hpc (by omega) (by omega))
+  have hdiv : (2 ^ ℓ + 1) / 2 = 2 ^ (ℓ - 1) := by
+    have hpow : 2 ^ ℓ = 2 * 2 ^ (ℓ - 1) := by rw [← Nat.pow_succ']; congr 1; omega
+    rw [hpow, Nat.mul_add_div (by decide)]
+    simp
+  have hhalf : 2 ^ (ℓ - 1) ≤ e := by rw [hdiv] at hdeg; omega
+  calc
+    2 ^ ℓ = 2 * 2 ^ (ℓ - 1) := by rw [← Nat.pow_succ']; congr 1; omega
+    _ ≤ 2 * e := Nat.mul_le_mul_left _ hhalf
+
 /-- **The semantic degree of the bit pigeonhole principle** (Theorem 3.7 of
 [AlekseevGryaznovItsyksonPitassiRobereTzameret2026]). Let `ℓ ≥ 5` and `n = 2 ^ ℓ`, and let `m` be
 arbitrary. A semantic polynomial calculus refutation over `ZMod 2`, of degree at most `d`, of the
@@ -260,27 +305,31 @@ theorem two_pow_lt_six_mul_of_refutableInDegree_bitPigeonhole {m ℓ d : ℕ} (h
       {p | p ∈ (CNF.bitPigeonhole m ℓ).toBoolPolys (ZMod 2)}) d) :
     2 ^ ℓ < 6 * d := by
   obtain ⟨k, rfl⟩ : ∃ k, ℓ = k + 1 := ⟨ℓ - 1, by omega⟩
-  have hexp (j : ℕ) (hj : 4 ≤ j) : 2 * j + 3 ≤ 2 ^ j := by
-    induction j, hj using Nat.le_induction with
-    | base => norm_num
-    | succ j _ ih => rw [pow_succ]; omega
-  have hk := hexp k (by omega)
-  have : Nontrivial (ZMod 2) := ⟨0, 1, by decide⟩
-  -- a formal refutation of degree `max (3 d) (2 k + 2) + 1`
-  have hpc := h.pc_refutableInDegree (e := max (3 * d) (2 * (k + 1))) (le_max_left _ _)
-    fun g hg => by
-      obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hg
-      obtain ⟨i, i', a, -, rfl⟩ := CNF.mem_bitPigeonhole.1 hc
-      total_degree [Clause.totalDegree_toBoolPoly_le, CNF.length_bitHoleClause]
-  have := le_of_pc_refutableInDegree_algFPHP Nat.one_le_two_pow
-    (refutableInDegree_algFPHP_of_bitPigeonhole hpc (by omega) (by omega))
-  -- `2 ^ k` is not a multiple of three
-  have h3 : ¬ 3 ∣ 2 ^ k := fun h => by
-    have := Nat.prime_three.dvd_of_dvd_pow h
+  have hone := cubeDerivable_mono subset_rfl (le_max_left (3 * d) (2 * (k + 1)))
+    h.one_mem_cubeDerivable
+  have hbound := two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole (by omega)
+    (le_max_right (3 * d) (2 * (k + 1))) hone
+  have hgrow := four_mul_succ_lt_pow (k := k) (by omega)
+  have h3d : 2 * (k + 1) ≤ 3 * d := by
+    by_contra hgt
+    have hmax : max (3 * d) (2 * (k + 1)) = 2 * (k + 1) :=
+      max_eq_right (Nat.le_of_lt (not_le.mp hgt))
+    have : 2 ^ (k + 1) ≤ 4 * (k + 1) := by
+      calc
+        2 ^ (k + 1) ≤ 2 * max (3 * d) (2 * (k + 1)) := hbound
+        _ = 4 * (k + 1) := by rw [hmax]; ring
+    exact not_le_of_gt hgrow this
+  have hle : 2 ^ (k + 1) ≤ 6 * d := by
+    simpa [max_eq_left h3d, show 2 * (3 * d) = 6 * d by ring] using hbound
+  have h3 : ¬ 3 ∣ 2 ^ k := fun hdv => by
+    have := Nat.prime_three.dvd_of_dvd_pow hdv
     omega
-  rw [pow_succ] at this ⊢
-  have h4 : 3 * d ≠ 2 ^ k := fun h => h3 ⟨d, h.symm⟩
-  omega
+  by_contra hge
+  have heq : 2 ^ (k + 1) = 6 * d := by omega
+  have hk : 2 ^ k = 3 * d := by
+    have hmul : 2 * 2 ^ k = 2 * (3 * d) := by rw [← Nat.pow_succ', heq]; ring
+    exact Nat.eq_of_mul_eq_mul_left (by decide) hmul
+  exact h3 ⟨d, hk⟩
 
 end SemanticPC
 
