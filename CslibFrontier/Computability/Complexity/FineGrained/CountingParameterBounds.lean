@@ -33,6 +33,8 @@ pair. No new schedule, traversal or native counting certificate is introduced.
 ## Main results
 
 * `exists_countingThresholdBase_numGroups_le_clog`: one logarithmic numerical-base bound for all N.
+* `countingThresholdBase_three_numGroups_le`: width 3 with explicit constant `2048`.
+* `countingDepthCoeff_three_numGroups_le`: the width-3 depth coefficient with constant `32768`.
 * `exists_countingDepthCoeff_numGroups_le_pow_clog`: one depth-coefficient bound with degree
   `k - 2`.
 * `polyBounded_countingDepthCoeff_numGroups`: composition with a charged declared-size bound.
@@ -78,6 +80,34 @@ theorem exists_countingThresholdBase_numGroups_le_clog {k : ℕ} (hk : 2 ≤ k) 
   refine ⟨A, fun n => (hA _ (le_max_left _ _)).trans ?_⟩
   rw [Nat.mul_assoc]
   exact Nat.mul_le_mul_left A (max_one_numGroups_mul_clog_le n)
+
+/-- Width 3 names the constant in `exists_countingThresholdBase_numGroups_le_clog`.
+`countingThresholdBase_three_le` supplies `2048`, and `max_one_numGroups_mul_clog_le` turns
+`B * (⌈log₂ B⌉ + 1)` into `⌈log₂ n⌉ + 1`. -/
+theorem countingThresholdBase_three_numGroups_le (n : ℕ) :
+    countingThresholdBase 3 (max 1 (numGroups n)) ≤ 2048 * (Nat.clog 2 n + 1) := by
+  have hB : 1 ≤ max 1 (numGroups n) := le_max_left _ _
+  calc countingThresholdBase 3 (max 1 (numGroups n))
+      ≤ 2048 * max 1 (numGroups n) * (Nat.clog 2 (max 1 (numGroups n)) + 1) :=
+        countingThresholdBase_three_le hB
+    _ = 2048 * (max 1 (numGroups n) * (Nat.clog 2 (max 1 (numGroups n)) + 1)) := by ring
+    _ ≤ 2048 * (Nat.clog 2 n + 1) := Nat.mul_le_mul_left _ (max_one_numGroups_mul_clog_le n)
+
+/-- Width 3 names the constant in `exists_countingDepthCoeff_numGroups_le_pow_clog`.
+The degree is `3 - 2 = 1` and the coefficient is `16 * 2048 = 32768`. -/
+theorem countingDepthCoeff_three_numGroups_le (n : ℕ) :
+    countingDepthCoeff 3 (countingThresholdBase 3 (max 1 (numGroups n))) ≤
+      32768 * (Nat.clog 2 n + 1) := by
+  calc countingDepthCoeff 3 (countingThresholdBase 3 (max 1 (numGroups n)))
+      ≤ countingBChoiceCoeff 3 *
+          countingThresholdBase 3 (max 1 (numGroups n)) ^ (3 - 2) :=
+        countingDepthCoeff_le_mul_pow
+          ((by decide : 1 ≤ 2).trans (two_le_countingThresholdBase _ _))
+    _ = 16 * countingThresholdBase 3 (max 1 (numGroups n)) := by
+        rw [show countingBChoiceCoeff 3 = 16 by decide, show (3 : ℕ) - 2 = 1 by decide, pow_one]
+    _ ≤ 16 * (2048 * (Nat.clog 2 n + 1)) :=
+        Nat.mul_le_mul_left _ (countingThresholdBase_three_numGroups_le n)
+    _ = 32768 * (Nat.clog 2 n + 1) := by ring
 
 /-- One constant and the fixed degree `k - 2` bound the numerical depth coefficient for all
 declared sizes. In particular, width two has degree zero. -/

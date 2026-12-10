@@ -41,6 +41,10 @@ example :
     countingThresholdBase_of_lt_two (k := 1) (by decide) 3,
     countingThresholdBase_zero 3⟩
 
+-- The width-3 constant is `2048` at budget `1`, where `⌈log₂ 1⌉ + 1 = 1`.
+example : countingThresholdBase 3 1 ≤ 2048 := by
+  simpa using countingThresholdBase_three_le (B := 1) (by decide)
+
 -- The selected value feeds the numerical consumer at N = 16 (radius 1, tail 65) and N = 0.
 example :
     (∑ j ∈ range (countingBChoiceCoeff 2 * 16 / countingThresholdBase 2 1 + 1),
