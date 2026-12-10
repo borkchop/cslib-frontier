@@ -56,6 +56,8 @@ relation once: `PiSigma.eval` is the cube evaluation of the polynomial of `PiSig
 
 * `Cslib.Logic.PL.SemanticPC.PiSigma.eval_mem_lowDegree_rank`: `deg f ≤ rank f` for `ΠΣ`.
 * `Cslib.Logic.PL.SemanticPC.SigmaPiSigma.eval_mem_lowDegree_rank`: the same for `ΣΠΣ`.
+* `Cslib.Logic.PL.SemanticPC.mul_eval_mem_lowDegree`: a function that annihilates every product
+  term of rank at least `r` brings a `ΣΠΣ` circuit down to degree at most `deg f + r`.
 
 ## References
 
@@ -233,6 +235,22 @@ theorem PiSigma.eval_mem_lowDegree_rank (f : PiSigma V) :
     funext x; simp only [Pi.add_apply, Pi.one_apply, add_assoc]
     rw [show (1 : ZMod 2) + 1 = 0 from rfl, add_zero]
   rw [this]; exact L.eval_mem_lowDegree
+
+/-- A function that annihilates every product term of rank at least `r` brings a `ΣΠΣ` circuit
+down to degree at most `k + r`. Terms of smaller rank already have degree less than `r`. -/
+theorem mul_eval_mem_lowDegree {k r : ℕ} {f : (V → Bool) → ZMod 2}
+    (hf : f ∈ lowDegree (ZMod 2) V k) (g : SigmaPiSigma V)
+    (h : ∀ T ∈ g, r ≤ T.rank → T.eval * f = 0) :
+    f * SigmaPiSigma.eval g ∈ lowDegree (ZMod 2) V (k + r) := by
+  induction g with
+  | nil => simp
+  | cons T g ih =>
+    rw [SigmaPiSigma.eval_cons, mul_add]
+    refine Submodule.add_mem _ ?_ (ih fun T' hT' => h T' (List.mem_cons_of_mem _ hT'))
+    by_cases hr : r ≤ T.rank
+    · rw [mul_comm, h T List.mem_cons_self hr]
+      exact Submodule.zero_mem _
+    · exact mul_mem_lowDegree hf (lowDegree_mono (by omega) T.eval_mem_lowDegree_rank)
 
 /-- **Degree at most rank** for `ΣΠΣ` circuits. -/
 theorem SigmaPiSigma.eval_mem_lowDegree_rank (g : SigmaPiSigma V) :

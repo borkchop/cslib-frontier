@@ -86,23 +86,6 @@ theorem finite_productTerms {ι : Type*} [Finite ι] (π : ι → SigmaPiSigma V
   obtain ⟨-, i, T, hT, rfl⟩ := hg
   exact ⟨T, Set.mem_iUnion.2 ⟨i, hT⟩, rfl⟩
 
-/-- A function that annihilates every product term of large rank brings a `ΣΠΣ` circuit down to
-low degree. -/
-private theorem mul_eval_mem_lowDegree {k r : ℕ} {f : (V → Bool) → ZMod 2}
-    (hf : f ∈ lowDegree (ZMod 2) V k) (g : SigmaPiSigma V)
-    (h : ∀ T ∈ g, r ≤ T.rank → T.eval * f = 0) :
-    f * SigmaPiSigma.eval g ∈ lowDegree (ZMod 2) V (k + r) := by
-  induction g with
-  | nil => simp
-  | cons T g ih =>
-    rw [SigmaPiSigma.eval_cons, mul_add]
-    refine add_mem ?_ (ih fun T' hT' => h T' (List.mem_cons_of_mem _ hT'))
-    by_cases hr : r ≤ T.rank
-    · rw [mul_comm, h T List.mem_cons_self hr]
-      exact zero_mem _
-    · exact mul_mem_lowDegree hf
-        (lowDegree_mono (by omega) T.eval_mem_lowDegree_rank)
-
 /-- **Theorem 4.4** of [AlekseevGryaznovItsyksonPitassiRobereTzameret2026], with the number of
 sets of at most `k` of `n - r` coordinates as the cost of a product term. Let the axioms `F` have
 degree at most `d₀`, and let `R` be a pseudo-reduction operator for `F` of degree `B`, where

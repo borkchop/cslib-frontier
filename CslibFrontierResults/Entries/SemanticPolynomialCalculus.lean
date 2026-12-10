@@ -12,9 +12,33 @@ import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.PseudoRed
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Semantic
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaPiSize
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaRestriction
+import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaBitPigeonhole
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaSize
 
 /-! # Collected results: semantic polynomial calculus and pseudo-reduction operators -/
+
+register_result "semantic-sigma-pi-sigma-bit-pigeonhole-size" where
+  title := "Alekseev et al.: semantic ΣΠΣ size lower bound for the bit pigeonhole principle"
+  topic := "proof complexity"
+  sources := [
+    { paper := AlekseevGryaznovItsyksonPitassiRobereTzameret2026,
+      theorem := "Theorem 3.2",
+      locator := "ECCC TR26-316, Theorem 3.2 and its proof (pp. 20–23)" }
+  ]
+  theorems := [
+    Cslib.Logic.PL.SemanticPC.exp_div_four_lt_ncard_productTerms_bitPigeonhole
+  ]
+  review := .recorded
+  scope := "Semantic ΣΠΣ polynomial calculus over ZMod 2. A line is a SigmaPiSigma circuit on the \
+    variables Fin m × Fin ℓ, read through the set where it vanishes, and a refutation is \
+    IsSemanticRefutation from the zero sets of the clause polynomials of CNF.bitPigeonhole m ℓ. \
+    For ℓ ≥ 12, n = 2^ℓ and m > n, with k = ⌊n / (192 ℓ)⌋, every such refutation has more than \
+    exp(k^2 / m) / 4 distinct non-zero product terms (SemanticPC.productTerms). This is the bound \
+    proved in the report. The report's headline S(π) = 2^Ω(n^2 / (m ℓ^2)), and the later display \
+    (1/4) exp(n^2 / (384^2 m ℓ^2)), are not stated separately. ℓ ≥ 12 stands in for sufficiently \
+    large. The size counts functions of product terms, not gates of a circuit DAG. Each unordered \
+    pair of pigeons occurs once. The natural external caller is the bit-pigeonhole Res(⊕) line \
+    lower bound, which imports this statement."
 
 register_result "semantic-polynomial-calculus-bit-pigeonhole-degree" where
   title := "Alekseev et al.: semantic polynomial calculus degree lower bound for the bit \

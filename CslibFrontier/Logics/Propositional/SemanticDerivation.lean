@@ -49,8 +49,9 @@ Karchmer–Wigderson game (`Cslib.Communication.DagProtocol`), and such protocol
 
 * `Cslib.Logic.PL.IsSemanticDerivation.mem_of_forall_mem`,
   `Cslib.Logic.PL.IsSemanticRefutation.not_exists_forall_mem`: soundness.
-* `Cslib.Logic.PL.IsSemanticRefutation.preimage`: refutations pull back along any map, so a
-  refutation restricts to any set of points.
+* `Cslib.Logic.PL.IsSemanticDerivation.preimage`,
+  `Cslib.Logic.PL.IsSemanticRefutation.preimage`: derivations and refutations pull back along any
+  map, so a refutation restricts to any set of points.
 * `Cslib.Logic.PL.IsSemanticRefutation.exists_dagProtocol`: the protocol of the proof, with
   communication `2 t` and one inner node per line, under hypotheses weaker than `CC ≤ t`.
 * `Cslib.Logic.PL.IsSemanticRefutation.exists_circuit`,
@@ -131,21 +132,28 @@ theorem IsSemanticRefutation.not_exists_forall_mem {init : Set (Set W)} {D : Fin
   obtain ⟨j, hj⟩ := hD.2
   exact absurd (hD.1.mem_of_forall_mem hw j) (by simp [hj])
 
+/-- **Semantic derivations pull back**: the preimages under any map of the lines of a semantic
+derivation form a semantic derivation of the preimages of the initial sets. -/
+theorem IsSemanticDerivation.preimage {X : Type*} {init : Set (Set W)} {D : Fin k → Set W}
+    (h : IsSemanticDerivation init D) (φ : X → W) :
+    IsSemanticDerivation (Set.preimage φ '' init) fun j => φ ⁻¹' D j := by
+  intro j
+  rcases h j with hj | hj | ⟨i₁, i₂, h₁, h₂, hsub⟩
+  · exact Or.inl ⟨D j, hj, rfl⟩
+  · exact Or.inr (Or.inl (by simp [hj]))
+  · exact Or.inr (Or.inr ⟨i₁, i₂, h₁, h₂, by
+      rw [← Set.preimage_inter]
+      exact Set.preimage_mono hsub⟩)
+
 /-- **Semantic refutations pull back**: the preimages under any map of the lines of a semantic
 refutation form a semantic refutation of the preimages of the initial sets. Restricting a
 refutation to a set of points is the preimage under its inclusion. -/
 theorem IsSemanticRefutation.preimage {X : Type*} {init : Set (Set W)} {D : Fin k → Set W}
     (h : IsSemanticRefutation init D) (φ : X → W) :
     IsSemanticRefutation (Set.preimage φ '' init) fun j => φ ⁻¹' D j := by
-  refine ⟨fun j => ?_, ?_⟩
-  · rcases h.1 j with hj | hj | ⟨i₁, i₂, h₁, h₂, hsub⟩
-    · exact Or.inl ⟨D j, hj, rfl⟩
-    · exact Or.inr (Or.inl (by simp [hj]))
-    · exact Or.inr (Or.inr ⟨i₁, i₂, h₁, h₂, by
-        rw [← Set.preimage_inter]
-        exact Set.preimage_mono hsub⟩)
-  · obtain ⟨j, hj⟩ := h.2
-    exact ⟨j, by simp [hj]⟩
+  refine ⟨h.1.preimage φ, ?_⟩
+  obtain ⟨j, hj⟩ := h.2
+  exact ⟨j, by simp [hj]⟩
 
 namespace SemanticDerivation
 
