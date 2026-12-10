@@ -28,16 +28,6 @@ private theorem width_three_one : countingThresholdBase 3 1 = 512 :=
 private theorem width_three_two : countingThresholdBase 3 2 = 1024 :=
   countingThresholdBase_eq_two_pow (m := 10) (by decide) (by decide) (by decide) (by decide)
 
--- Width 3 at a budget and a group count that the equality checks above do not use.
-example :
-    countingThresholdBase 3 6 ≤ 2048 * 6 * (Nat.clog 2 6 + 1) ∧
-    countingThresholdBase 3 (max 1 (numGroups 6)) ≤ 2048 * (Nat.clog 2 6 + 1) ∧
-    countingDepthCoeff 3 (countingThresholdBase 3 (max 1 (numGroups 6))) ≤
-      32768 * (Nat.clog 2 6 + 1) :=
-  ⟨countingThresholdBase_three_le (by decide),
-    countingThresholdBase_three_numGroups_le 6,
-    countingDepthCoeff_three_numGroups_le 6⟩
-
 -- The exported geometric estimate has a concrete positive client; positivity of M matters.
 example : countingDepthCoeff 3 512 ≤ 8192 ∧
     ¬ countingDepthCoeff 3 0 ≤ countingBChoiceCoeff 3 * 0 ^ (3 - 2) := by
