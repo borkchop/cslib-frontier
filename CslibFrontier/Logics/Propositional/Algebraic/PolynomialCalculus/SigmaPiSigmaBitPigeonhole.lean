@@ -16,7 +16,6 @@ import CslibFrontier.Foundations.BooleanAnalysis.Symmetrization
 import CslibFrontier.Logics.Propositional.Algebraic.BitPigeonhole
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Annihilator
 import Mathlib.Algebra.CharP.Two
-import Mathlib.Algebra.Field.ZMod
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Fintype.Pi
 import Mathlib.LinearAlgebra.Finsupp.LinearCombination
@@ -40,8 +39,9 @@ names `t ≤ k` pigeons. Sending those pigeons to holes outside the quadrant of 
 two bits are `0`, and every other pigeon into that quadrant, leaves a copy of `BPHP` on `m - t`
 pigeons and `2 ^ (ℓ - 2)` holes. Summing the pulled-back derivations cancels every monomial of `p`
 except that maximum one. The constant `1` is therefore cube-derivable in degree `3 D`, so
-`2 ^ (ℓ - 2) ≤ 6 D`, which the choice of `k` forbids. The size counts distinct non-zero product-term
-functions, and each unordered pair of pigeons occurs once. A semantic line may also be the whole
+`2 ^ (ℓ - 2) ≤ 6 D`, which the choice of `k` forbids. The size counts distinct non-zero
+product-term functions, and each unordered pair of pigeons occurs once. A semantic line may
+also be the whole
 cube.
 
 ## Main results
@@ -178,117 +178,67 @@ private theorem quadrantBit_blocks {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (extra : Fin (
     quadrantBit extra ⟨0, by omega⟩ = false ∧ quadrantBit extra ⟨1, by omega⟩ = false := by
   constructor <;> simp [quadrantBit]
 
-private theorem open_filter {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ)
-    (s : Fin ℓ → Finset Bool) (hs : s = Function.update (fun _ => univ) a {false}) :
-    (univ.filter fun f : Fin ℓ → Bool => f a = false ∧ f (partner hℓ a) = true) =
-      (Fintype.piFinset s).filter fun f => f (partner hℓ a) = true := by
-  classical
-  ext f
-  constructor
-  · intro hf
-    rw [mem_filter] at hf
-    refine mem_filter.mpr ⟨Fintype.mem_piFinset.mpr ?_, hf.2.2⟩
-    intro j
-    by_cases hj : j = a
-    · simp [hs, hj, Function.update_self, hf.2.1]
-    · simp [hs, Function.update_of_ne hj]
-  · intro hf
-    rw [mem_filter] at hf
-    have ha := Fintype.mem_piFinset.mp hf.1 a
-    simp only [hs, Function.update_self, mem_singleton] at ha
-    exact mem_filter.mpr ⟨mem_univ _, ha, hf.2⟩
-
-private theorem open_prod {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ)
-    (s : Fin ℓ → Finset Bool) (hs : s = Function.update (fun _ => univ) a {false}) :
-    ∏ j ∈ univ.erase (partner hℓ a), #(s j) = 2 ^ (ℓ - 2) := by
-  classical
-  have hne : partner hℓ a ≠ a := partner_ne hℓ a
-  have ha : a ∈ univ.erase (partner hℓ a) := mem_erase.2 ⟨hne.symm, mem_univ _⟩
-  rw [← insert_erase ha, Finset.prod_insert (notMem_erase _ _)]
-  have hone : #(s a) = 1 := by simp [hs, Function.update_self]
-  have htwo : ∀ j ∈ (univ.erase (partner hℓ a)).erase a, #(s j) = 2 := by
-    intro j hj
-    simp only [hs, Function.update_of_ne (mem_erase.mp hj).1, card_univ, Fintype.card_bool]
-  have hcard : #((univ.erase (partner hℓ a)).erase a) = ℓ - 2 := by
-    rw [card_erase_of_mem ha, card_erase_of_mem (mem_univ _), card_univ, Fintype.card_fin]
-    omega
-  rw [hone, Finset.prod_congr rfl htwo, Finset.prod_const, hcard, one_mul]
-
 private theorem card_openAt {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ) :
     #{f : Fin ℓ → Bool | f a = false ∧ f (partner hℓ a) = true} = 2 ^ (ℓ - 2) := by
   classical
-  let s : Fin ℓ → Finset Bool := Function.update (fun _ => univ) a {false}
-  have htrue : true ∈ s (partner hℓ a) := by simp [s, Function.update_of_ne (partner_ne hℓ a)]
-  rw [open_filter hℓ a s rfl, Fintype.card_filter_piFinset_eq_of_mem s _ htrue,
-    open_prod hℓ a s rfl]
+  have hne := partner_ne hℓ a
+  let rest : Finset (Fin ℓ) := (univ.erase a).erase (partner hℓ a)
+  have hrest : #rest = ℓ - 2 := by
+    rw [card_erase_of_mem (mem_erase.2 ⟨hne, mem_univ _⟩), card_erase_of_mem (mem_univ _),
+      card_univ, Fintype.card_fin]; omega
+  let e : {f : Fin ℓ → Bool // f a = false ∧ f (partner hℓ a) = true} ≃ (rest → Bool) :=
+    { toFun := fun f i => f.val i.val
+      invFun := fun g => ⟨fun j =>
+        if hj : j = a then false
+        else if hj' : j = partner hℓ a then true
+        else g ⟨j, mem_erase.2 ⟨hj', mem_erase.2 ⟨hj, mem_univ _⟩⟩⟩, by
+          constructor <;> simp [hne]⟩
+      left_inv := fun f => by
+        ext j
+        by_cases hj : j = a <;> by_cases hj' : j = partner hℓ a <;>
+          simp [hj, hj', hne, f.property]
+      right_inv := fun g => funext fun i => by
+        simp [show i.val ≠ a from (mem_erase.mp (mem_erase.mp i.property).right).left,
+          show i.val ≠ partner hℓ a from (mem_erase.mp i.property).left] }
+  have hcard : Fintype.card {f : Fin ℓ → Bool // f a = false ∧ f (partner hℓ a) = true} =
+      2 ^ (ℓ - 2) := by
+    rw [Fintype.card_congr e, Fintype.card_fun, Fintype.card_bool, Fintype.card_coe, hrest]
+  simpa [Fintype.card_subtype] using hcard
 
 private theorem extend_clash {m ℓ : ℕ} (r : Fin m × Fin ℓ)
     {M : Finset (Fin m × Fin ℓ)} (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool)
-    (f : Fin ℓ → Bool) {used : Finset (Fin ℓ → Bool)}
-    (hused : used = (univ : Finset ({p // p ∈ M} × Bool)).image fun x => addr x.1 x.2)
-    (hfresh : ∀ b, Function.update f r.2 b ∉ used)
-    (addr' : {p // p ∈ insert r M} → Bool → Fin ℓ → Bool)
-    (haddr : ∀ p b, addr' p b = if h : p.val = r then Function.update f r.2 b
-      else addr ⟨p.val, mem_of_mem_insert_of_ne p.property h⟩ b)
-    {p q : {x // x ∈ insert r M}} (hp : p.val = r) (hq : q.val ≠ r) (b c : Bool)
-    (hEq : addr' p b = addr' q c) : False := by
+    (f : Fin ℓ → Bool)
+    (hfresh : ∀ b, Function.update f r.2 b ∉
+      (univ : Finset ({p // p ∈ M} × Bool)).image fun x => addr x.1 x.2)
+    {q : {x // x ∈ insert r M}} (hq : q.val ≠ r) (b c : Bool)
+    (hEq : Function.update f r.2 b =
+      addr ⟨q.val, mem_of_mem_insert_of_ne q.property hq⟩ c) : False := by
   apply hfresh b
-  have hqu : addr' q c ∈ used := by
-    rw [haddr, hused]
-    simp only [hq]
-    exact mem_image.mpr ⟨(⟨q.val, mem_of_mem_insert_of_ne q.property hq⟩, c), mem_univ _, rfl⟩
-  rw [← hEq] at hqu
-  simpa [haddr, hp, dite_eq_left] using hqu
+  exact mem_image.mpr ⟨(⟨q.val, mem_of_mem_insert_of_ne q.property hq⟩, c), mem_univ _, hEq.symm⟩
 
 private theorem extend_inj {m ℓ : ℕ} (r : Fin m × Fin ℓ)
     {M : Finset (Fin m × Fin ℓ)} (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool)
-    (hinj : ∀ p b q c, addr p b = addr q c → p = q ∧ b = c)
-    (f : Fin ℓ → Bool) (used : Finset (Fin ℓ → Bool))
-    (hused : used = (univ : Finset ({p // p ∈ M} × Bool)).image fun x => addr x.1 x.2)
-    (hfresh : ∀ b, Function.update f r.2 b ∉ used)
-    (addr' : {p // p ∈ insert r M} → Bool → Fin ℓ → Bool)
-    (haddr : ∀ p b, addr' p b = if h : p.val = r then Function.update f r.2 b
-      else addr ⟨p.val, mem_of_mem_insert_of_ne p.property h⟩ b) :
-    ∀ p b q c, addr' p b = addr' q c → p = q ∧ b = c := by
+    (hinj : ∀ p b q c, addr p b = addr q c → p = q ∧ b = c) (f : Fin ℓ → Bool)
+    (hfresh : ∀ b, Function.update f r.2 b ∉
+      (univ : Finset ({p // p ∈ M} × Bool)).image fun x => addr x.1 x.2) :
+    ∀ (p : {x // x ∈ insert r M}) (b : Bool) (q : {x // x ∈ insert r M}) (c : Bool),
+      (if h : p.val = r then Function.update f r.2 b
+        else addr ⟨p.val, mem_of_mem_insert_of_ne p.property h⟩ b) =
+      (if h : q.val = r then Function.update f r.2 c
+        else addr ⟨q.val, mem_of_mem_insert_of_ne q.property h⟩ c) →
+      p = q ∧ b = c := by
   intro p b q c hEq
   by_cases hp : p.val = r <;> by_cases hq : q.val = r
-  · have hb : b = c := by
-      have := congrFun hEq r.2
-      simp only [haddr, hp, hq, dite_eq_left, Function.update_self] at this
-      exact this
-    exact ⟨Subtype.ext (hp.trans hq.symm), hb⟩
-  · exact (extend_clash r addr f hused hfresh addr' haddr hp hq b c hEq).elim
-  · exact (extend_clash r addr f hused hfresh addr' haddr hq hp c b hEq.symm).elim
+  · exact ⟨Subtype.ext (hp.trans hq.symm), by
+      simpa [hp, hq, dite_eq_left, Function.update_self] using congrFun hEq r.2⟩
+  · exact (extend_clash r addr f hfresh hq b c
+      (by simpa [hp, hq, dite_eq_left] using hEq)).elim
+  · exact (extend_clash r addr f hfresh hp c b
+      (by simpa [hp, hq, dite_eq_left] using hEq.symm)).elim
   · have hold := hinj ⟨p.val, mem_of_mem_insert_of_ne p.property hp⟩ b
-      ⟨q.val, mem_of_mem_insert_of_ne q.property hq⟩ c (by simpa [haddr, hp, hq] using hEq)
+      ⟨q.val, mem_of_mem_insert_of_ne q.property hq⟩ c
+      (by simpa [hp, hq] using hEq)
     exact ⟨Subtype.ext (by simpa using congrArg Subtype.val hold.1), hold.2⟩
-
-private theorem open_has_room {ℓ : ℕ} (hℓ : 2 ≤ ℓ) (a : Fin ℓ)
-    {used : Finset (Fin ℓ → Bool)} {n : ℕ} (hused : #used ≤ 2 * n)
-    (hc : 2 * n + 2 ≤ 2 ^ (ℓ - 2)) :
-    #(used.image fun u => Function.update u a false) <
-      #(univ.filter fun g : Fin ℓ → Bool => g a = false ∧ g (partner hℓ a) = true) := by
-  classical
-  let openAt := univ.filter fun g : Fin ℓ → Bool => g a = false ∧ g (partner hℓ a) = true
-  have hcard : #openAt = 2 ^ (ℓ - 2) := by simpa [openAt] using card_openAt hℓ a
-  have hlt : 2 * n < 2 ^ (ℓ - 2) :=
-    Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by decide : 0 < 2)) hc
-  calc
-    #(used.image fun u => Function.update u a false) ≤ #used := card_image_le
-    _ ≤ 2 * n := hused
-    _ < #openAt := by rw [hcard]; exact hlt
-
-private theorem update_not_used {ℓ : ℕ} {r : Fin ℓ} {f : Fin ℓ → Bool}
-    {used : Finset (Fin ℓ → Bool)} (hfA : f r = false)
-    (hbad : f ∉ used.image fun u => Function.update u r false) (b : Bool) :
-    Function.update f r b ∉ used := by
-  intro hmem
-  apply hbad
-  have hback : Function.update (Function.update f r b) r false = f := by
-    ext s
-    by_cases hs : s = r <;> simp [hs, hfA]
-  rw [← hback]
-  exact mem_image.mpr ⟨_, hmem, rfl⟩
 
 private theorem extend_addr {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) (r : Fin m × Fin ℓ)
     {M : Finset (Fin m × Fin ℓ)} (hr : r ∉ M)
@@ -306,25 +256,24 @@ private theorem extend_addr {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) (r : Fin m × Fin �
   classical
   let used : Finset (Fin ℓ → Bool) :=
     (univ : Finset ({p // p ∈ M} × Bool)).image fun x => addr x.1 x.2
-  have hused : #used ≤ 2 * #M := by
-    refine card_image_le.trans ?_
-    rw [card_univ, Fintype.card_prod, Fintype.card_bool, Fintype.card_coe]
-    omega
+  have hused : #used ≤ 2 * #M := card_image_le.trans <| by
+    rw [card_univ, Fintype.card_prod, Fintype.card_bool, Fintype.card_coe]; omega
   let openAt := univ.filter fun g : Fin ℓ → Bool =>
     g r.2 = false ∧ g (partner hℓ r.2) = true
   let bad := used.image fun u => Function.update u r.2 false
   have hroom : #bad < #openAt := by
-    have hadd : 2 * #M + 2 ≤ 2 ^ (ℓ - 2) := by
-      rw [card_insert_of_notMem hr, Nat.mul_succ] at hc
-      omega
-    simpa [openAt, bad] using open_has_room hℓ r.2 hused hadd
+    have hcard : #openAt = 2 ^ (ℓ - 2) := by simpa [openAt] using card_openAt hℓ r.2
+    have hadd : 2 * #M < 2 ^ (ℓ - 2) := by
+      rw [card_insert_of_notMem hr, Nat.mul_succ] at hc; omega
+    exact (card_image_le.trans hused).trans_lt (hcard ▸ hadd)
   have hpos : 0 < #(openAt \ bad) := by
     rw [card_sdiff]
     exact Nat.sub_pos_of_lt (lt_of_le_of_lt (card_le_card inter_subset_left) hroom)
   obtain ⟨f, hf⟩ := Finset.card_pos.mp hpos
   have hfA : f r.2 = false ∧ f (partner hℓ r.2) = true := (mem_filter.mp (mem_sdiff.mp hf).1).2
-  have hfresh (b) : Function.update f r.2 b ∉ used :=
-    update_not_used hfA.1 (mem_sdiff.mp hf).2 b
+  have hfresh (b) : Function.update f r.2 b ∉ used := fun hmem =>
+    (mem_sdiff.mp hf).2 (mem_image.mpr ⟨Function.update f r.2 b, hmem, by
+      ext s; by_cases hs : s = r.2 <;> simp [hs, hfA.left]⟩)
   let addr' : {p // p ∈ insert r M} → Bool → Fin ℓ → Bool := fun p b =>
     if h : p.val = r then Function.update f r.2 b
     else addr ⟨p.val, mem_of_mem_insert_of_ne p.property h⟩ b
@@ -340,15 +289,14 @@ private theorem extend_addr {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) (r : Fin m × Fin �
     · simpa [addr', h] using htrue ⟨p.val, mem_of_mem_insert_of_ne p.property h⟩ b
   · intro p b s hs
     by_cases h : p.val = r
-    · have hs' : s ≠ r.2 := by simpa [h] using hs
-      simp only [addr', h, dite_eq_left]
-      rw [Function.update_of_ne hs', Function.update_of_ne hs']
+    · simp only [addr', h, dite_eq_left]
+      rw [Function.update_of_ne (by simpa [h] using hs),
+        Function.update_of_ne (by simpa [h] using hs)]
     · simpa [addr', h] using hstable ⟨p.val, mem_of_mem_insert_of_ne p.property h⟩ b s hs
-  · exact extend_inj r addr hinj f used rfl hfresh addr' fun p b => by
-      by_cases h : p.val = r <;> simp [addr', h]
+  · simpa [addr'] using extend_inj r addr hinj f hfresh
 
 private theorem exists_addr {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
-    (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ))) (hc : 2 * #M ≤ 2 ^ (ℓ - 2)) :
+    (hc : 2 * #M ≤ 2 ^ (ℓ - 2)) :
     ∃ addr : {p // p ∈ M} → Bool → Fin ℓ → Bool,
       (∀ p b, addr p b p.val.2 = b) ∧
       (∀ p b, addr p b (partner hℓ p.val.2) = true) ∧
@@ -363,10 +311,8 @@ private theorem exists_addr {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m 
       fun p => (notMem_empty _ p.property).elim,
       fun p => (notMem_empty _ p.property).elim⟩
   | @insert r M hr ih =>
-    have hM' : Set.InjOn Prod.fst (M : Set _) := fun a ha b hb heq =>
-      hM (mem_insert_of_mem ha) (mem_insert_of_mem hb) heq
     have hc' : 2 * #M ≤ 2 ^ (ℓ - 2) := by rw [card_insert_of_notMem hr] at hc; omega
-    obtain ⟨addr, hbit, htrue, hstable, hinj⟩ := ih hM' hc'
+    obtain ⟨addr, hbit, htrue, hstable, hinj⟩ := ih hc'
     exact extend_addr hℓ r hr addr hbit htrue hstable hinj hc
 
 /-! ### The quadrant embedding -/
@@ -523,57 +469,51 @@ private theorem pull_bit {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × 
   · simpa [show (fun σ => bitVal (ZMod 2) (quadrantEmbed M hM addr β σ v)) =
       fun σ => bitVal (ZMod 2) (σ u) from funext hu] using bitVal_mem_lowDegree u
 
-private theorem pull_axiom {m ℓ E : ℕ} {M : Finset (Fin m × Fin ℓ)}
-    (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
-    (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
-    (haxiom : ∀ f ∈ bitAxioms m ℓ,
-      (fun σ => f (quadrantEmbed M hM addr β σ)) = 0 ∨
-        (fun σ => f (quadrantEmbed M hM addr β σ)) ∈
-          bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2))
-    (hbit : ∀ v, (fun σ => bitVal (ZMod 2) (quadrantEmbed M hM addr β σ v)) ∈
-      lowDegree (ZMod 2) (Fin (m - #(M.image Prod.fst)) × Fin (ℓ - 2)) 1)
-    (f : (Fin m × Fin ℓ → Bool) → ZMod 2) (hf : f ∈ bitAxioms m ℓ)
-    (hd : f ∈ lowDegree (ZMod 2) (Fin m × Fin ℓ) E) :
-    f ∈ (cubeDerivable (bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2)) E).comap
-      (LinearMap.funLeft (ZMod 2) (ZMod 2) (quadrantEmbed M hM addr β)) := by
+/-- Pull a cube derivation back along `φ` when every output coordinate is `0`, `1`, or a copied
+input coordinate, and every axiom is either killed or sent to an axiom of the smaller instance. -/
+private theorem cubeDerivable_comp {κ ι : Type*} {E : ℕ}
+    {F : Set ((κ → Bool) → ZMod 2)} {G : Set ((ι → Bool) → ZMod 2)}
+    (φ : (κ → Bool) → ι → Bool)
+    (hbit : ∀ v, (fun σ => bitVal (ZMod 2) (φ σ v)) ∈ lowDegree (ZMod 2) κ 1)
+    (hcoord : ∀ v, (fun σ => bitVal (ZMod 2) (φ σ v)) = 0 ∨
+      (fun σ => bitVal (ZMod 2) (φ σ v)) = 1 ∨
+      ∃ u, ∀ σ, bitVal (ZMod 2) (φ σ v) = bitVal (ZMod 2) (σ u))
+    (haxiom : ∀ f ∈ G, (fun σ => f (φ σ)) = 0 ∨ (fun σ => f (φ σ)) ∈ F)
+    {g : (ι → Bool) → ZMod 2} (hg : g ∈ cubeDerivable G E) :
+    (fun σ => g (φ σ)) ∈ cubeDerivable F E := by
   classical
-  let φ := quadrantEmbed M hM addr β
-  simp only [Submodule.mem_comap]
-  rcases haxiom f hf with h0 | hmem
-  · have h0' : f ∘ φ = 0 := by ext σ; exact congrFun h0 σ
-    rw [show LinearMap.funLeft (ZMod 2) (ZMod 2) φ f = 0 by simpa [φ, LinearMap.funLeft] using h0']
-    exact Submodule.zero_mem _
-  · exact mem_cubeDerivable_of_mem hmem (comp_mem_lowDegree hbit hd)
-
-private theorem pull_var {m ℓ E : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
-    (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
-    (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
-    (hbit : ∀ v, (fun σ => bitVal (ZMod 2) (quadrantEmbed M hM addr β σ v)) ∈
-      lowDegree (ZMod 2) (Fin (m - #(M.image Prod.fst)) × Fin (ℓ - 2)) 1)
-    (v : Fin m × Fin ℓ) (q : (Fin m × Fin ℓ → Bool) → ZMod 2)
-    (hq : q ∈ (cubeDerivable (bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2)) E).comap
-      (LinearMap.funLeft (ZMod 2) (ZMod 2) (quadrantEmbed M hM addr β)))
-    (hd : (fun x => bitVal (ZMod 2) (x v)) * q ∈ lowDegree (ZMod 2) (Fin m × Fin ℓ) E) :
-    (fun x => bitVal (ZMod 2) (x v)) * q ∈
-      (cubeDerivable (bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2)) E).comap
-        (LinearMap.funLeft (ZMod 2) (ZMod 2) (quadrantEmbed M hM addr β)) := by
-  classical
-  let φ := quadrantEmbed M hM addr β
-  simp only [Submodule.mem_comap]
-  rcases embed_trichotomy hℓ hM addr β v with h0 | h1 | ⟨u, hu⟩
-  · have : LinearMap.funLeft (ZMod 2) (ZMod 2) φ ((fun x => bitVal (ZMod 2) (x v)) * q) = 0 := by
-      funext σ; simp [φ, LinearMap.funLeft, congrFun h0 σ]
-    rw [this]; exact Submodule.zero_mem _
-  · have : LinearMap.funLeft (ZMod 2) (ZMod 2) φ ((fun x => bitVal (ZMod 2) (x v)) * q) =
-        LinearMap.funLeft (ZMod 2) (ZMod 2) φ q := by
-      funext σ; simp [φ, LinearMap.funLeft, congrFun h1 σ]
-    rw [this]
-    simpa using hq
-  · have hfun : LinearMap.funLeft (ZMod 2) (ZMod 2) φ ((fun x => bitVal (ZMod 2) (x v)) * q) =
-        (fun σ => bitVal (ZMod 2) (σ u)) * LinearMap.funLeft (ZMod 2) (ZMod 2) φ q := by
-      funext σ; simp [φ, hu, LinearMap.funLeft, Pi.mul_apply]
-    rw [hfun]
-    exact bitVal_mul_mem_cubeDerivable hq (by rw [← hfun]; exact comp_mem_lowDegree hbit hd)
+  let pulled := (cubeDerivable F E).comap (LinearMap.funLeft (ZMod 2) (ZMod 2) φ)
+  refine cubeDerivable_le (F := G) (k := E) (M := pulled)
+    (fun f hf hd => ?hF) (fun v q hq hd => ?hX) hg
+  case hF =>
+    simp only [pulled, Submodule.mem_comap]
+    rcases haxiom f hf with h0 | hmem
+    · have h0' : f ∘ φ = 0 := by ext σ; exact congrFun h0 σ
+      rw [show LinearMap.funLeft (ZMod 2) (ZMod 2) φ f = 0 by
+        simpa [LinearMap.funLeft] using h0']
+      exact Submodule.zero_mem _
+    · exact mem_cubeDerivable_of_mem hmem (comp_mem_lowDegree hbit hd)
+  case hX =>
+    simp only [pulled, Submodule.mem_comap]
+    rcases hcoord v with h0 | h1 | ⟨u, hu⟩
+    · have : LinearMap.funLeft (ZMod 2) (ZMod 2) φ
+          ((fun x => bitVal (ZMod 2) (x v)) * q) = 0 := by
+        funext σ; simp [LinearMap.funLeft, congrFun h0 σ]
+      rw [this]; exact Submodule.zero_mem _
+    · have : LinearMap.funLeft (ZMod 2) (ZMod 2) φ
+          ((fun x => bitVal (ZMod 2) (x v)) * q) =
+          LinearMap.funLeft (ZMod 2) (ZMod 2) φ q := by
+        funext σ; simp [LinearMap.funLeft, congrFun h1 σ]
+      rw [this]
+      simpa [pulled] using hq
+    · have hfun : LinearMap.funLeft (ZMod 2) (ZMod 2) φ
+          ((fun x => bitVal (ZMod 2) (x v)) * q) =
+          (fun σ => bitVal (ZMod 2) (σ u)) *
+            LinearMap.funLeft (ZMod 2) (ZMod 2) φ q := by
+        funext σ; simp [LinearMap.funLeft, Pi.mul_apply, hu σ]
+      rw [hfun]
+      exact bitVal_mul_mem_cubeDerivable (by simpa [pulled] using hq)
+        (by rw [← hfun]; exact comp_mem_lowDegree hbit hd)
 
 private theorem pullback_embed {m ℓ E : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
@@ -587,14 +527,8 @@ private theorem pullback_embed {m ℓ E : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (F
     (hg : g ∈ cubeDerivable (bitAxioms m ℓ) E) :
     (fun σ => g (quadrantEmbed M hM addr β σ)) ∈
       cubeDerivable (bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2)) E := by
-  classical
-  let φ := quadrantEmbed M hM addr β
-  let small := bitAxioms (m - #(M.image Prod.fst)) (ℓ - 2)
-  have hbit := pull_bit hℓ hM addr β
-  exact cubeDerivable_le (F := bitAxioms m ℓ) (k := E)
-    (M := (cubeDerivable small E).comap (LinearMap.funLeft (ZMod 2) (ZMod 2) φ))
-    (fun f hf hd => pull_axiom hM addr β haxiom hbit f hf hd)
-    (fun v q hq hd => pull_var hℓ hM addr β hbit v q hq hd) hg
+  exact cubeDerivable_comp (quadrantEmbed M hM addr β) (pull_bit hℓ hM addr β)
+    (fun v => embed_trichotomy hℓ hM addr β v) haxiom hg
 
 private theorem eval_hole {m ℓ : ℕ} (i i' : Fin m) (a : Fin ℓ → Bool)
     (x : Fin m × Fin ℓ → Bool) :
@@ -713,6 +647,31 @@ private theorem outside_zero {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m
   · rw [← hboth.1]; exact hq.1
   · rw [← hboth.1]; exact hq.2
 
+private theorem not_queried {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)} {i : Fin m}
+    (hi : ¬ ∃ p ∈ M, p.1 = i) : i ∈ (M.image Prod.fst)ᶜ := by
+  rw [mem_compl]
+  intro hmem
+  obtain ⟨p, hp, hp1⟩ := mem_image.mp hmem
+  exact hi ⟨p, hp, hp1⟩
+
+private theorem embed_free_tail {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
+    (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
+    (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
+    {i : Fin m} (hi : ¬ ∃ p ∈ M, p.1 = i)
+    (σ : Fin (m - #((M.image Prod.fst))) × Fin (ℓ - 2) → Bool) {a : Fin ℓ → Bool}
+    (hrow : (fun s => quadrantEmbed M hM addr β σ (i, s)) = a) :
+    let queried := M.image Prod.fst
+    let free := (queriedᶜ).orderIsoOfFin (by rw [card_compl, Fintype.card_fin])
+    (fun u => σ (free.symm ⟨i, not_queried (M := M) hi⟩, u)) =
+      fun u => a ⟨u.val + 2, by have := u.isLt; omega⟩ := by
+  intro queried free
+  funext u
+  have hu : u.val + 2 < ℓ := by have := u.isLt; omega
+  have hbit := congrFun hrow ⟨u.val + 2, hu⟩
+  rw [embed_free M hM addr β σ (fun p hp hp1 => hi ⟨p, hp, hp1⟩)] at hbit
+  rw [quadrantBit, dite_eq_right (by omega : ¬ u.val + 2 < 2)] at hbit
+  simpa using hbit
+
 private theorem free_or {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
     (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool) (β : {p // p ∈ M} → Bool)
@@ -729,16 +688,8 @@ private theorem free_or {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × F
     right
     let queried := M.image Prod.fst
     let free := (queriedᶜ).orderIsoOfFin (by rw [card_compl, Fintype.card_fin])
-    have hci : i ∈ queriedᶜ := by
-      rw [mem_compl]
-      intro hmem
-      obtain ⟨p, hp, hp1⟩ := mem_image.mp hmem
-      exact hi ⟨p, hp, hp1⟩
-    have hci' : i' ∈ queriedᶜ := by
-      rw [mem_compl]
-      intro hmem
-      obtain ⟨p, hp, hp1⟩ := mem_image.mp hmem
-      exact hi' ⟨p, hp, hp1⟩
+    have hci := not_queried (M := M) hi
+    have hci' := not_queried (M := M) hi'
     let j : Fin (m - #queried) := free.symm ⟨i, hci⟩
     let j' : Fin (m - #queried) := free.symm ⟨i', hci'⟩
     have hlt' : j < j' :=
@@ -761,26 +712,18 @@ private theorem free_or {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × F
             (by intro u; rfl) (fun u => rfl) s
       · intro hbig
         constructor
-        · funext u
-          have hu : u.val + 2 < ℓ := by have := u.isLt; omega
-          have hbit := congrFun hbig.1 ⟨u.val + 2, hu⟩
-          rw [embed_free M hM addr β σ (fun p hp hp1 => hi ⟨p, hp, hp1⟩)] at hbit
-          rw [quadrantBit, dite_eq_right (by omega : ¬ u.val + 2 < 2)] at hbit
-          simpa [tail, j, free, queried] using hbit
-        · funext u
-          have hu : u.val + 2 < ℓ := by have := u.isLt; omega
-          have hbit := congrFun hbig.2 ⟨u.val + 2, hu⟩
-          rw [embed_free M hM addr β σ (fun p hp hp1 => hi' ⟨p, hp, hp1⟩)] at hbit
-          rw [quadrantBit, dite_eq_right (by omega : ¬ u.val + 2 < 2)] at hbit
-          simpa [tail, j', free, queried] using hbit
+        · simpa [tail, j, free, queried] using embed_free_tail hℓ hM addr β hi σ hbig.1
+        · simpa [tail, j, free, queried] using embed_free_tail hℓ hM addr β hi' σ hbig.2
   case neg => exact Or.inl (outside_zero hℓ hM addr β i i' hi a ha)
 
 
-private theorem mixed_left {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
+private theorem mixed_zero {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
     (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool)
     (htrue : ∀ p b, addr p b (partner hℓ p.val.2) = true) (β : {p // p ∈ M} → Bool)
-    (i i' : Fin m) (a : Fin ℓ → Bool) (hi : ∃ p ∈ M, p.1 = i) (hi' : ¬ ∃ p ∈ M, p.1 = i') :
+    (i i' : Fin m) (a : Fin ℓ → Bool) (leftQueried : Bool)
+    (hQ : ∃ p ∈ M, p.1 = bif leftQueried then i else i')
+    (hF : ¬ ∃ p ∈ M, p.1 = bif leftQueried then i' else i) :
     (fun σ => evalCubeHom _ _ ((CNF.bitHoleClause i i' a).toBoolPoly (ZMod 2))
         (quadrantEmbed M hM addr β σ)) = 0 := by
   funext σ
@@ -788,29 +731,19 @@ private theorem mixed_left {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m �
   apply ite_eq_right_iff.mpr
   intro hboth
   exfalso
-  have hq := embed_is_quadrant hℓ hM addr β σ (fun p hp hp1 => hi' ⟨p, hp, hp1⟩)
-  apply embed_not_quadrant hℓ hM addr htrue β σ hi
-  constructor
-  · rw [hboth.1, ← hboth.2]; exact hq.1
-  · rw [hboth.1, ← hboth.2]; exact hq.2
-
-private theorem mixed_right {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
-    (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
-    (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool)
-    (htrue : ∀ p b, addr p b (partner hℓ p.val.2) = true) (β : {p // p ∈ M} → Bool)
-    (i i' : Fin m) (a : Fin ℓ → Bool) (hi : ¬ ∃ p ∈ M, p.1 = i) (hi' : ∃ p ∈ M, p.1 = i') :
-    (fun σ => evalCubeHom _ _ ((CNF.bitHoleClause i i' a).toBoolPoly (ZMod 2))
-        (quadrantEmbed M hM addr β σ)) = 0 := by
-  funext σ
-  rw [eval_hole]
-  apply ite_eq_right_iff.mpr
-  intro hboth
-  exfalso
-  have hq := embed_is_quadrant hℓ hM addr β σ (fun p hp hp1 => hi ⟨p, hp, hp1⟩)
-  apply embed_not_quadrant hℓ hM addr htrue β σ hi'
-  constructor
-  · rw [hboth.2, ← hboth.1]; exact hq.1
-  · rw [hboth.2, ← hboth.1]; exact hq.2
+  cases leftQueried
+  · simp only [Bool.cond_false] at hQ hF
+    have hq := embed_is_quadrant hℓ hM addr β σ (fun p hp hp1 => hF ⟨p, hp, hp1⟩)
+    apply embed_not_quadrant hℓ hM addr htrue β σ hQ
+    constructor
+    · rw [hboth.right, ← hboth.left]; exact hq.left
+    · rw [hboth.right, ← hboth.left]; exact hq.right
+  · simp only [Bool.cond_true] at hQ hF
+    have hq := embed_is_quadrant hℓ hM addr β σ (fun p hp hp1 => hF ⟨p, hp, hp1⟩)
+    apply embed_not_quadrant hℓ hM addr htrue β σ hQ
+    constructor
+    · rw [hboth.left, ← hboth.right]; exact hq.left
+    · rw [hboth.left, ← hboth.right]; exact hq.right
 
 private theorem axiom_embed {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
@@ -827,8 +760,8 @@ private theorem axiom_embed {m ℓ : ℕ} (hℓ : 2 ≤ ℓ) {M : Finset (Fin m 
   obtain ⟨i, i', a, hlt, rfl⟩ := CNF.mem_bitPigeonhole.1 hc
   by_cases hi : ∃ p ∈ M, p.1 = i <;> by_cases hi' : ∃ p ∈ M, p.1 = i'
   · exact Or.inl (queried_pair_zero hM addr hinjA β hlt hi hi' a)
-  · exact Or.inl (mixed_left hℓ hM addr htrue β i i' a hi hi')
-  · exact Or.inl (mixed_right hℓ hM addr htrue β i i' a hi hi')
+  · exact Or.inl (mixed_zero hℓ hM addr htrue β i i' a true hi hi')
+  · exact Or.inl (mixed_zero hℓ hM addr htrue β i i' a false hi' hi)
   · exact free_or hℓ hM addr β hi hi' hlt a
 
 private theorem monomial_agrees {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
@@ -886,13 +819,6 @@ private theorem monomial_max {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
   simp [show (⟨M.choose _ huniq, M.choose_mem _ huniq⟩ : {x // x ∈ M}) = p from Subtype.ext hch,
     hbit]
 
-private theorem sum_cancel {α : Type*} [Fintype α] (f : α → ZMod 2) (g : α → α)
-    (h2 : ∀ a, g (g a) = a) (hne : ∀ a, g a ≠ a) (heq : ∀ a, f (g a) = f a) : ∑ a, f a = 0 := by
-  classical
-  exact Finset.sum_involution (s := univ) (g := fun a _ => g a)
-    (fun a _ => by rw [heq]; exact CharTwo.add_self_eq_zero _)
-    (fun a _ _ => hne a) (fun _ _ => mem_univ _) (fun a _ => h2 a)
-
 private theorem orbit_zero {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
     (addr : {p // p ∈ M} → Bool → Fin ℓ → Bool)
@@ -908,15 +834,20 @@ private theorem orbit_zero {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
   obtain ⟨q, hq, hqS⟩ := hmiss
   let g : ({x // x ∈ M} → Bool) → ({x // x ∈ M} → Bool) :=
     fun β => Function.update β ⟨q, hq⟩ (!β ⟨q, hq⟩)
-  refine sum_cancel _ g (fun β => by
-    ext x
-    by_cases hx : x = ⟨q, hq⟩
-    · simp [g, hx, Bool.not_not]
-    · simp [g, Function.update_of_ne hx]) (fun β => ?_) (fun β => ?_)
-  · intro h
-    have := congrFun h ⟨q, hq⟩
-    simp [g, Function.update_self] at this
-  · rw [monomial_agrees hM addr hstable hq hqS]
+  refine Finset.sum_involution (s := univ) (g := fun β _ => g β)
+    (fun β _ => by
+      rw [monomial_agrees hM addr hstable hq hqS]
+      exact CharTwo.add_self_eq_zero _)
+    (fun β _ _ => by
+      intro h
+      have := congrFun h ⟨q, hq⟩
+      simp [g, Function.update_self] at this)
+    (fun _ _ => mem_univ _)
+    (fun β _ => by
+      ext x
+      by_cases hx : x = ⟨q, hq⟩
+      · simp [g, hx, Bool.not_not]
+      · simp [g, Function.update_of_ne hx])
 
 private theorem sum_embed_eq_one {m ℓ : ℕ} {M : Finset (Fin m × Fin ℓ)}
     (hM : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)))
@@ -949,15 +880,6 @@ private theorem contradict_clock {ℓ D : ℕ} (hℓ : 12 ≤ ℓ)
     have : 2 * (3 * D) = 6 * D := by ring
     simpa [this] using hbound
   omega
-
-private theorem small_clock_le {ℓ k : ℕ} :
-    2 * (ℓ - 2) ≤ 3 * (4 * ℓ * (k + 1)) := by
-  have h2 : 2 * (ℓ - 2) ≤ 2 * ℓ := by omega
-  have h4 : 2 * ℓ ≤ 4 * ℓ := Nat.mul_le_mul_right _ (by decide)
-  have h12 : 4 * ℓ ≤ 12 * ℓ := Nat.mul_le_mul_right _ (by decide)
-  have htail : 12 * ℓ ≤ 12 * ℓ * (k + 1) := Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
-  have hassoc : 12 * ℓ * (k + 1) = 3 * (4 * ℓ * (k + 1)) := by ring
-  exact h2.trans (h4.trans (h12.trans (by simpa [hassoc] using htail)))
 
 /-- **Theorem 3.2**, in the explicit form proved in the report. For `ℓ ≥ 12` and
 `k = ⌊2 ^ ℓ / (192 ℓ)⌋`, every semantic `ΣΠΣ` refutation of the bit pigeonhole formula has more
@@ -1014,7 +936,7 @@ theorem exp_div_four_lt_ncard_productTerms_bitPigeonhole {m ℓ : ℕ} (hℓ : 1
   have hinj : Set.InjOn Prod.fst (M : Set (Fin m × Fin ℓ)) := (hset M hMmem).1
   have htwo : 2 * #M ≤ 2 ^ (ℓ - 2) :=
     (Nat.mul_le_mul_left 2 (hset M hMmem).2).trans (two_mul_k_le_pow (by omega))
-  obtain ⟨addr, hbit, htrue, hstable, hinjA⟩ := exists_addr (by omega) hinj htwo
+  obtain ⟨addr, hbit, htrue, hstable, hinjA⟩ := exists_addr (by omega) htwo
   have haxiom (β) (f) (hf : f ∈ bitAxioms m ℓ) :
       (fun σ => f (quadrantEmbed M hinj addr β σ)) = 0 ∨
         (fun σ => f (quadrantEmbed M hinj addr β σ)) ∈
@@ -1028,7 +950,7 @@ theorem exp_div_four_lt_ncard_productTerms_bitPigeonhole {m ℓ : ℕ} (hℓ : 1
     exact Submodule.sum_mem _ fun β _ => hpull β
   have hbound := two_pow_le_two_mul_of_one_mem_cubeDerivable_bitPigeonhole
     (m := m - #(M.image Prod.fst)) (ℓ := ℓ - 2) (e := 3 * D)
-    (by omega) (by simpa [D] using small_clock_le) (by simpa [bitAxioms] using hone)
+    (by omega) (by simpa [bitAxioms] using hone)
   exact contradict_clock hℓ (by simp [D, k]) hbound
 
 end Cslib.Logic.PL.SemanticPC
