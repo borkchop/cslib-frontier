@@ -101,4 +101,17 @@ theorem log_add_sixteen_le_self {n : ℕ} (hn : 20 ≤ n) :
   have hcast : (n : ℝ) + 16 ≤ ((2 ^ n : ℕ) : ℝ) := by exact_mod_cast h2n
   exact (Real.log_le_iff_le_exp (by positivity)).mpr (hcast.trans hexp)
 
+/-- For `n ≥ 20`, the bounded-density exponent is at least `1`. -/
+theorem one_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n) :
+    1 ≤ boundedDensityExponent n := by
+  have hL : 1 < Real.log ((n : ℝ) + 16) := one_lt_log_add_sixteen n
+  have hden : 0 < Real.sqrt (Real.log ((n : ℝ) + 16)) :=
+    Real.sqrt_pos.mpr (log_add_sixteen_pos n)
+  have hsqrt : Real.sqrt (Real.log ((n : ℝ) + 16)) ≤ Real.log ((n : ℝ) + 16) :=
+    (Real.sqrt_le_left (log_add_sixteen_pos n).le).mpr (by nlinarith [hL])
+  rw [boundedDensityExponent, le_div_iff₀ hden]
+  calc (1 : ℝ) * Real.sqrt (Real.log ((n : ℝ) + 16))
+      ≤ Real.log ((n : ℝ) + 16) := by simpa using hsqrt
+    _ ≤ (n : ℝ) := log_add_sixteen_le_self hn
+
 end Cslib.Complexity.SubexponentialSAT
