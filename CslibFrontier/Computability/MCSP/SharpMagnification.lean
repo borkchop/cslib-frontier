@@ -129,26 +129,9 @@ theorem errorProb_eq_one_iff {n s : ℕ} (P : ProbabilisticB2Circuit n s)
     errorProb P f x = 1 ↔
       ∀ r : P.seed, (P.circuit r).eval fullInterpretation x 0 ≠ f x := by
   classical
-  rw [errorProb, div_eq_iff (by exact_mod_cast
-    (Fintype.card_pos : 0 < Fintype.card P.seed).ne'), one_mul]
-  constructor
-  · intro h r
-    have hcard : errorCount P f x = Fintype.card P.seed := by exact_mod_cast h
-    rw [errorCount, Finset.card_univ.symm] at hcard
-    have hfilt :
-        Finset.univ.filter (fun r : P.seed =>
-          (P.circuit r).eval fullInterpretation x 0 ≠ f x) = Finset.univ :=
-      Finset.eq_of_subset_of_card_le (Finset.filter_subset _ _) hcard.symm.le
-    have hr : r ∈ Finset.univ.filter (fun r : P.seed =>
-        (P.circuit r).eval fullInterpretation x 0 ≠ f x) := by
-      simp [hfilt]
-    exact (Finset.mem_filter.mp hr).2
-  · intro h
-    have hcard : errorCount P f x = Fintype.card P.seed := by
-      rw [errorCount, Finset.filter_eq_self.mpr, Finset.card_univ]
-      intro r _
-      exact h r
-    exact_mod_cast hcard
+  rw [errorProb, errorCount, div_eq_iff (by exact_mod_cast
+      (Fintype.card_pos : 0 < Fintype.card P.seed).ne'), one_mul, Finset.card_univ.symm]
+  exact (Nat.cast_inj (R := ℝ)).trans (Finset.card_filter_eq_iff.trans (by simp))
 
 /-- `ComputesWithOneSidedError` is perfect acceptance on `yes`-inputs together with an error bound
 on `no`-inputs. -/
