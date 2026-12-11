@@ -20,32 +20,30 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 
 /-!
-# Expander-Walk Linear Hash and Full CLY22 `2n + O(n / log log n)` Magnification
+# Expander-walk linear hash and steps after CLY22
 
-This module completes the unconditional construction of CLY22's linear
-`2n + O(n / log log n)`-size `exp(-Ω(log² n / log log n))`-almost-universal `B₂` hash family
-(Chen, Li, and Yang, CCC 2022, ECCC TR22-086, Constructions 4–5 and Theorems 1.1 & 3.9), and
-instantiates the sharp hardness magnification bridges in `SharpMagnification.lean` without any
-abstract hash hypothesis:
+Fixed-`n` steps after Chen, Li, and Yang, CCC 2022, ECCC TR22-086 (Constructions 4–5 and
+Theorems 1.1, 3.9, 4.1, and 4.5). These are not those theorems: the seed type is an arbitrary
+finite nonempty type, and the asymptotic magnification statements stay open.
 
-1. **Expander-walk linear hash `Hexpw` (`exists_expanderWalkHashB2`, CLY22 Lemma 3.5):**
+1. **Expander-walk linear hash (`exists_expanderWalkHashB2`, after CLY22 Lemma 3.5):**
    Combining an AGHP `1/10`-biased powering space
    (`Cslib.BitString.exists_isSmallBias_uniformOfFintype_map`) with a walk on the lazy `16`-regular
    shear-translation expander `(Cslib.RotationMap.shearTranslation (2 ^ w)).lazy` yields an
    `AlmostUniversalHashB2 n ℓ (n * ℓ + 1) ((1 - 1 / 20480) ^ ℓ)` family.
-2. **Composed sharp hash (`exists_sharpAlmostUniversalHashB2`,
-   `exists_sharpAlmostUniversalHashB2_logSq`):**
+2. **Composed hash (`exists_sharpAlmostUniversalHashB2`,
+   `exists_sharpAlmostUniversalHashB2_logSq`), after CLY22 Theorem 3.9:**
    Composing `exists_moderateHashB2` (`HighGirthDetector.lean`) with `exists_expanderWalkHashB2`
    via `AlmostUniversalHashB2.comp` yields, for all `n ≥ 2 ^ 128` and
    `1 ≤ ℓ ≤ clyLogSqOutputLength n` (`L = Nat.log 2 n`, `LL = Nat.log 2 L`), an
    `AlmostUniversalHashB2 n ℓ` family of `B₂` circuit size
    `2 * n + 2 * (n / L ^ 2) * ℓ + 1` and collision probability at most
    `3 * Real.exp (-ℓ / 20480)`. At `ℓ = clyLogSqOutputLength n` the size is at most
-   `2 * n + n / (32 * LL) + 1`. The collision probability is strictly less than `1` for every
-   `n ≥ 2 ^ 4157` (`clyCollisionFactor_lt_one`). It is strictly
-   greater than `1` for `2 ^ 128 ≤ n < 2 ^ 3980` and again for `2 ^ 4096 ≤ n < 2 ^ 4157`
-   (`one_lt_clyCollisionFactor_iff`), with an intermediate interval `2 ^ 3980 ≤ n < 2 ^ 4096` on
-   which it is already strictly less than `1`.
+   `2 * n + n / (32 * LL) + 1`. The base collision factor is strictly less than `1` for every
+   `n ≥ 2 ^ 4157` (`clyCollisionFactor_lt_one`). `2 ^ 4157` is where that factor drops and stays
+   below `1`. It is strictly greater than `1` for `4 ≤ n < 2 ^ 3980` and again for
+   `2 ^ 4096 ≤ n < 2 ^ 4157` (`one_lt_clyCollisionFactor_iff`), with an intermediate interval
+   `2 ^ 3980 ≤ n < 2 ^ 4096` on which it is already strictly less than `1`.
 3. **Unconditional sharp magnification (`exists_hard_hashedImage_of_hard_probabilisticB2_sharp`,
    `exists_hard_hashedObstruction_of_isB2Obstruction_sharp`,
    `gapMCSP_sharp_magnification_of_subquadratic`):**
@@ -237,7 +235,10 @@ theorem one_lt_clyCollisionFactor_iff {n : ℕ} (hn : 4 ≤ n) :
 /-- For every `n ≥ 2 ^ 4157` the base collision bound `3 * exp(-ℓ / 20480)` is strictly
 less than `1`. `one_lt_clyCollisionFactor_iff` places it above `1` on `4 ≤ n < 2 ^ 3980` and
 on `2 ^ 4096 ≤ n < 2 ^ 4157`, so `2 ^ 4157` is the least length from which the bound stays
-below `1`. -/
+below `1`. The magnification premises stay vacuous on longer bands: every `S ≥ 2` has image
+allowance above `1` until `n ≥ 2 ^ 5309`, every `S ≥ 3` until `n ≥ 2 ^ 5879`, and every
+`|S| ≥ 3` has obstruction product above `1` until `n ≥ 2 ^ 6743`. Linear-size obstructions
+need a much larger `n`. -/
 theorem clyCollisionFactor_lt_one {n : ℕ} (hn : 2 ^ 4157 ≤ n) :
     3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) < 1 :=
   three_mul_exp_neg_lt_one_of_ge (le_22500_sq_div_log (log_band_of_nonvacuous (Or.inr hn)))
@@ -372,8 +373,10 @@ private theorem expanderWalk_coll_div_le {n w ℓ : ℕ} [NeZero (2 ^ w)] (hℓ 
   exact hwalk.trans hpow_le
 
 open Classical in
-/-- CLY22 Construction 4 & Lemma 3.5: expander-walk linear almost-universal hash family of `B₂`
-circuit size at most `n * ℓ + 1` and collision probability at most `(1 - 1 / 20480) ^ ℓ`. -/
+/-- A step after CLY22 Construction 4 and Lemma 3.5, not that lemma.
+An expander-walk linear almost-universal hash family of `B₂` circuit size at most `n * ℓ + 1`
+and collision probability at most `(1 - 1 / 20480) ^ ℓ`. The seed type is an arbitrary finite
+nonempty type. -/
 theorem exists_expanderWalkHashB2 (n ℓ : ℕ) (hℓ : 1 ≤ ℓ) :
     Nonempty (AlmostUniversalHashB2 n ℓ (n * ℓ + 1)
       ⟨(1 - (1 : ℝ) / 20480) ^ ℓ, pow_nonneg (by norm_num) ℓ⟩) := by
@@ -407,8 +410,8 @@ end ExpanderWalkHash
 
 section ComposedSharpHash
 
-/-- Non-asymptotic composition of `exists_moderateHashB2` and `exists_expanderWalkHashB2`
-(CLY22 Theorem 3.9). -/
+/-- Non-asymptotic composition of `exists_moderateHashB2` and `exists_expanderWalkHashB2`.
+A step after CLY22 Theorem 3.9, not that theorem. -/
 theorem exists_sharpAlmostUniversalHashB2_of_params {n m b d g r ℓ : ℕ}
     (hn : 1 ≤ n) (hb : 1 ≤ b) (hbn : b ≤ n)
     (hg : 3 ≤ g) (hEdm : n ≤ d * m / 2)
@@ -631,11 +634,12 @@ private theorem sharp_error_terms_le {n ℓ : ℕ} (hn : 2 ^ 128 ≤ n)
   linarith
 
 open Classical in
-/-- **CLY22 Theorem 3.9 (explicit `2n + o(n)` almost-universal `B₂` hash family):**
-for every `n ≥ 2 ^ 128` and output length `1 ≤ ℓ ≤ L ^ 2 / (64 * LL)` (where `L = Nat.log 2 n`
-and `LL = Nat.log 2 L`), there exists an unconditional `AlmostUniversalHashB2` family of `B₂`
-circuit size `2 * n + 2 * (n / L ^ 2) * ℓ + 1` and collision probability
-`3 * Real.exp (-ℓ / 20480)`. -/
+/-- **A step after CLY22 Theorem 3.9, not that theorem.**
+For every `n ≥ 2 ^ 128` and output length `1 ≤ ℓ ≤ clyLogSqOutputLength n`, there is an
+unconditional `AlmostUniversalHashB2` family of `B₂` circuit size
+`2 * n + 2 * (n / L ^ 2) * ℓ + 1` and collision probability `3 * Real.exp (-ℓ / 20480)`,
+where `L = Nat.log 2 n`. The seed type is an arbitrary finite nonempty type. Polylog seed
+length, explicitness, and the asymptotic statement of Theorem 3.9 stay open. -/
 theorem exists_sharpAlmostUniversalHashB2 {n ℓ : ℕ} (hn : 2 ^ 128 ≤ n) (hℓ : 1 ≤ ℓ)
     (hℓ_ub : ℓ ≤ clyLogSqOutputLength n) :
     Nonempty (AlmostUniversalHashB2 n ℓ (2 * n + 2 * (n / (Nat.log 2 n) ^ 2) * ℓ + 1)
