@@ -22,7 +22,6 @@ import CslibFrontier.Logics.Propositional.ClauseSet.Sparsification.CountingParam
 import CslibFrontier.Foundations.Data.Nat.Power
 import CslibFrontier.Foundations.Data.Nat.Clog
 import CslibFrontier.Tactic.EncLen
-import CslibFrontier.Tactic.LinarithCast
 import CslibFrontier.Tactic.PolyTime
 
 /-!
@@ -39,6 +38,7 @@ at inverse budget `heavyIncidenceCutoff 1 n`, and each sparse leaf is the Lemma 
 ## Main results
 
 * `Cslib.Complexity.ArbitraryDensityCounter.exists_arbitraryDensityCounter`
+* `Cslib.Complexity.ArbitraryDensityCounter.enc_declared_le`
 
 ## References
 
@@ -66,8 +66,9 @@ open Cslib.Complexity.SparseCNFLeafCounter
 open Cslib.GenericRAM Cslib.GenericRAM.ExhaustiveCountFallback
 open Turing.MultiTapeTM Turing.MultiTapeTM.ComputableInPolyTime
 
-private theorem const_le_pow {c N : ℕ} (hN : 2 ≤ N) : c ≤ N ^ c :=
-  Nat.lt_two_pow_self.le.trans (Nat.pow_le_pow_left hN c)
+private theorem two_le_clog_add_two {n : ℕ} (hn : 2 ≤ n) : 2 ≤ Nat.clog 2 (n + 2) :=
+  (Nat.log_le_clog 2 (n + 2)).trans'
+    (Nat.le_log_of_pow_le one_lt_two (by omega : 2 ^ 2 ≤ n + 2))
 
 private theorem lam_pow_le_two_mul (lam k : ℕ) : lam ^ k ≤ 2 ^ (lam * k) := by
   calc
@@ -232,8 +233,7 @@ private theorem log_fast_le {k n m : ℕ} (hk : 1 ≤ k) (hn : 2 ≤ n)
     (hm : m ≤ Nat.clog 2 (n + 2) ^ k * n) :
     Nat.log 2 (m + 2) ≤ 1 + (k + 1) * Nat.clog 2 (n + 2) := by
   set lam := Nat.clog 2 (n + 2)
-  have hlam : 2 ≤ lam := (Nat.log_le_clog 2 (n + 2)).trans'
-    (Nat.le_log_of_pow_le one_lt_two (by omega : 2 ^ 2 ≤ n + 2))
+  have hlam : 2 ≤ lam := two_le_clog_add_two hn
   have hge : 2 ≤ lam ^ k * n := by
     calc
       2 ≤ lam := hlam
@@ -265,8 +265,7 @@ private theorem fastPolylog_le_clogPow {k cQ dQ n m : ℕ} (hk : 1 ≤ k) (hn : 
         (Nat.clog 2 (2 * (m + 1)) + 1) ≤ lam ^ D := by
   set lam := Nat.clog 2 (n + 2)
   set D := k * dQ + cQ * (k + 4) ^ dQ + (2 * k + 3 + 20000 * (k + 3) ^ 2 * (k + 4))
-  have hlam : 2 ≤ lam := (Nat.log_le_clog 2 (n + 2)).trans'
-    (Nat.le_log_of_pow_le one_lt_two (by omega : 2 ^ 2 ≤ n + 2))
+  have hlam : 2 ≤ lam := two_le_clog_add_two hn
   have hlog : Nat.log 2 (m + 2) ≤ 1 + (k + 1) * lam := log_fast_le hk hn hm
   have hself : lam ≤ lam ^ k := Nat.le_self_pow (by omega) lam
   have harg : lam ^ k + Nat.log 2 (m + 2) + 1 ≤ (k + 4) * lam ^ k := by
@@ -348,8 +347,7 @@ private theorem exists_fastPolylog_rpow (k cQ dQ : ℕ) (hk : 1 ≤ k) :
   obtain ⟨Craw, hraw⟩ := exists_clogPow_le_sharpCountingExponent (D + 1)
   refine ⟨Craw, fun {n m qInit} hn hm hq => ?_⟩
   obtain ⟨hqle, htup⟩ := fastPolylog_le_clogPow hk hn hm hq
-  have hlam : 2 ≤ Nat.clog 2 (n + 2) := (Nat.log_le_clog 2 (n + 2)).trans'
-    (Nat.le_log_of_pow_le one_lt_two (by omega : 2 ^ 2 ≤ n + 2))
+  have hlam : 2 ≤ Nat.clog 2 (n + 2) := two_le_clog_add_two hn
   have hlift (e : ℕ) (he : e ≤ Nat.clog 2 (n + 2) ^ (D + 1)) :
       ((2 ^ e : ℕ) : ℝ) ≤
         (2 : ℝ) ^ ((Craw : ℝ) * (sharpCountingExponent n + 1)) := by
@@ -429,7 +427,10 @@ private theorem sharpLeafFastNat_le
           Cextra * (L + 1) ^ (cP + deg + dP) * 2 ^ exp := Nat.add_le_add hpolyE hRE
       _ = (Cextra + 1) * (L + 1) ^ (cP + deg + dP) * 2 ^ exp := by ring
       _ ≤ (L + 1) ^ (Cextra + 1) * (L + 1) ^ (cP + deg + dP) * 2 ^ exp :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (const_le_pow hL2))
+          Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _
+            (by simpa [Nat.pow_zero] using
+              (Nat.mul_pow_le_pow_of_add_le hL2
+                (show (Cextra + 1) + 0 ≤ Cextra + 1 by omega))))
       _ = (L + 1) ^ (cP + Cextra + deg + dP + 1) * 2 ^ exp := by
           rw [← Nat.pow_add]
           ring_nf
@@ -655,7 +656,7 @@ private theorem exists_sharpLeafMachine (k : ℕ) (hk : 2 ≤ k) (n₀ : ℕ) :
   let Cextra := cTest * (cS + 1) ^ dTest + A + 1
   let deg := A + dS * dTest
   let eBig := cP + Cextra + deg + dP + 3
-  let Cbig := Cpoly + 16 * A + 4
+  let Cbig := Cpoly + 16 * A + 1
   refine ⟨sparseCNFLeafCounter id B k Ncut polyCounter,
       sparseCNFTimeBound encUnary id B k Ncut poly qInit R,
       fun x => poly (((encProd encUnary encCNF) x).length), Cbig, eBig, cP, dP, ?_, ?_, ?_, ?_, ?_⟩
@@ -801,18 +802,13 @@ private theorem occBound_add_one_le_clog_pow (k : ℕ) (hk : 2 ≤ k) (A : ℕ) 
     calc t ≤ Nat.sqrt lam + 1 := hup
       _ ≤ 2 * Nat.sqrt lam := by omega
   have hocc := occBound_le_scaled k hk A t lam ht1 hts base hA (hpos t ht1)
-  have hsub : D * lam ^ (k - 1) ≤ lam ^ k - 1 := by
-    have hD : D ≤ lam - 1 := by omega
-    have hmul : lam ^ (k - 1) * lam = lam ^ k := by
-      calc lam ^ (k - 1) * lam = lam ^ (k - 1) * lam ^ 1 := by rw [Nat.pow_one]
-        _ = lam ^ ((k - 1) + 1) := (Nat.pow_add _ _ _).symm
-        _ = lam ^ k := by congr 1; omega
-    calc D * lam ^ (k - 1) ≤ (lam - 1) * lam ^ (k - 1) := Nat.mul_le_mul_right _ hD
-      _ = lam ^ k - lam ^ (k - 1) := by rw [Nat.mul_comm, Nat.mul_sub, Nat.mul_one, hmul]
-      _ ≤ lam ^ k - 1 := Nat.sub_le_sub_left (Nat.one_le_pow _ _ (by omega)) _
-  calc occBound k M + 1 ≤ lam ^ k := by
-        exact (Nat.add_le_add_right (hocc.trans hsub) 1).trans_eq
-          (Nat.sub_add_cancel (Nat.one_le_pow _ _ (by omega)))
+  have hone : 1 ≤ lam ^ (k - 1) := Nat.one_le_pow _ _ (by omega)
+  calc occBound k M + 1 ≤ D * lam ^ (k - 1) + 1 := Nat.add_le_add_right hocc _
+    _ ≤ (D + 1) * lam ^ (k - 1) := by
+        rw [Nat.add_mul, Nat.one_mul]
+        exact Nat.add_le_add_left hone _
+    _ ≤ lam * lam ^ (k - 1) := Nat.mul_le_mul_right _ hlam
+    _ = lam ^ k := by rw [← Nat.pow_succ']; congr 1; omega
     _ ≤ Nat.clog 2 (n + 2) ^ k :=
         Nat.pow_le_pow_left (Nat.clog_mono_right _ (Nat.le_add_right _ _)) _
 
@@ -868,8 +864,8 @@ private theorem polyBounded_depth (k : ℕ) (hk : 2 ≤ k) :
     _ = C * (n + 2) ^ (2 * k) := by ring
     _ ≤ _ := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hn _)
 
-/-- A valid declared input's encoding is polynomial in `n + m`. -/
-private theorem enc_declared_le {k n : ℕ} {ψ : CNF ℕ} (hv : validDeclaredInput k n ψ = true) :
+/-- A valid declared input's encoding is polynomial in `n + m`. `n` is the unary declared count. -/
+theorem enc_declared_le {k n : ℕ} {ψ : CNF ℕ} (hv : validDeclaredInput k n ψ = true) :
     ((encProd encUnary encCNF) (n, ψ)).length + 1 ≤ (n + ψ.length + 2) ^ (10 * k + 14) := by
   have ⟨hw, hsub⟩ := validDeclaredInput_eq_true_iff.mp hv
   have hlit (c : Clause ℕ) (hc : c ∈ ψ) (lit : ℕ × Bool) (hl : lit ∈ c) :
@@ -924,31 +920,20 @@ private theorem enc_declared_le {k n : ℕ} {ψ : CNF ℕ} (hv : validDeclaredIn
       _ = (10 * k + 12) * B ^ 2 := by ring
   exact hquad.trans (Nat.mul_pow_le_pow_of_add_le hB (by omega))
 
-/-- Shift a leaf bound `2 ^ (C · (s + 1))` to `2 ^ (C · s)`, paying `2 ^ (C + 1)`. -/
+/-- `(2 : ℝ) ^ (C · (s + 1)) = 2 ^ C · (2 : ℝ) ^ (C · s)`. -/
 private theorem leafExponent_shift {Tg : (ℕ × CNF ℕ) → ℕ} {Cg eg : ℕ}
     (htime : ∀ y, (Tg y : ℝ) ≤ ((((encProd encUnary encCNF) y).length : ℝ) + 1) ^ eg *
       (2 : ℝ) ^ ((Cg : ℝ) * (sharpCountingExponent y.1 + 1))) (y : (ℕ × CNF ℕ)) :
-    (Tg y : ℝ) ≤ ((2 ^ (Cg + 1) : ℕ) : ℝ) * ((((encProd encUnary encCNF) y).length : ℝ) + 1) ^ eg *
-      (2 : ℝ) ^ (((Cg + 1 : ℕ) : ℝ) * sharpCountingExponent y.1) := by
+    (Tg y : ℝ) ≤ ((2 ^ Cg : ℕ) : ℝ) * ((((encProd encUnary encCNF) y).length : ℝ) + 1) ^ eg *
+      (2 : ℝ) ^ ((Cg : ℝ) * sharpCountingExponent y.1) := by
   set s := sharpCountingExponent y.1
   set L : ℝ := (((encProd encUnary encCNF) y).length : ℝ) + 1
-  have hs0 : (0 : ℝ) ≤ s := sharpCountingExponent_nonneg _
-  have hexp : (Cg : ℝ) * (s + 1) ≤ ((Cg + 1 : ℕ) : ℝ) * s + (Cg + 1 : ℕ) := by
-    cast_linarith
-  have hcast : (2 : ℝ) ^ (Cg + 1) = ((2 ^ (Cg + 1) : ℕ) : ℝ) := by
-    rw [show (2 : ℝ) = ((2 : ℕ) : ℝ) from Nat.cast_two.symm, Nat.cast_pow]
+  have hpow : (2 : ℝ) ^ ((Cg : ℝ) * (s + 1)) =
+      ((2 ^ Cg : ℕ) : ℝ) * (2 : ℝ) ^ ((Cg : ℝ) * s) := by
+    rw [mul_add, mul_one, Real.rpow_add (by norm_num : (0 : ℝ) < 2), mul_comm,
+      Real.rpow_natCast, Nat.cast_pow, Nat.cast_two]
   calc (Tg y : ℝ) ≤ L ^ eg * (2 : ℝ) ^ ((Cg : ℝ) * (s + 1)) := by simpa [s, L] using htime y
-    _ ≤ L ^ eg * (2 : ℝ) ^ (((Cg + 1 : ℕ) : ℝ) * s + ((Cg + 1 : ℕ) : ℝ)) :=
-        mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le (by norm_num) hexp)
-          (by positivity)
-    _ = L ^ eg * ((2 : ℝ) ^ (((Cg + 1 : ℕ) : ℝ) * s) * (2 : ℝ) ^ (Cg + 1)) := by
-        rw [Real.rpow_add (by norm_num), Real.rpow_natCast]
-    _ = L ^ eg * ((2 : ℝ) ^ (((Cg + 1 : ℕ) : ℝ) * s) * ((2 ^ (Cg + 1) : ℕ) : ℝ)) := by
-        rw [hcast]
-    _ = ((2 ^ (Cg + 1) : ℕ) : ℝ) * L ^ eg *
-          (2 : ℝ) ^ (((Cg + 1 : ℕ) : ℝ) * s) := by
-        rw [mul_comm ((2 : ℝ) ^ (((Cg + 1 : ℕ) : ℝ) * s)) ((2 ^ (Cg + 1) : ℕ) : ℝ),
-          ← mul_assoc, mul_comm (L ^ eg)]
+    _ = ((2 ^ Cg : ℕ) : ℝ) * L ^ eg * (2 : ℝ) ^ ((Cg : ℝ) * s) := by rw [hpow]; ring
 
 /-- One more than the round count of the `⌈√⌈log₂ n⌉⌉` schedule is
 `2 ^ (19 · sharpCountingExponent n)`, up to the constant `2 ^ 22`. -/
@@ -1067,7 +1052,9 @@ private theorem arbitraryDensityTime_le {k : ℕ} {T : ℕ × CNF ℕ → ℕ} {
         _ ≤ B ^ (E * e) * B ^ (E * e) := Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hB _)
         _ = B ^ (2 * E * e) := by rw [← Nat.pow_add]; ring
     exact_mod_cast hpolyN
-  have hc : (c : ℝ) ≤ (B : ℝ) ^ c := by exact_mod_cast const_le_pow hB
+  have hc : (c : ℝ) ≤ (B : ℝ) ^ c := by
+    exact_mod_cast (by simpa [Nat.pow_zero] using
+      (Nat.mul_pow_le_pow_of_add_le hB (show c + 0 ≤ c by omega)))
   have hfactor : (1 : ℝ) ≤ (2 : ℝ) ^ ((Aj : ℝ) * s) * (B : ℝ) ^ (2 * E * e) := by
     have h2 : (1 : ℝ) ≤ (2 : ℝ) ^ ((Aj : ℝ) * s) :=
       Real.one_le_rpow (by norm_num)
@@ -1148,18 +1135,15 @@ theorem exists_arbitraryDensityCounter (k : ℕ) (hk : 2 ≤ k) :
               occBound_add_one_le_clog_pow k hk A (countingThresholdBase k) hA
                 (fun _ _ => two_le_countingThresholdBase k _) hclog
           have hcapLen : ψ.length ≤ Nat.clog 2 (n + 2) ^ k * n := by
+            have hn1 : 1 ≤ n := Nat.one_le_two_pow.trans hn0
             calc ψ.length ≤ occBound k (MOf n) * n + 1 := hlen
-              _ ≤ (Nat.clog 2 (n + 2) ^ k - 1) * n + 1 :=
-                  Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.le_sub_of_add_le hocc)) _
-              _ = Nat.clog 2 (n + 2) ^ k * n - n + 1 := by
-                  rw [Nat.mul_sub_right_distrib, Nat.one_mul]
-              _ ≤ Nat.clog 2 (n + 2) ^ k * n - n + n :=
-                  Nat.add_le_add_left (Nat.one_le_two_pow.trans hn0) _
-              _ = _ := Nat.sub_add_cancel (Nat.le_mul_of_pos_left _
-                  (Nat.one_le_pow _ _ (Nat.clog_pos (by decide) (by omega))))
+              _ ≤ (occBound k (MOf n) + 1) * n := by
+                  rw [Nat.add_mul, Nat.one_mul]
+                  exact Nat.add_le_add_left hn1 _
+              _ ≤ Nat.clog 2 (n + 2) ^ k * n := Nat.mul_le_mul_right _ hocc
           exact hcorrect n ψ hw hsub (Or.inr hcapLen))
       hcap (PolyBounded.of_forall_le ag bg hspace)
-      (2 ^ (Cg + 1)) eg (Cg + 1) 19 (2 ^ 22)
+      (2 ^ Cg) eg Cg 19 (2 ^ 22)
       (fun y _ => leafExponent_shift htime y)
       (fun x hv => by simpa [rounds] using rounds_add_one_le_sharp (k := k) (x := x) hv)
   let E := 10 * k + 14
