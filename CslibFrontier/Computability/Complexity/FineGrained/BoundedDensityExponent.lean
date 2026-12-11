@@ -76,4 +76,8 @@ theorem sharpCountingExponent_eq_boundedDensityExponent_mul (n : ℕ) :
     (Real.sqrt_pos.mpr (log_add_sixteen_pos n)).ne'
   field_simp
 
+theorem boundedDensityExponent_nonneg (n : ℕ) : 0 ≤ boundedDensityExponent n := by
+  unfold boundedDensityExponent
+  exact div_nonneg (Nat.cast_nonneg _) (Real.sqrt_nonneg _)
+
 end Cslib.Complexity.SubexponentialSAT
