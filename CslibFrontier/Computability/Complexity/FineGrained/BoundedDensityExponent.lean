@@ -382,4 +382,64 @@ theorem occurrences_div_le_boundedDensityExponent {B n N : ℕ} (hn : 20 ≤ n)
         simp only [Nat.cast_mul, Nat.cast_ofNat]
         ring
 
+/-- Below the clause-network threshold `n · ⌈log₂ ⌈log₂ n⌉⌉`, a linear number of literal
+occurrences has quotient `O_B(sharpCountingExponent n)`. -/
+theorem occurrences_div_le_sharpCountingExponent {B n N : ℕ} (hn : 20 ≤ n)
+    (hN : N ≤ B * n * Nat.clog 2 (Nat.clog 2 n)) :
+    ((N + 1 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2))) ≤
+      ((128 * (B + 1) : ℕ) : ℝ) * sharpCountingExponent n := by
+  set ν := Nat.clog 2 (Nat.clog 2 n)
+  have hν : 1 ≤ ν := by
+    have hlog : 2 ≤ Nat.log 2 n := Nat.le_log_of_pow_le one_lt_two (by omega : 2 ^ 2 ≤ n)
+    have hclog : 2 ≤ Nat.clog 2 n := hlog.trans (Nat.log_le_clog 2 n)
+    exact Nat.succ_le_of_lt (Nat.clog_pos one_lt_two (by omega : 1 < Nat.clog 2 n))
+  set M := (B + 1) * n * ν
+  have hgrow : 2 ≤ n * ν :=
+    (show 2 ≤ n by omega).trans ((Nat.mul_one n).symm.trans_le (Nat.mul_le_mul_left n hν))
+  have hNM : N + 2 ≤ M := by
+    have hstep : B * n * ν + n * ν = (B + 1) * n * ν := by ring
+    calc N + 2 ≤ B * n * ν + 2 := Nat.add_le_add_right hN 2
+      _ ≤ B * n * ν + n * ν := Nat.add_le_add_left hgrow _
+      _ = M := hstep
+  have hdiv := div_sqrt_log_le_of_le (by omega : 2 ≤ N + 2) hNM
+  have hMn : n ≤ M := by
+    have h1 : n ≤ (B + 1) * n := Nat.le_mul_of_pos_left n (by omega : 0 < B + 1)
+    have h2 : (B + 1) * n ≤ M := Nat.le_mul_of_pos_right ((B + 1) * n) (by omega : 0 < ν)
+    exact h1.trans h2
+  have hlogmono : Nat.sqrt (Nat.log 2 n) ≤ Nat.sqrt (Nat.log 2 M) :=
+    Nat.sqrt_le_sqrt (Nat.log_mono_right hMn)
+  have hqpos : (0 : ℝ) < Nat.sqrt (Nat.log 2 M) :=
+    Nat.cast_pos.mpr (Nat.sqrt_pos.mpr (Nat.log_pos one_lt_two (by omega : 2 ≤ M)))
+  have hspos : (0 : ℝ) < Nat.sqrt (Nat.log 2 n) :=
+    Nat.cast_pos.mpr (Nat.sqrt_pos.mpr (Nat.log_pos one_lt_two (by omega : 2 ≤ n)))
+  have hMeq : (M : ℝ) = ((B + 1 : ℕ) : ℝ) * ((n * ν : ℕ) : ℝ) := by
+    simp [M, Nat.cast_mul, mul_assoc]
+  have hquot : (M : ℝ) / ↑(Nat.sqrt (Nat.log 2 M)) ≤
+      ((B + 1 : ℕ) : ℝ) * (((n * ν : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n))) := by
+    have hsplit : ((B + 1 : ℕ) : ℝ) * (((n * ν : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n))) =
+        (((B + 1 : ℕ) : ℝ) * ((n * ν : ℕ) : ℝ)) / ↑(Nat.sqrt (Nat.log 2 n)) := by
+      ring
+    rw [hsplit, hMeq, div_le_div_iff₀ hqpos hspos]
+    exact mul_le_mul_of_nonneg_left (by exact_mod_cast hlogmono)
+      (mul_nonneg (Nat.cast_nonneg _) (Nat.cast_nonneg _))
+  have hsharp := div_mul_clog_le_sharpCountingExponent hn
+  have hNle : ((N + 1 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2))) ≤
+      ((N + 2 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2))) := by
+    have hsqrtN : 0 < Nat.sqrt (Nat.log 2 (N + 2)) :=
+      Nat.sqrt_pos.mpr (Nat.log_pos one_lt_two (by omega : 2 ≤ N + 2))
+    rw [div_le_div_iff_of_pos_right (by exact_mod_cast hsqrtN : (0 : ℝ) < _)]
+    exact_mod_cast (show N + 1 ≤ N + 2 by omega)
+  calc ((N + 1 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2)))
+      ≤ (8 * (M : ℝ)) / ↑(Nat.sqrt (Nat.log 2 M)) := hNle.trans hdiv
+    _ = 8 * ((M : ℝ) / ↑(Nat.sqrt (Nat.log 2 M))) := by ring
+    _ ≤ 8 * (((B + 1 : ℕ) : ℝ) * (((n * ν : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n)))) :=
+        mul_le_mul_of_nonneg_left hquot (by norm_num)
+    _ ≤ 8 * (((B + 1 : ℕ) : ℝ) * (16 * sharpCountingExponent n)) := by
+        refine mul_le_mul_of_nonneg_left ?_ (by norm_num)
+        refine mul_le_mul_of_nonneg_left ?_ (Nat.cast_nonneg _)
+        simpa [ν] using hsharp
+    _ = ((128 * (B + 1) : ℕ) : ℝ) * sharpCountingExponent n := by
+        simp only [Nat.cast_mul, Nat.cast_ofNat]
+        ring
+
 end Cslib.Complexity.SubexponentialSAT
