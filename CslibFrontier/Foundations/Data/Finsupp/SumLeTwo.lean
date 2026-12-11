@@ -1,14 +1,16 @@
 /-
-Copyright (c) 2026 Daniel M. Borkhus. All rights reserved.
+Copyright (c) 2026 Christian Reitwiessner, Samuel Schlesinger. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Daniel M. Borkhus
+Authors: Christian Reitwiessner, Samuel Schlesinger, Daniel M. Borkhus
 -/
 
 module
 -- upstream: candidate (Mathlib, additions to `Mathlib/Data/Finsupp/Multiset`)
 
 public import CslibFrontier.Init
-public import Mathlib.Data.Finsupp.Multiset
+public import Mathlib.Algebra.BigOperators.Finsupp.Basic
+
+import Mathlib.Data.Finsupp.Multiset
 
 /-!
 # Exponent vectors of weighted degree at most two

@@ -76,17 +76,6 @@ private lemma pt_empty {R : Type*} [CommRing R] :
   simp [pt, bitVal]
 
 omit [DecidableEq ι] in
-/-- In a prime field, `y ^ (p - 1)` is `0` at `0` and `1` elsewhere. -/
-private lemma pow_sub_one_eq_ite {p : ℕ} [hp : Fact p.Prime] (y : ZMod p) :
-    y ^ (p - 1) = if y = 0 then 0 else 1 := by
-  split_ifs with hy
-  · subst hy
-    exact zero_pow (by
-      have := hp.out.two_le
-      omega)
-  · exact ZMod.pow_card_sub_one_eq_one hy
-
-omit [DecidableEq ι] in
 /-- A value modulo `m * n` vanishes exactly when both Chinese-remainder components do. -/
 private theorem zmod_mul_eq_zero_iff {m n : ℕ} (h : m.Coprime n)
     (x : ZMod (m * n)) :
@@ -142,11 +131,11 @@ private lemma eval_prod_indicator {p : ℕ} [Fact p.Prime] {k : ℕ} (V : Finset
   by_cases hall : ∀ j, eval (pt V) (f j) = 0
   · rw [ite_eq_left hall]
     refine prod_eq_one fun j _ => ?_
-    rw [eval_sub, map_one, eval_pow, pow_sub_one_eq_ite, ite_eq_left (hall j)]
+    rw [eval_sub, map_one, eval_pow, ZMod.pow_card_sub_one, ite_eq_right (not_not_intro (hall j))]
     ring
   · obtain ⟨j0, hj0⟩ := not_forall.mp hall
     have hzero : eval (pt V) (1 - (f j0) ^ (p - 1)) = 0 := by
-      rw [eval_sub, map_one, eval_pow, pow_sub_one_eq_ite, ite_eq_right hj0, sub_self]
+      rw [eval_sub, map_one, eval_pow, ZMod.pow_card_sub_one, ite_eq_left hj0, sub_self]
     rw [prod_eq_zero (mem_univ j0) hzero, ite_eq_right hall]
 
 /-- On the subcube of `S`, `1 - ∏ (1 - f^(p-1))` agrees with `OR` after the variables
