@@ -114,4 +114,48 @@ theorem one_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n) :
       ≤ Real.log ((n : ℝ) + 16) := by simpa using hsqrt
     _ ≤ (n : ℝ) := log_add_sixteen_le_self hn
 
+/-- For `n ≥ 20`, `n / √log n` is at most twice the shifted bounded-density exponent, and the
+shifted exponent is at most `n / √log n`. -/
+theorem div_sqrt_log_le_two_mul_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n) :
+    boundedDensityExponent n ≤ (n : ℝ) / Real.sqrt (Real.log (n : ℝ)) ∧
+      (n : ℝ) / Real.sqrt (Real.log (n : ℝ)) ≤ 2 * boundedDensityExponent n := by
+  have hlogn : 0 < Real.log (n : ℝ) := Real.log_pos (by exact_mod_cast (show 1 < n by omega))
+  have hlog16 : 0 < Real.log ((n : ℝ) + 16) := log_add_sixteen_pos n
+  have hle : Real.log (n : ℝ) ≤ Real.log ((n : ℝ) + 16) :=
+    Real.log_le_log (by positivity) (by linarith)
+  have hsqrt_le : Real.sqrt (Real.log (n : ℝ)) ≤ Real.sqrt (Real.log ((n : ℝ) + 16)) :=
+    Real.sqrt_le_sqrt hle
+  have hden : 0 < Real.sqrt (Real.log (n : ℝ)) := Real.sqrt_pos.mpr hlogn
+  have hden16 : 0 < Real.sqrt (Real.log ((n : ℝ) + 16)) := Real.sqrt_pos.mpr hlog16
+  have hleft : boundedDensityExponent n ≤ (n : ℝ) / Real.sqrt (Real.log (n : ℝ)) := by
+    rw [boundedDensityExponent]
+    exact div_le_div_of_nonneg_left (Nat.cast_nonneg n) hden hsqrt_le
+  have htwo : (n : ℝ) + 16 ≤ 2 * n := by
+    exact_mod_cast (show n + 16 ≤ 2 * n by omega)
+  have hsum : Real.log ((n : ℝ) + 16) ≤ Real.log (n : ℝ) + Real.log 2 := by
+    calc Real.log ((n : ℝ) + 16) ≤ Real.log (2 * (n : ℝ)) :=
+          Real.log_le_log (by positivity) htwo
+      _ = Real.log (n : ℝ) + Real.log 2 := by
+          rw [Real.log_mul (by norm_num) (by positivity), add_comm]
+  have hlog2 : Real.log 2 ≤ Real.log (n : ℝ) :=
+    Real.log_le_log (by positivity) (by exact_mod_cast (show 2 ≤ n by omega))
+  have hL : Real.log ((n : ℝ) + 16) ≤ 2 * Real.log (n : ℝ) := by linarith
+  have hsqrt : Real.sqrt (Real.log ((n : ℝ) + 16)) ≤
+      Real.sqrt 2 * Real.sqrt (Real.log (n : ℝ)) := by
+    rw [← Real.sqrt_mul (by positivity) (Real.log (n : ℝ)), Real.sqrt_le_sqrt_iff (by positivity)]
+    simpa [mul_comm] using hL
+  have hsqrt2 : Real.sqrt 2 ≤ 2 := by
+    rw [Real.sqrt_le_iff]
+    norm_num
+  have hright : (n : ℝ) / Real.sqrt (Real.log (n : ℝ)) ≤ 2 * boundedDensityExponent n := by
+    rw [boundedDensityExponent, show 2 * ((n : ℝ) / Real.sqrt (Real.log ((n : ℝ) + 16))) =
+        (2 * (n : ℝ)) / Real.sqrt (Real.log ((n : ℝ) + 16)) by ring]
+    rw [div_le_div_iff₀ hden hden16]
+    calc (n : ℝ) * Real.sqrt (Real.log ((n : ℝ) + 16))
+        ≤ (n : ℝ) * (Real.sqrt 2 * Real.sqrt (Real.log (n : ℝ))) :=
+          mul_le_mul_of_nonneg_left hsqrt (Nat.cast_nonneg n)
+      _ ≤ (n : ℝ) * (2 * Real.sqrt (Real.log (n : ℝ))) := by gcongr
+      _ = 2 * (n : ℝ) * Real.sqrt (Real.log (n : ℝ)) := by ring
+  exact ⟨hleft, hright⟩
+
 end Cslib.Complexity.SubexponentialSAT
