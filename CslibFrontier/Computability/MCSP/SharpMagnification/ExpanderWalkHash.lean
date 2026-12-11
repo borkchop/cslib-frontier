@@ -95,7 +95,7 @@ private theorem one_lt_three_mul_exp_neg_of_le {ℓ : ℕ} (hℓ : ℓ ≤ 22499
   have hlog : (ℓ : ℝ) / 20480 < log 3 :=
     (div_le_div_of_nonneg_right (Nat.cast_le.mpr hℓ) (by norm_num)).trans_lt
       ((by norm_num : (22499 : ℝ) / 20480 < 1.0986122885).trans log_three_gt_d9)
-  rw [neg_div, exp_neg, ← div_eq_mul_inv, lt_div_iff₀ (exp_pos _)]
+  rw [neg_div, exp_neg, ← div_eq_mul_inv, lt_div_iff₀ (exp_pos _), one_mul]
   exact (lt_log_iff_exp_lt (by norm_num)).mp hlog
 
 private theorem three_mul_exp_neg_lt_one_of_ge {ℓ : ℕ} (hℓ : 22500 ≤ ℓ) :
@@ -140,7 +140,7 @@ private theorem mul_1440000_le_pow (k : ℕ) (hk : 13 ≤ k) : 1440000 * k ≤ 2
 private theorem sq_div_log_le_22499 {L : ℕ} (hL : 2 ≤ L)
     (hband : L ≤ 3979 ∨ 4096 ≤ L ∧ L ≤ 4156) :
     L ^ 2 / (64 * Nat.log 2 L) ≤ 22499 := by
-  rcases hband with hle | ⟨_hlo, hhi⟩
+  rcases hband with hle | ⟨hlo, hhi⟩
   · by_cases h1024 : L < 1024
     · have hlog : 1 ≤ Nat.log 2 L := by nat_log
       have hsq : 1023 ^ 2 < (64 * Nat.log 2 L) * 22500 := by
@@ -156,7 +156,7 @@ private theorem sq_div_log_le_22499 {L : ℕ} (hL : 2 ≤ L)
       · exact div_le_22499_of_log_band (a := 11) (M := 3979) (by decide)
           (by nat_log) (by nat_log) hle (by decide)
   · exact div_le_22499_of_log_band (a := 12) (M := 4156) (by decide)
-      (by nat_log) (by nat_log) hhi (by decide)
+      hlo (by nat_log) hhi (by decide)
 
 private theorem le_22500_sq_div_log {L : ℕ} (hband : 3980 ≤ L ∧ L ≤ 4095 ∨ 4157 ≤ L) :
     22500 ≤ L ^ 2 / (64 * Nat.log 2 L) := by

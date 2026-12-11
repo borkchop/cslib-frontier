@@ -143,7 +143,7 @@ theorem errorProb_eq_one_iff {n s : ℕ} (P : ProbabilisticB2Circuit n s)
       Finset.eq_of_subset_of_card_le (Finset.filter_subset _ _) hcard.symm.le
     have hr : r ∈ Finset.univ.filter (fun r : P.seed =>
         (P.circuit r).eval fullInterpretation x 0 ≠ f x) := by
-      simpa [hfilt] using Finset.mem_univ r
+      simp [hfilt]
     exact (Finset.mem_filter.mp hr).2
   · intro h
     have hcard : errorCount P f x = Fintype.card P.seed := by

@@ -49,13 +49,13 @@ private theorem log_eq_pow (k : ℕ) : Nat.log 2 (2 ^ k) = k :=
 private theorem clyLogSqOutputLength_two_pow_8192 : clyLogSqOutputLength (2 ^ 8192) = 80659 := by
   have hL : Nat.log 2 (2 ^ 8192) = 8192 := log_eq_pow 8192
   have hLL : Nat.log 2 8192 = 13 := log_eq_pow 13
-  simp [clyLogSqOutputLength, hL, hLL]
+  rw [clyLogSqOutputLength, hL, hLL]
   decide
 
 example : clyLogSqOutputLength (2 ^ 128) = 36 := by
   have hL : Nat.log 2 (2 ^ 128) = 128 := log_eq_pow 128
   have hLL : Nat.log 2 128 = 7 := log_eq_pow 7
-  simp [clyLogSqOutputLength, hL, hLL]
+  rw [clyLogSqOutputLength, hL, hLL]
   decide
 
 private def constTrueCircuit (n : ℕ) : Circuit (fullSignature 2 Bool) n 1 :=
@@ -64,7 +64,9 @@ private def constTrueCircuit (n : ℕ) : Circuit (fullSignature 2 Bool) n 1 :=
 private def constTrueProb (n s : ℕ) (hs : 1 ≤ s) : ProbabilisticB2Circuit n s where
   seed := Unit
   circuit := fun _ => constTrueCircuit n
-  size_le := fun _ => by simpa [constTrueCircuit, size_oneGate] using hs
+  size_le := fun _ =>
+    (Circuit.size_oneGate (σ := fullSignature 2 Bool) (n := n)
+      (op := FullOp.con true) Fin.elim0).trans_le hs
 
 /-- On both bands where the collision factor exceeds `1`, `hHard` is false for every `S ≥ 1`. -/
 private theorem exists_constTrue_oneSided_of_clyVacuousLength {n sizeD S : ℕ} (hn : 2 ^ 128 ≤ n)
@@ -89,7 +91,10 @@ private theorem exists_constTrue_oneSided_of_clyVacuousLength {n sizeD S : ℕ} 
   refine ⟨constTrueProb n _ hsize, ?_⟩
   rw [computesWithOneSidedError_iff]
   refine ⟨fun x _ _ => ?_, fun x _ => (errorProb_le_one _ f x).trans hε⟩
-  simp [constTrueProb, constTrueCircuit, eval_oneGate, fullInterpretation]
+  dsimp [constTrueProb, constTrueCircuit]
+  rw [Circuit.eval_oneGate (σ := fullSignature 2 Bool) (I := fullInterpretation)
+    (op := FullOp.con true) Fin.elim0 x 0]
+  rfl
 
 example (S sizeD : ℕ) (hS : 1 ≤ S) (f : BitString (2 ^ 128) → Bool) :
     ∃ P : ProbabilisticB2Circuit (2 ^ 128)
@@ -112,13 +117,17 @@ example (x : BitString (2 ^ 4157)) :
     ¬ errorProb (constTrueProb (2 ^ 4157) 1 (by decide)) (fun _ => false) x ≤
         3 * exp (-(clyLogSqOutputLength (2 ^ 4157) : ℝ) / 20480) := by
   rw [(errorProb_eq_one_iff _ _ x).mpr fun _ => by
-    simp [constTrueProb, constTrueCircuit, eval_oneGate, fullInterpretation]]
+    dsimp [constTrueProb, constTrueCircuit]
+    rw [Circuit.eval_oneGate (σ := fullSignature 2 Bool) (I := fullInterpretation)
+      (op := FullOp.con true) Fin.elim0 x 0]
+    change ¬ (true = false)
+    decide]
   exact not_le_of_gt (clyCollisionFactor_lt_one (Nat.le_refl _))
 
 private theorem clyLogSq_eq_div12 {n : ℕ}
     (hge : 2 ^ 12 ≤ Nat.log 2 n) (hlt : Nat.log 2 n < 2 ^ 13) :
     clyLogSqOutputLength n = (Nat.log 2 n) ^ 2 / (64 * 12) := by
-  simp [clyLogSqOutputLength, Nat.log_eq_of_pow_le_of_lt_pow hge hlt]
+  rw [clyLogSqOutputLength, Nat.log_eq_of_pow_le_of_lt_pow hge hlt]
 
 private theorem clyLogSq_le_of_lt_pow {n a K : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi : n < 2 ^ a)
     (haLo : 4157 < a) (haHi : a ≤ 2 ^ 13) (hdiv : (a - 1) ^ 2 / (64 * 12) ≤ K) :
@@ -130,13 +139,13 @@ private theorem clyLogSq_le_of_lt_pow {n a K : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi 
     omega
   have hlt : Nat.log 2 n < 2 ^ 13 := by omega
   rw [clyLogSq_eq_div12 hge hlt]
-  exact (Nat.div_le_div_right (Nat.pow_le_pow_left hlog)).trans hdiv
+  exact (Nat.div_le_div_right (Nat.pow_le_pow_left hlog 2)).trans hdiv
 
 private theorem one_lt_mul_exp_neg_of_le {c K ℓ : ℕ} (hc : 0 < c) (hℓ : ℓ ≤ K)
     (hlog : (K : ℝ) / 20480 < log c) : 1 < (c : ℝ) * exp (-(ℓ : ℝ) / 20480) := by
   have hdiv : (ℓ : ℝ) / 20480 ≤ (K : ℝ) / 20480 :=
     div_le_div_of_nonneg_right (Nat.cast_le.mpr hℓ) (by norm_num)
-  rw [neg_div, exp_neg, ← div_eq_mul_inv, lt_div_iff₀ (exp_pos _)]
+  rw [neg_div, exp_neg, ← div_eq_mul_inv, lt_div_iff₀ (exp_pos _), one_mul]
   exact (lt_log_iff_exp_lt (by exact_mod_cast hc)).mp (hdiv.trans_lt hlog)
 
 example {n : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi : n < 2 ^ 5309) :
@@ -188,25 +197,19 @@ example :
     17 * (3 * exp (-(clyLogSqOutputLength (2 ^ 8192) : ℝ) / 20480)) < 1 ∧
       12 * (3 * exp (-(clyLogSqOutputLength (2 ^ 8192) : ℝ) / 20480)) < 1 := by
   rw [clyLogSqOutputLength_two_pow_8192]
-  have h17 : log 17 ≤ 4 * log 2 + 1 / 16 := by
-    have harg : (17 : ℝ) = 2 ^ 4 * (17 / 16) := by norm_num
-    calc
-      log 17 = log (2 ^ 4 * (17 / 16)) := by rw [harg]
-      _ = log (2 ^ 4) + log (17 / 16) := log_mul (by norm_num) (by norm_num)
-      _ = 4 * log 2 + log (17 / 16) := by rw [log_pow]
-      _ ≤ 4 * log 2 + (17 / 16 - 1) :=
-        add_le_add_left (log_le_sub_one_of_pos (by norm_num)) _
-      _ = 4 * log 2 + 1 / 16 := by norm_num
-  have h51 : log 51 < (80659 : ℝ) / 20480 := by
-    have harg : (51 : ℝ) = 3 * 17 := by norm_num
-    calc
-      log 51 = log (3 * 17) := by rw [harg]
-      _ = log 3 + log 17 := log_mul (by norm_num) (by norm_num)
-      _ ≤ log 3 + (4 * log 2 + 1 / 16) := add_le_add_left h17 _
-      _ < 1.0986122888 + (4 * 0.6931471808 + 1 / 16) := by
-        refine add_lt_add log_three_lt_d9 ?_
-        exact add_lt_add_right (mul_lt_mul_of_pos_left log_two_lt_d9 (by norm_num)) _
-      _ < (80659 : ℝ) / 20480 := by norm_num
+  have h17 : log (17 : ℝ) ≤ 4 * log 2 + 1 / 16 := by
+    have hsplit : (17 : ℝ) = 2 ^ (4 : ℕ) * (17 / 16) := by norm_num
+    rw [hsplit, log_mul (by norm_num) (by norm_num), log_pow]
+    refine add_le_add_right ?_ _
+    exact (log_le_sub_one_of_pos (by norm_num)).trans (by norm_num)
+  have h51 : log (51 : ℝ) < (80659 : ℝ) / 20480 := by
+    have hsplit : (51 : ℝ) = 3 * 17 := by norm_num
+    rw [hsplit, log_mul (by norm_num) (by norm_num)]
+    refine lt_of_le_of_lt (add_le_add_right h17 _) ?_
+    refine lt_trans ?_ (by norm_num : 1.0986122888 + (4 * 0.6931471808 + 1 / 16) <
+      (80659 : ℝ) / 20480)
+    exact add_lt_add log_three_lt_d9
+      (add_lt_add_left (mul_lt_mul_of_pos_left log_two_lt_d9 (by norm_num)) _)
   have hlt : 51 * exp (-(80659 : ℝ) / 20480) < 1 := by
     rw [neg_div, exp_neg, ← div_eq_mul_inv, div_lt_one (exp_pos _)]
     exact (log_lt_iff_lt_exp (by norm_num)).mp h51
