@@ -36,10 +36,15 @@ abstract hash hypothesis:
 2. **Composed sharp hash (`exists_sharpAlmostUniversalHashB2`,
    `exists_sharpAlmostUniversalHashB2_logSq`):**
    Composing `exists_moderateHashB2` (`HighGirthDetector.lean`) with `exists_expanderWalkHashB2`
-   via `AlmostUniversalHashB2.comp` yields, for all `n ≥ 2 ^ 128` and `ℓ = L ^ 2 / (64 * LL)`
-   (`L = Nat.log 2 n`, `LL = Nat.log 2 L`), a linear `AlmostUniversalHashB2 n ℓ` family of `B₂`
-   circuit size at most `2 * n + n / (32 * LL) + 1` and collision probability at most
-   `3 * Real.exp (-ℓ / 20480)`.
+   via `AlmostUniversalHashB2.comp` yields, for all `n ≥ 2 ^ 128` and
+   `1 ≤ ℓ ≤ clyLogSqOutputLength n` (`L = Nat.log 2 n`, `LL = Nat.log 2 L`), an
+   `AlmostUniversalHashB2 n ℓ` family of `B₂` circuit size
+   `2 * n + 2 * (n / L ^ 2) * ℓ + 1` and collision probability at most
+   `3 * Real.exp (-ℓ / 20480)`. At `ℓ = clyLogSqOutputLength n` the size is at most
+   `2 * n + n / (32 * LL) + 1`. That bound is strictly less than `1` for every `n ≥ 2 ^ 4157`
+   (`clyCollisionFactor_lt_one`). It is strictly greater than `1` for `2 ^ 128 ≤ n < 2 ^ 3980`
+   and again for `2 ^ 4096 ≤ n < 2 ^ 4157` (`one_lt_clyCollisionFactor_iff`), with an intermediate
+   interval `2 ^ 3980 ≤ n < 2 ^ 4096` on which it is already strictly less than `1`.
 3. **Unconditional sharp magnification (`exists_hard_hashedImage_of_hard_probabilisticB2_sharp`,
    `exists_hard_hashedObstruction_of_isB2Obstruction_sharp`,
    `gapMCSP_sharp_magnification_of_subquadratic`):**
@@ -66,6 +71,286 @@ namespace Cslib.MCSP.SharpMagnification
 open Cslib.Circuits Cslib.Circuits.Boolean Cslib.BitString Cslib.RotationMap Cslib.Probability
 open Cslib.MCSP.Restrictions Finset
 open scoped NNReal
+
+-- Comparing `2 ^ 3980`, `2 ^ 4096`, and `2 ^ 4157` evaluates those powers, past the default
+-- `exponentiation.threshold` of 256.
+set_option exponentiation.threshold 4160
+
+section CollisionFactor
+
+open Real
+
+/-!
+`3 * exp(-ℓ / 20480) > 1` if and only if `ℓ ≤ 22499`, since `20480 * log 3` lies strictly
+between `22499` and `22500`. The two comparisons are degree-4 Taylor bounds against Mathlib's
+decimal bounds on `exp 1`.
+-/
+
+/-- Output length `ℓ = L ^ 2 / (64 * LL)` of the CLY22 log-squared `B₂` hash, where
+`L = Nat.log 2 n` and `LL = Nat.log 2 L`. -/
+abbrev clyLogSqOutputLength (n : ℕ) : ℕ :=
+  (Nat.log 2 n) ^ 2 / (64 * Nat.log 2 (Nat.log 2 n))
+
+private theorem exp_22499_div_lt_three : exp ((22499 : ℝ) / 20480) < 3 := by
+  have hsplit : (22499 : ℝ) / 20480 = 1 + 2019 / 20480 := by norm_num
+  rw [hsplit, exp_add]
+  set y : ℝ := 2019 / 20480 with hydef
+  have hy0 : 0 ≤ y := by norm_num [hydef]
+  have hy1 : y ≤ 1 := by norm_num [hydef]
+  have hub : exp y ≤ 1 + y + y ^ 2 / 2 + y ^ 3 / 6 + y ^ 4 * (4 + 1) / (24 * 4) := by
+    have hub0 := exp_bound' hy0 hy1 (n := 4) (by decide)
+    repeat rw [sum_range_succ] at hub0
+    simpa [Nat.factorial] using hub0
+  have hpoly : (0 : ℝ) < 1 + y + y ^ 2 / 2 + y ^ 3 / 6 + y ^ 4 * (4 + 1) / (24 * 4) := by
+    positivity
+  calc
+    exp 1 * exp y ≤ exp 1 * (1 + y + y ^ 2 / 2 + y ^ 3 / 6 + y ^ 4 * (4 + 1) / (24 * 4)) :=
+      mul_le_mul_of_nonneg_left hub (exp_nonneg _)
+    _ < 2.7182818286 * (1 + y + y ^ 2 / 2 + y ^ 3 / 6 + y ^ 4 * (4 + 1) / (24 * 4)) :=
+      mul_lt_mul_of_pos_right exp_one_lt_d9 hpoly
+    _ < 3 := by norm_num [hydef]
+
+private theorem three_lt_exp_22500_div : 3 < exp ((22500 : ℝ) / 20480) := by
+  have hsplit : (22500 : ℝ) / 20480 = 1 + 101 / 1024 := by norm_num
+  rw [hsplit, exp_add]
+  set y : ℝ := 101 / 1024 with hydef
+  have hy0 : 0 ≤ y := by norm_num [hydef]
+  have hsum : 1 + y + y ^ 2 / 2 + y ^ 3 / 6 ≤ exp y := by
+    have hsum0 := sum_le_exp_of_nonneg hy0 4
+    repeat rw [sum_range_succ] at hsum0
+    simpa [Nat.factorial] using hsum0
+  have hpos : (0 : ℝ) < 1 + y + y ^ 2 / 2 + y ^ 3 / 6 := by positivity
+  calc
+    (3 : ℝ) < 2.7182818283 * (1 + y + y ^ 2 / 2 + y ^ 3 / 6) := by norm_num [hydef]
+    _ < exp 1 * exp y := mul_lt_mul exp_one_gt_d9 hsum hpos (exp_nonneg _)
+
+private theorem one_lt_three_mul_exp_neg_of_le {ℓ : ℕ} (hℓ : ℓ ≤ 22499) :
+    1 < 3 * exp (-(ℓ : ℝ) / 20480) := by
+  have hform : ∀ m : ℕ, (-(m : ℝ) / 20480) = -((m : ℝ) / 20480) := fun _ => by ring
+  rw [hform]
+  have hbase : 1 < 3 * exp (-((22499 : ℝ) / 20480)) := by
+    rw [exp_neg, ← div_eq_mul_inv, lt_div_iff₀ (exp_pos _)]
+    simpa using exp_22499_div_lt_three
+  have hmono : exp (-((22499 : ℝ) / 20480)) ≤ exp (-((ℓ : ℝ) / 20480)) := by
+    rw [exp_le_exp, neg_le_neg_iff]
+    exact div_le_div_of_nonneg_right (by exact_mod_cast hℓ) (by norm_num)
+  exact hbase.trans_le (mul_le_mul_of_nonneg_left hmono (by norm_num))
+
+private theorem three_mul_exp_neg_lt_one_of_ge {ℓ : ℕ} (hℓ : 22500 ≤ ℓ) :
+    3 * exp (-(ℓ : ℝ) / 20480) < 1 := by
+  have hform : ∀ m : ℕ, (-(m : ℝ) / 20480) = -((m : ℝ) / 20480) := fun _ => by ring
+  rw [hform]
+  have hbase : 3 * exp (-((22500 : ℝ) / 20480)) < 1 := by
+    rw [exp_neg, ← div_eq_mul_inv, div_lt_one (exp_pos _)]
+    exact three_lt_exp_22500_div
+  have hmono : exp (-((ℓ : ℝ) / 20480)) ≤ exp (-((22500 : ℝ) / 20480)) := by
+    rw [exp_le_exp, neg_le_neg_iff]
+    exact div_le_div_of_nonneg_right (by exact_mod_cast hℓ) (by norm_num)
+  exact (mul_le_mul_of_nonneg_left hmono (by norm_num)).trans_lt hbase
+
+private theorem div_le_of_lt_mul {a b k : ℕ} (hb : 0 < b) (h : a < b * (k + 1)) : a / b ≤ k := by
+  by_contra hgt
+  have hge : k + 1 ≤ a / b := Nat.succ_le_of_lt (not_le.mp hgt)
+  have hmul : (k + 1) * b ≤ a := (Nat.le_div_iff_mul_le hb).mp hge
+  have : b * (k + 1) ≤ a := by simpa [Nat.mul_comm] using hmul
+  omega
+
+private theorem le_div_of_mul_le {k b a : ℕ} (hb : 0 < b) (h : k * b ≤ a) : k ≤ a / b :=
+  (Nat.le_div_iff_mul_le hb).mpr h
+
+private theorem log_eq_of_two_pow_le {L a : ℕ} (hlo : 2 ^ a ≤ L) (hhi : L < 2 ^ (a + 1)) :
+    Nat.log 2 L = a := by
+  have hpos : 0 < L := (Nat.two_pow_pos a).trans_le hlo
+  apply le_antisymm
+  · exact Nat.lt_succ_iff.mp ((Nat.log_lt_iff_lt_pow Nat.one_lt_two hpos.ne').mpr hhi)
+  · exact (Nat.le_log_iff_pow_le Nat.one_lt_two hpos.ne').mpr hlo
+
+private theorem mul_1440000_le_pow (k : ℕ) (hk : 13 ≤ k) : 1440000 * k ≤ 2 ^ (2 * k) := by
+  induction k, hk using Nat.le_induction with
+  | base => decide
+  | succ k hk ih =>
+    have h4 : 2 ^ (2 * (k + 1)) = 4 * 2 ^ (2 * k) := by
+      calc
+        2 ^ (2 * (k + 1)) = 2 ^ (2 * k + 2) := by ring
+        _ = 2 ^ (2 * k) * 2 ^ 2 := by rw [pow_add]
+        _ = 4 * 2 ^ (2 * k) := by simp [Nat.mul_comm]
+    have h26 : 2 ^ 26 ≤ 2 ^ (2 * k) := Nat.pow_le_pow_right (by decide : 0 < 2) (by omega)
+    have hmul : 1440000 ≤ 3 * 2 ^ (2 * k) :=
+      (by decide : 1440000 ≤ 3 * 2 ^ 26).trans (Nat.mul_le_mul_left 3 h26)
+    calc
+      1440000 * (k + 1) = 1440000 * k + 1440000 := by ring
+      _ ≤ 2 ^ (2 * k) + 3 * 2 ^ (2 * k) := Nat.add_le_add ih hmul
+      _ = 4 * 2 ^ (2 * k) := by ring
+      _ = 2 ^ (2 * (k + 1)) := h4.symm
+
+private theorem sq_div_log_le_22499 {L : ℕ} (hL : 128 ≤ L)
+    (hband : L ≤ 3979 ∨ 4096 ≤ L ∧ L ≤ 4156) :
+    L ^ 2 / (64 * Nat.log 2 L) ≤ 22499 := by
+  have hposL : 0 < L := by omega
+  have h7 : (2 : ℕ) ^ 7 = 128 := by decide
+  have h11 : (2 : ℕ) ^ 11 = 2048 := by decide
+  have h12 : (2 : ℕ) ^ 12 = 4096 := by decide
+  have h13 : (2 : ℕ) ^ 13 = 8192 := by decide
+  have hlog7 : 7 ≤ Nat.log 2 L :=
+    (Nat.le_log_iff_pow_le Nat.one_lt_two hposL.ne').mpr (by rwa [h7])
+  rcases hband with hle | ⟨hlo, hhi⟩
+  · by_cases h2048 : L < 2048
+    · have hden : 448 ≤ 64 * Nat.log 2 L := by omega
+      have hsq : L ^ 2 < 448 * 22500 := by
+        have hsqle : L ^ 2 ≤ 2047 ^ 2 := Nat.pow_le_pow_left (by omega : L ≤ 2047) 2
+        exact hsqle.trans_lt (by decide : 2047 ^ 2 < 448 * 22500)
+      have hlt : L ^ 2 < (64 * Nat.log 2 L) * 22500 := by
+        calc
+          L ^ 2 < 448 * 22500 := hsq
+          _ ≤ (64 * Nat.log 2 L) * 22500 := Nat.mul_le_mul_right 22500 hden
+      exact div_le_of_lt_mul (by omega) hlt
+    · have hlog : Nat.log 2 L = 11 := log_eq_of_two_pow_le (by rw [h11]; omega) (by
+        rw [h12]; omega)
+      rw [hlog]
+      have hsq : L ^ 2 < 704 * 22500 := by
+        have hsqle : L ^ 2 ≤ 3979 ^ 2 := Nat.pow_le_pow_left hle 2
+        exact hsqle.trans_lt (by decide : 3979 ^ 2 < 704 * 22500)
+      exact div_le_of_lt_mul (by decide) hsq
+  · have hlog : Nat.log 2 L = 12 := log_eq_of_two_pow_le (by rw [h12]; omega) (by
+      rw [h13]; omega)
+    rw [hlog]
+    have hsq : L ^ 2 < 768 * 22500 := by
+      have hsqle : L ^ 2 ≤ 4156 ^ 2 := Nat.pow_le_pow_left hhi 2
+      exact hsqle.trans_lt (by decide : 4156 ^ 2 < 768 * 22500)
+    exact div_le_of_lt_mul (by decide) hsq
+
+private theorem le_22500_sq_div_log {L : ℕ} (hband : 3980 ≤ L ∧ L ≤ 4095 ∨ 4157 ≤ L) :
+    22500 ≤ L ^ 2 / (64 * Nat.log 2 L) := by
+  have h11 : (2 : ℕ) ^ 11 = 2048 := by decide
+  have h12 : (2 : ℕ) ^ 12 = 4096 := by decide
+  have h13 : (2 : ℕ) ^ 13 = 8192 := by decide
+  rcases hband with ⟨hlo, hhi⟩ | hlo
+  · have hlog : Nat.log 2 L = 11 := log_eq_of_two_pow_le
+      (by rw [h11]; omega) (by rw [h12]; omega)
+    rw [hlog]
+    refine le_div_of_mul_le (by decide) ?_
+    exact (by decide : 22500 * 704 ≤ 3980 ^ 2).trans (Nat.pow_le_pow_left hlo 2)
+  · by_cases h8192 : L < 8192
+    · have hlog : Nat.log 2 L = 12 := log_eq_of_two_pow_le
+        (by rw [h12]; omega) (by rw [h13]; exact h8192)
+      rw [hlog]
+      refine le_div_of_mul_le (by decide) ?_
+      exact (by decide : 22500 * 768 ≤ 4157 ^ 2).trans (Nat.pow_le_pow_left hlo 2)
+    · have hpos : 0 < L := by omega
+      let k := Nat.log 2 L
+      have hk : 13 ≤ k := (Nat.le_log_iff_pow_le Nat.one_lt_two hpos.ne').mpr (by
+        rw [h13]; omega)
+      have hpow : 2 ^ k ≤ L :=
+        (Nat.le_log_iff_pow_le Nat.one_lt_two hpos.ne').mp (show k ≤ Nat.log 2 L from le_rfl)
+      have hsq : 2 ^ (2 * k) ≤ L ^ 2 := by
+        calc
+          2 ^ (2 * k) = 2 ^ (k * 2) := by ring
+          _ = (2 ^ k) ^ 2 := Nat.pow_mul 2 k 2
+          _ ≤ L ^ 2 := Nat.pow_le_pow_left hpow 2
+      have hden : 22500 * (64 * k) ≤ L ^ 2 := by
+        calc
+          22500 * (64 * k) = 1440000 * k := by ring
+          _ ≤ 2 ^ (2 * k) := mul_1440000_le_pow k hk
+          _ ≤ L ^ 2 := hsq
+      exact le_div_of_mul_le (by omega) hden
+
+private theorem log_band_of_vacuous {n : ℕ} (hn : 2 ^ 128 ≤ n)
+    (hband : n < 2 ^ 3980 ∨ 2 ^ 4096 ≤ n ∧ n < 2 ^ 4157) :
+    128 ≤ Nat.log 2 n ∧ (Nat.log 2 n ≤ 3979 ∨ 4096 ≤ Nat.log 2 n ∧ Nat.log 2 n ≤ 4156) := by
+  have hne : n ≠ 0 := (Nat.two_pow_pos 128).trans_le hn |>.ne'
+  have h128 : 128 ≤ Nat.log 2 n := (Nat.le_log_iff_pow_le Nat.one_lt_two hne).mpr hn
+  refine ⟨h128, ?_⟩
+  rcases hband with hlt | ⟨hlo, hhi⟩
+  · left
+    have hlog : Nat.log 2 n < 3980 := (Nat.log_lt_iff_lt_pow Nat.one_lt_two hne).mpr hlt
+    rw [show (3980 : ℕ) = Nat.succ 3979 by decide] at hlog
+    exact Nat.le_of_lt_succ hlog
+  · right
+    refine ⟨(Nat.le_log_iff_pow_le Nat.one_lt_two hne).mpr hlo, ?_⟩
+    have hlog : Nat.log 2 n < 4157 := (Nat.log_lt_iff_lt_pow Nat.one_lt_two hne).mpr hhi
+    rw [show (4157 : ℕ) = Nat.succ 4156 by decide] at hlog
+    exact Nat.le_of_lt_succ hlog
+
+private theorem log_band_of_nonvacuous {n : ℕ}
+    (hband : 2 ^ 3980 ≤ n ∧ n < 2 ^ 4096 ∨ 2 ^ 4157 ≤ n) :
+    3980 ≤ Nat.log 2 n ∧ Nat.log 2 n ≤ 4095 ∨ 4157 ≤ Nat.log 2 n := by
+  have hne : n ≠ 0 := by
+    rcases hband with ⟨hlo, _⟩ | hlo
+    · exact ((Nat.two_pow_pos 3980).trans_le hlo).ne'
+    · exact ((Nat.two_pow_pos 4157).trans_le hlo).ne'
+  rcases hband with ⟨hlo, hhi⟩ | hlo
+  · left
+    refine ⟨(Nat.le_log_iff_pow_le Nat.one_lt_two hne).mpr hlo, ?_⟩
+    have hlog : Nat.log 2 n < 4096 := (Nat.log_lt_iff_lt_pow Nat.one_lt_two hne).mpr hhi
+    rw [show (4096 : ℕ) = Nat.succ 4095 by decide] at hlog
+    exact Nat.le_of_lt_succ hlog
+  · right
+    exact (Nat.le_log_iff_pow_le Nat.one_lt_two hne).mpr hlo
+
+/-- For `n ≥ 2 ^ 128`, the log-squared collision bound `3 * exp(-ℓ / 20480)` is strictly
+greater than `1` exactly on `n < 2 ^ 3980` and on `2 ^ 4096 ≤ n < 2 ^ 4157`.
+
+`ℓ = clyLogSqOutputLength n` drops when `Nat.log 2 (Nat.log 2 n)` jumps at a power of two, so
+the bound is not monotone in `n`. On both bands it exceeds `1`, and a one-sided allowance of
+`S` times the bound is then at least `1` for every `S ≥ 1`. -/
+theorem one_lt_clyCollisionFactor_iff {n : ℕ} (hn : 2 ^ 128 ≤ n) :
+    1 < 3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) ↔
+      n < 2 ^ 3980 ∨ 2 ^ 4096 ≤ n ∧ n < 2 ^ 4157 := by
+  constructor
+  · intro hgt
+    by_cases h3980 : n < 2 ^ 3980
+    · exact Or.inl h3980
+    · have h3980le : 2 ^ 3980 ≤ n := Nat.le_of_not_lt h3980
+      by_cases h4096 : n < 2 ^ 4096
+      · have hℓ : 22500 ≤ clyLogSqOutputLength n :=
+          le_22500_sq_div_log (log_band_of_nonvacuous (Or.inl ⟨h3980le, h4096⟩))
+        exact (not_lt_of_ge (three_mul_exp_neg_lt_one_of_ge hℓ).le hgt).elim
+      · have h4096le : 2 ^ 4096 ≤ n := Nat.le_of_not_lt h4096
+        by_cases h4157 : n < 2 ^ 4157
+        · exact Or.inr ⟨h4096le, h4157⟩
+        · have hℓ : 22500 ≤ clyLogSqOutputLength n :=
+            le_22500_sq_div_log (log_band_of_nonvacuous (Or.inr (Nat.le_of_not_lt h4157)))
+          exact (not_lt_of_ge (three_mul_exp_neg_lt_one_of_ge hℓ).le hgt).elim
+  · intro hband
+    have hL := log_band_of_vacuous hn hband
+    exact one_lt_three_mul_exp_neg_of_le (sq_div_log_le_22499 hL.1 hL.2)
+
+/-- For `n ≥ 2 ^ 128`, the same bound is strictly less than `1` exactly on
+`2 ^ 3980 ≤ n < 2 ^ 4096` and on `2 ^ 4157 ≤ n`. -/
+theorem clyCollisionFactor_lt_one_iff {n : ℕ} (hn : 2 ^ 128 ≤ n) :
+    3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) < 1 ↔
+      2 ^ 3980 ≤ n ∧ n < 2 ^ 4096 ∨ 2 ^ 4157 ≤ n := by
+  constructor
+  · intro hlt
+    by_cases h3980 : n < 2 ^ 3980
+    · have hgt := one_lt_three_mul_exp_neg_of_le
+        (sq_div_log_le_22499 (log_band_of_vacuous hn (Or.inl h3980)).1
+          (log_band_of_vacuous hn (Or.inl h3980)).2)
+      exact (not_lt_of_ge hgt.le hlt).elim
+    · have h3980le : 2 ^ 3980 ≤ n := Nat.le_of_not_lt h3980
+      by_cases h4096 : n < 2 ^ 4096
+      · exact Or.inl ⟨h3980le, h4096⟩
+      · have h4096le : 2 ^ 4096 ≤ n := Nat.le_of_not_lt h4096
+        by_cases h4157 : n < 2 ^ 4157
+        · have hgt := one_lt_three_mul_exp_neg_of_le
+            (sq_div_log_le_22499 (log_band_of_vacuous hn (Or.inr ⟨h4096le, h4157⟩)).1
+              (log_band_of_vacuous hn (Or.inr ⟨h4096le, h4157⟩)).2)
+          exact (not_lt_of_ge hgt.le hlt).elim
+        · exact Or.inr (Nat.le_of_not_lt h4157)
+  · intro hband
+    exact three_mul_exp_neg_lt_one_of_ge (le_22500_sq_div_log (log_band_of_nonvacuous hband))
+
+/-- For every `n ≥ 2 ^ 4157` the log-squared collision bound is strictly less than `1`.
+`clyCollisionFactor_lt_one_iff` also places it below `1` on `2 ^ 3980 ≤ n < 2 ^ 4096` and above
+`1` on `2 ^ 128 ≤ n < 2 ^ 3980` and on `2 ^ 4096 ≤ n < 2 ^ 4157`, so `2 ^ 4157` is the least
+length from which the bound stays below `1`. -/
+theorem clyCollisionFactor_lt_one {n : ℕ} (hn : 2 ^ 4157 ≤ n) :
+    3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) < 1 := by
+  have hn128 : 2 ^ 128 ≤ n :=
+    (Nat.pow_le_pow_right (by decide : 0 < 2) (by decide : (128 : ℕ) ≤ 4157)).trans hn
+  exact (clyCollisionFactor_lt_one_iff hn128).mpr (Or.inr hn)
+
+end CollisionFactor
 
 section ExpanderWalkHash
 
@@ -511,7 +796,7 @@ theorem exists_sharpAlmostUniversalHashB2_logSq {n : ℕ} (hn : 2 ^ 128 ≤ n) :
     dsimp only [ℓ]
     rw [Nat.le_div_iff_mul_le (by omega)]
     nlinarith
-  obtain ⟨H⟩ := exists_sharpAlmostUniversalHashB2 hn hℓ_pos le_rfl
+  obtain ⟨H⟩ := exists_sharpAlmostUniversalHashB2 hn128 hℓ_pos le_rfl
   have hsize : 2 * n + 2 * (n / L ^ 2) * ℓ + 1 ≤ 2 * n + n / (32 * LL) + 1 := by
     have hq1 : (n / L ^ 2) * L ^ 2 ≤ n := Nat.div_mul_le_self n (L ^ 2)
     have hq2 : ℓ * (64 * LL) ≤ L ^ 2 := Nat.div_mul_le_self (L ^ 2) (64 * LL)
