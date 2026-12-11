@@ -82,9 +82,9 @@ section CollisionFactor
 open Real
 
 /-!
-`3 * exp(-ℓ / 20480) > 1` if and only if `ℓ ≤ 22499`, since `20480 * log 3` lies strictly
-between `22499` and `22500`. The two comparisons are degree-4 Taylor bounds against Mathlib's
-decimal bounds on `exp 1`.
+`3 * exp(-ℓ / 20480) > 1` when `ℓ ≤ 22499`, and `< 1` when `ℓ ≥ 22500`, because
+`20480 * log 3` lies strictly between `22499` and `22500`. The comparisons are Mathlib's
+decimal bounds `log_three_gt_d9` and `log_three_lt_d9`.
 -/
 
 /-- Output length `ℓ = L ^ 2 / (64 * LL)` of the CLY22 log-squared `B₂` hash, where
@@ -92,60 +92,21 @@ decimal bounds on `exp 1`.
 abbrev clyLogSqOutputLength (n : ℕ) : ℕ :=
   (Nat.log 2 n) ^ 2 / (64 * Nat.log 2 (Nat.log 2 n))
 
-private theorem exp_22499_div_lt_three : exp ((22499 : ℝ) / 20480) < 3 := by
-  have hsplit : (22499 : ℝ) / 20480 = 1 + 2019 / 20480 := by norm_num
-  rw [hsplit, exp_add]
-  set y : ℝ := 2019 / 20480 with hydef
-  have hy0 : 0 ≤ y := by norm_num [hydef]
-  have hy1 : y ≤ 1 := by norm_num [hydef]
-  have hub : exp y ≤ 1 + y + y ^ 2 / 2 + y ^ 3 / 6 + y ^ 4 * (4 + 1) / (24 * 4) := by
-    have hub0 := exp_bound' hy0 hy1 (n := 4) (by decide)
-    repeat rw [sum_range_succ] at hub0
-    simpa [Nat.factorial] using hub0
-  have hpoly : (0 : ℝ) < 1 + y + y ^ 2 / 2 + y ^ 3 / 6 + y ^ 4 * (4 + 1) / (24 * 4) := by
-    positivity
-  calc
-    exp 1 * exp y ≤ exp 1 * (1 + y + y ^ 2 / 2 + y ^ 3 / 6 + y ^ 4 * (4 + 1) / (24 * 4)) :=
-      mul_le_mul_of_nonneg_left hub (exp_nonneg _)
-    _ < 2.7182818286 * (1 + y + y ^ 2 / 2 + y ^ 3 / 6 + y ^ 4 * (4 + 1) / (24 * 4)) :=
-      mul_lt_mul_of_pos_right exp_one_lt_d9 hpoly
-    _ < 3 := by norm_num [hydef]
-
-private theorem three_lt_exp_22500_div : 3 < exp ((22500 : ℝ) / 20480) := by
-  have hsplit : (22500 : ℝ) / 20480 = 1 + 101 / 1024 := by norm_num
-  rw [hsplit, exp_add]
-  set y : ℝ := 101 / 1024 with hydef
-  have hy0 : 0 ≤ y := by norm_num [hydef]
-  have hsum : 1 + y + y ^ 2 / 2 + y ^ 3 / 6 ≤ exp y := by
-    have hsum0 := sum_le_exp_of_nonneg hy0 4
-    repeat rw [sum_range_succ] at hsum0
-    simpa [Nat.factorial] using hsum0
-  have hpos : (0 : ℝ) < 1 + y + y ^ 2 / 2 + y ^ 3 / 6 := by positivity
-  calc
-    (3 : ℝ) < 2.7182818283 * (1 + y + y ^ 2 / 2 + y ^ 3 / 6) := by norm_num [hydef]
-    _ < exp 1 * exp y := mul_lt_mul exp_one_gt_d9 hsum hpos (exp_nonneg _)
-
 private theorem one_lt_three_mul_exp_neg_of_le {ℓ : ℕ} (hℓ : ℓ ≤ 22499) :
     1 < 3 * exp (-(ℓ : ℝ) / 20480) := by
-  rw [neg_div]
-  have hbase : 1 < 3 * exp (-((22499 : ℝ) / 20480)) := by
-    rw [exp_neg, ← div_eq_mul_inv, lt_div_iff₀ (exp_pos _)]
-    simpa using exp_22499_div_lt_three
-  have hmono : exp (-((22499 : ℝ) / 20480)) ≤ exp (-((ℓ : ℝ) / 20480)) := by
-    rw [exp_le_exp, neg_le_neg_iff]
-    exact div_le_div_of_nonneg_right (by exact_mod_cast hℓ) (by norm_num)
-  exact hbase.trans_le (mul_le_mul_of_nonneg_left hmono (by norm_num))
+  have hlog : (ℓ : ℝ) / 20480 < log 3 :=
+    (div_le_div_of_nonneg_right (Nat.cast_le.mpr hℓ) (by norm_num)).trans_lt
+      ((by norm_num : (22499 : ℝ) / 20480 < 1.0986122885).trans log_three_gt_d9)
+  rw [neg_div, exp_neg, ← div_eq_mul_inv, lt_div_iff₀ (exp_pos _)]
+  exact (lt_log_iff_exp_lt (by norm_num)).mp hlog
 
 private theorem three_mul_exp_neg_lt_one_of_ge {ℓ : ℕ} (hℓ : 22500 ≤ ℓ) :
     3 * exp (-(ℓ : ℝ) / 20480) < 1 := by
-  rw [neg_div]
-  have hbase : 3 * exp (-((22500 : ℝ) / 20480)) < 1 := by
-    rw [exp_neg, ← div_eq_mul_inv, div_lt_one (exp_pos _)]
-    exact three_lt_exp_22500_div
-  have hmono : exp (-((ℓ : ℝ) / 20480)) ≤ exp (-((22500 : ℝ) / 20480)) := by
-    rw [exp_le_exp, neg_le_neg_iff]
-    exact div_le_div_of_nonneg_right (by exact_mod_cast hℓ) (by norm_num)
-  exact (mul_le_mul_of_nonneg_left hmono (by norm_num)).trans_lt hbase
+  have hlog : log 3 < (ℓ : ℝ) / 20480 :=
+    (log_three_lt_d9.trans (by norm_num : (1.0986122888 : ℝ) < (22500 : ℝ) / 20480)).trans_le
+      (div_le_div_of_nonneg_right (Nat.cast_le.mpr hℓ) (by norm_num))
+  rw [neg_div, exp_neg, ← div_eq_mul_inv, div_lt_one (exp_pos _)]
+  exact (log_lt_iff_lt_exp (by norm_num)).mp hlog
 
 private theorem div_le_22499_of_sq_lt {L d M : ℕ} (hM : L ≤ M) (hMsq : M ^ 2 < d * 22500) :
     L ^ 2 / d ≤ 22499 :=
