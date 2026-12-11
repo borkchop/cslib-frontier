@@ -33,7 +33,7 @@ constructing sets of size at most `s₁ = 5`, `s₂ = 7` and `s₃ = 9`. The the
 step for an arbitrary index type: at most 20 coordinates.
 
 It is not the paper's `Ω(log n)` bound, tracked in
-[#NNNN](https://github.com/cslib-community/cslib-frontier/issues/NNNN), and not the ad hoc
+[#14022](https://github.com/cslib-community/cslib-frontier/issues/14022), and not the ad hoc
 refinement in the same section that improves the first block from 5 to 3 and the variable
 count from 20 to 18. That refinement is tracked in
 [#13965](https://github.com/cslib-community/cslib-frontier/issues/13965).
@@ -835,7 +835,7 @@ weakly represents `OR` uses at most 20 variables.
 
 The same section records that the argument produces sets of size at most 5, 7 and 9, so 21
 variables are impossible. This is a step of that argument, not the paper's `Ω(log n)` bound,
-tracked in [#NNNN](https://github.com/cslib-community/cslib-frontier/issues/NNNN), and not the
+tracked in [#14022](https://github.com/cslib-community/cslib-frontier/issues/14022), and not the
 ad hoc refinement to 18 variables tracked in
 [#13965](https://github.com/cslib-community/cslib-frontier/issues/13965). -/
 theorem card_le_of_weakOR_mod6_deg_two [Fintype ι] (P : MvPolynomial ι (ZMod 6))
