@@ -122,22 +122,35 @@ theorem errorProb_le_one {n s : ℕ} (P : ProbabilisticB2Circuit n s)
   rw [errorProb, div_le_one (by exact_mod_cast (Fintype.card_pos : 0 < Fintype.card P.seed))]
   rw [errorCount]
   exact_mod_cast
-    (Finset.card_filter_le Finset.univ
-      (fun r : P.seed => (P.circuit r).eval fullInterpretation x 0 ≠ f x)).trans_eq
-      Finset.card_univ
+    (Finset.card_le_univ (Finset.univ.filter fun r : P.seed =>
+      (P.circuit r).eval fullInterpretation x 0 ≠ f x)).trans_eq Finset.card_univ
 
-/-- If every seed errs on `x`, the error probability on `x` is `1`. -/
-theorem errorProb_eq_one_of_forall_ne {n s : ℕ} (P : ProbabilisticB2Circuit n s)
-    (f : BitString n → Bool) (x : BitString n)
-    (h : ∀ r : P.seed, (P.circuit r).eval fullInterpretation x 0 ≠ f x) :
-    errorProb P f x = 1 := by
+/-- The error probability on `x` is `1` exactly when every seed errs on `x`. -/
+theorem errorProb_eq_one_iff {n s : ℕ} (P : ProbabilisticB2Circuit n s)
+    (f : BitString n → Bool) (x : BitString n) :
+    errorProb P f x = 1 ↔
+      ∀ r : P.seed, (P.circuit r).eval fullInterpretation x 0 ≠ f x := by
   classical
-  have hcard : errorCount P f x = Fintype.card P.seed := by
-    rw [errorCount, Finset.filter_eq_self.mpr, Finset.card_univ]
-    intro r _
-    exact h r
-  rw [errorProb, hcard, div_self]
-  exact_mod_cast (Fintype.card_pos : 0 < Fintype.card P.seed).ne'
+  rw [errorProb, div_eq_iff (by exact_mod_cast
+    (Fintype.card_pos : 0 < Fintype.card P.seed).ne'), one_mul]
+  constructor
+  · intro h r
+    have hcard : errorCount P f x = Fintype.card P.seed := by exact_mod_cast h
+    rw [errorCount, Finset.card_univ.symm] at hcard
+    have hfilt :
+        Finset.univ.filter (fun r : P.seed =>
+          (P.circuit r).eval fullInterpretation x 0 ≠ f x) = Finset.univ :=
+      Finset.eq_of_subset_of_card_le (Finset.filter_subset _ _) hcard.symm.le
+    have hr : r ∈ Finset.univ.filter (fun r : P.seed =>
+        (P.circuit r).eval fullInterpretation x 0 ≠ f x) := by
+      simpa [hfilt] using Finset.mem_univ r
+    exact (Finset.mem_filter.mp hr).2
+  · intro h
+    have hcard : errorCount P f x = Fintype.card P.seed := by
+      rw [errorCount, Finset.filter_eq_self.mpr, Finset.card_univ]
+      intro r _
+      exact h r
+    exact_mod_cast hcard
 
 /-- `ComputesWithOneSidedError` is perfect acceptance on `yes`-inputs together with an error bound
 on `no`-inputs. -/

@@ -111,7 +111,7 @@ example (S sizeD : ℕ) (hS : 1 ≤ S) (f : BitString (2 ^ 4096) → Bool) :
 example (x : BitString (2 ^ 4157)) :
     ¬ errorProb (constTrueProb (2 ^ 4157) 1 (by decide)) (fun _ => false) x ≤
         3 * exp (-(clyLogSqOutputLength (2 ^ 4157) : ℝ) / 20480) := by
-  rw [errorProb_eq_one_of_forall_ne _ _ x fun _ => by
+  rw [(errorProb_eq_one_iff _ _ x).mpr fun _ => by
     simp [constTrueProb, constTrueCircuit, eval_oneGate, fullInterpretation]]
   exact not_le_of_gt (clyCollisionFactor_lt_one (Nat.le_refl _))
 
