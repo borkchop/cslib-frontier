@@ -24,8 +24,10 @@ circuit meets that allowance for every `S ≥ 1` on both bands.
 `2 ^ 4157` is where the base factor drops and stays below `1`. The magnification premises
 stay vacuous on longer bands. For every `S ≥ 2` the image allowance exceeds `1` on
 `2 ^ 4157 ≤ n < 2 ^ 5309`, and for every `S ≥ 3` on `2 ^ 4157 ≤ n < 2 ^ 5879`. For every
-`|S| ≥ 3` the obstruction product exceeds `1` on `2 ^ 4157 ≤ n < 2 ^ 6743`. At
-`n = 2 ^ 8192`, where `ℓ = 80659`, both `17` and `12` times the factor are strictly below `1`.
+`|S| ≥ 3` the obstruction product exceeds `1` on `2 ^ 4157 ≤ n < 2 ^ 6743`. Those
+products drop below `1` at the cutoffs: `2` times the factor at `n = 2 ^ 5309`, `3` times
+at `n = 2 ^ 5879`, and `6` times at `n = 2 ^ 6743`. At `n = 2 ^ 8192`, where `ℓ = 80659`,
+both `17` and `12` times the factor are strictly below `1`.
 
 These checks do not prove a circuit lower bound.
 -/
@@ -132,11 +134,20 @@ private theorem clyLogSq_le_of_lt_pow {n a K : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi 
   have hge : 2 ^ 12 ≤ Nat.log 2 n :=
     (by decide : 2 ^ 12 ≤ 4157).trans (Nat.le_log_of_pow_le (by decide) hlo)
   have hlog : Nat.log 2 n ≤ a - 1 := by
-    have hlt : Nat.log 2 n < a := Nat.log_lt_of_lt_pow' (by omega) hhi
+    have hlt : Nat.log 2 n < a := Nat.log_lt_of_lt_pow' haLo.ne' hhi
     omega
   have hlt : Nat.log 2 n < 2 ^ 13 := by omega
   rw [clyLogSq_eq_div12 hge hlt]
   exact (Nat.div_le_div_right (Nat.pow_le_pow_left hlog 2)).trans hdiv
+
+private theorem mul_exp_neg_lt_one_of_log {c ℓ : ℕ} (hc : 0 < c)
+    (hlog : log (c : ℝ) < (ℓ : ℝ) / 20480) : (c : ℝ) * exp (-(ℓ : ℝ) / 20480) < 1 := by
+  rw [neg_div, exp_neg, ← div_eq_mul_inv, div_lt_one (exp_pos _)]
+  exact (log_lt_iff_lt_exp (by exact_mod_cast hc)).mp hlog
+
+private theorem clyLogSqOutputLength_two_pow_log12 (k : ℕ) (hlo : 2 ^ 12 ≤ k) (hhi : k < 2 ^ 13) :
+    clyLogSqOutputLength (2 ^ k) = k ^ 2 / (64 * 12) := by
+  rw [clyLogSqOutputLength, log_eq_pow k, Nat.log_eq_of_pow_le_of_lt_pow hlo hhi]
 
 private theorem one_lt_mul_exp_neg_of_le {c K ℓ : ℕ} (hc : 0 < c) (hℓ : ℓ ≤ K)
     (hlog : (K : ℝ) / 20480 < log c) : 1 < (c : ℝ) * exp (-(ℓ : ℝ) / 20480) := by
@@ -189,6 +200,45 @@ example {n : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi : n < 2 ^ 6743) :
   calc
     1 < 18 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) := h18
     _ = 6 * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by ring
+
+example :
+    2 * (3 * exp (-(clyLogSqOutputLength (2 ^ 5309) : ℝ) / 20480)) < 1 := by
+  rw [clyLogSqOutputLength_two_pow_log12 5309 (by decide) (by decide)]
+  have hℓ : 5309 ^ 2 / (64 * 12) = 36699 := by decide
+  rw [hℓ]
+  have hlog : log (6 : ℝ) < (36699 : ℝ) / 20480 := by
+    rw [show (6 : ℝ) = 2 * 3 by norm_num, log_mul (by norm_num) (by norm_num)]
+    refine lt_trans ?_ (by norm_num : 0.6931471808 + 1.0986122888 < (36699 : ℝ) / 20480)
+    exact add_lt_add log_two_lt_d9 log_three_lt_d9
+  calc
+    2 * (3 * exp (-(36699 : ℝ) / 20480)) = 6 * exp (-(36699 : ℝ) / 20480) := by ring
+    _ < 1 := mul_exp_neg_lt_one_of_log (by decide) hlog
+
+example :
+    3 * (3 * exp (-(clyLogSqOutputLength (2 ^ 5879) : ℝ) / 20480)) < 1 := by
+  rw [clyLogSqOutputLength_two_pow_log12 5879 (by decide) (by decide)]
+  have hℓ : 5879 ^ 2 / (64 * 12) = 45003 := by decide
+  rw [hℓ]
+  have hlog : log (9 : ℝ) < (45003 : ℝ) / 20480 := by
+    rw [show (9 : ℝ) = 3 ^ 2 by norm_num, log_pow]
+    refine lt_trans ?_ (by norm_num : 2 * 1.0986122888 < (45003 : ℝ) / 20480)
+    exact mul_lt_mul_of_pos_left log_three_lt_d9 (by norm_num)
+  calc
+    3 * (3 * exp (-(45003 : ℝ) / 20480)) = 9 * exp (-(45003 : ℝ) / 20480) := by ring
+    _ < 1 := mul_exp_neg_lt_one_of_log (by decide) hlog
+
+example :
+    6 * (3 * exp (-(clyLogSqOutputLength (2 ^ 6743) : ℝ) / 20480)) < 1 := by
+  rw [clyLogSqOutputLength_two_pow_log12 6743 (by decide) (by decide)]
+  have hℓ : 6743 ^ 2 / (64 * 12) = 59203 := by decide
+  rw [hℓ]
+  have hlog : log (18 : ℝ) < (59203 : ℝ) / 20480 := by
+    rw [show (18 : ℝ) = 2 * 3 ^ 2 by norm_num, log_mul (by norm_num) (by norm_num), log_pow]
+    refine lt_trans ?_ (by norm_num : 0.6931471808 + 2 * 1.0986122888 < (59203 : ℝ) / 20480)
+    exact add_lt_add log_two_lt_d9 (mul_lt_mul_of_pos_left log_three_lt_d9 (by norm_num))
+  calc
+    6 * (3 * exp (-(59203 : ℝ) / 20480)) = 18 * exp (-(59203 : ℝ) / 20480) := by ring
+    _ < 1 := mul_exp_neg_lt_one_of_log (by decide) hlog
 
 example :
     17 * (3 * exp (-(clyLogSqOutputLength (2 ^ 8192) : ℝ) / 20480)) < 1 ∧
