@@ -37,7 +37,9 @@ deterministic counter two running times. On every `k`-CNF with `n ≥ 20` declar
 `(n + m) ^ O_{k,D}(1) · 2 ^ O_{k,D}(n / √log n)`. The last paragraph of
 `quantitative-reduction.tex` (lines 363–369) obtains both bounds from one branch: use the clause
 network when `m ≤ n ⌈log₂ ⌈log₂ n⌉⌉`, and parity queries otherwise. For each fixed `D` and all
-large `n`, every `m ≤ D n` takes the clause-network branch, whose size is `O_D(n)`.
+large `n`, every `m ≤ D n` takes the clause-network branch, whose size is `O_D(n)`. If
+`m ≤ D n` but that test fails, then `⌈log₂ ⌈log₂ n⌉⌉ < D`, so `n ≤ 2 ^ (2 ^ (D - 1))` and the
+parity-query exponent is at most a `D`-dependent multiple of `n / √log n`.
 
 `exists_theorem11Counter_boundedDensity` is that branch. The clause-network arm is
 `ContractionCounting.exists_modelCounter_occurrences`, multiplied by `2 ^ (n - numVars)` so the
