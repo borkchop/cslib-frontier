@@ -10,7 +10,6 @@ module
 public import CslibFrontier.Computability.Complexity.FineGrained.CountingScale
 import CslibFrontier.Computability.Complexity.FineGrained.SparseBranchAsymptotics
 import CslibFrontier.Foundations.Data.Nat.Power
-import CslibFrontier.Tactic.LinarithCast
 import CslibFrontier.Tactic.RealLog
 import Mathlib.Analysis.Complex.ExponentialBounds
 

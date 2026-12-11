@@ -10,16 +10,10 @@ module
 public import CslibFrontier.Init
 import CslibFrontier.Computability.Complexity.FineGrained.CountingSparsificationUniform
 import CslibFrontier.Computability.Complexity.FineGrained.CountingParameterBounds
-import CslibFrontier.Computability.PolyTime.FineGrained.ParameterCheck
-import CslibFrontier.Logics.Propositional.ClauseSet.Sparsification.CountingParametersPolyTime
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Max
 import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
-import CslibFrontier.Computability.Complexity.Problems.SAT.PolyTime
-import CslibFrontier.Computability.PolyTime.CNF.BranchedSparseCNFCounter
-import CslibFrontier.Computability.Complexity.FineGrained.SparseCountingScale
 public import CslibFrontier.Computability.Complexity.FineGrained.CountingEndpoint
-import CslibFrontier.Computability.Complexity.FineGrained.CountingSparsification
 import CslibFrontier.Computability.PolyTime.BooleanAnalysis.BoundedIncidenceCounter
 import CslibFrontier.Computability.PolyTime.BooleanAnalysis.BoundedIncidenceExactness
 import CslibFrontier.Tactic.EncLen
@@ -79,15 +73,13 @@ private abbrev Context := Unit × ℕ
 private abbrev FullInput := Unit × ℕ × CNF ℕ
 private abbrev encInput := encProd encUnary encCNF
 private abbrev encContext := encProd encUnit encUnary
-private abbrev encFullInput := encProd encUnit encInput
+private abbrev encFullInput := encProd encUnit (encProd encUnary encCNF)
 
-private def inputSize (x : Input) : ℕ := (encInput x).length
 private def width (k : ℕ) : ℕ := max 2 k
 private def divisor (p : Context) : ℕ := BranchedSparseCNFCounter.leafSearchDivisor p.2
 private def thresholdBase (k : ℕ) (p : Context) : ℕ :=
   BranchedSparseCNFCounter.leafThresholdBase k p.2
 private def depthCoeff (k : ℕ) (p : Context) : ℕ := countingDepthCoeff (width k) (thresholdBase k p)
-private def prepare (x : Input) : FullInput := ((), x)
 
 private theorem two_le_width (k : ℕ) : 2 ≤ width k := le_max_left _ _
 private theorem le_width (k : ℕ) : k ≤ width k := le_max_right _ _
@@ -126,10 +118,6 @@ private theorem polyBounded_depthCoeff_full (k : ℕ) :
     PolyBounded (fun x : FullInput => (encFullInput x).length)
       (fun x => depthCoeff k (x.1, x.2.1)) :=
   polyBounded_countingDepthCoeff_numGroups_encProd encUnit encCNF (two_le_width k)
-
-private theorem computableInPolyTime_prepare :
-    ComputableInPolyTime prepare encInput encFullInput := by
-  polytime [prepare]
 
 private theorem numVars_le_of_valid {k : ℕ} {x : Input}
     (hx : validDeclaredInput k x.1 x.2 = true) : x.2.numVars ≤ x.1 := by

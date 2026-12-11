@@ -15,24 +15,16 @@ public import CslibFrontier.Logics.Propositional.CNF.ModelCount.Declared
 public import CslibFrontier.Logics.Propositional.ClauseSet.Sparsification.CountingParameters
 public import CslibFrontier.Computability.Complexity.FineGrained.CountingSparsification
 public import CslibFrontier.Computability.Complexity.FineGrained.CountingSparsificationUniform
-import CslibFrontier.Computability.Complexity.FineGrained.CountingParameterBounds
 public import CslibFrontier.Computability.PolyTime.CNF.SparseCNFLeafCounter
 import CslibFrontier.Computability.PolyTime.BooleanAnalysis.SparseIncidenceEndpoint
 import CslibFrontier.Computability.PolyTime.BooleanAnalysis.SparsePolyCounter
 public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.IncidenceNetworkSize
 public import CslibFrontier.Foundations.Data.BitString.ParityTestBounds
-import CslibFrontier.Computability.PolyTime.FineGrained.ParameterCheck
-import CslibFrontier.Computability.GenericRAM.Native.ExhaustiveCountFallback
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.NatLength
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.List.Size
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Max
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.BinaryOrder
-import CslibFrontier.Logics.Propositional.ClauseSet.Sparsification.CountingPolyTime
 import CslibFrontier.Logics.Propositional.ClauseSet.Sparsification.CountingParametersPolyTime
 import CslibFrontier.Foundations.Data.Nat.Power
 import CslibFrontier.Foundations.Data.Nat.Clog
 import CslibFrontier.Tactic.EncLen
-import CslibFrontier.Tactic.LinarithCast
 import CslibFrontier.Tactic.PolyTime
 
 /-!
