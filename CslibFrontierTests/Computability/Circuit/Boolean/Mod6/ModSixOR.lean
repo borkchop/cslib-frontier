@@ -9,6 +9,7 @@ module
 
 import CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR
 import CslibFrontier.Foundations.Data.MvPolynomial.Degrees
+import CslibFrontier.Tactic.TotalDegree
 
 set_option linter.privateModule false
 
@@ -62,17 +63,15 @@ example :
   have hdeg : P.totalDegree = 2 := by
     let Q : MvPolynomial (Fin 5) (ZMod 6) := 1 + X 1 + X 2 + X 3 + X 4
     have hQ : Q.totalDegree ≤ 1 := by
-      have hX (i : Fin 5) : (X i : MvPolynomial (Fin 5) (ZMod 6)).totalDegree ≤ 1 :=
-        totalDegree_X_le i
-      exact totalDegree_add_le
-        (totalDegree_add_le
-          (totalDegree_add_le (totalDegree_add_le (by simp [totalDegree_one]) (hX 1)) (hX 2))
-            (hX 3)) (hX 4)
+      unfold Q
+      total_degree
     have hP : P = Q + X 0 ^ 2 := by
       simp [P, Q, add_left_comm, add_comm]
     have hle : P.totalDegree ≤ 2 := by
       rw [hP]
-      exact totalDegree_add_le (hQ.trans (by omega)) (totalDegree_X_pow_le (0 : Fin 5) 2)
+      unfold Q
+      total_degree
+      total_degree
     have hrest : Q.coeff (Finsupp.single 0 2) = 0 := by
       apply coeff_eq_zero_of_totalDegree_lt
       have hsum :
@@ -102,10 +101,8 @@ example :
           (if (0 : Fin 5) ∈ V then 1 else 0) + (if (1 : Fin 5) ∈ V then 1 else 0) +
             (if (2 : Fin 5) ∈ V then 1 else 0) + (if (3 : Fin 5) ∈ V then 1 else 0) +
             (if (4 : Fin 5) ∈ V then 1 else 0) := by
-        rw [show (V.card : ZMod 6) = ∑ i : Fin 5, if i ∈ V then (1 : ZMod 6) else 0 by simp]
-        rw [Fin.sum_univ_succ, Fin.sum_univ_succ, Fin.sum_univ_succ, Fin.sum_univ_succ,
-          Fin.sum_univ_succ]
-        abel
+        rw [show (V.card : ZMod 6) = ∑ i : Fin 5, if i ∈ V then (1 : ZMod 6) else 0 by simp,
+          Fin.sum_univ_five]
       simp only [P, eval_add, eval_pow, eval_X, map_one]
       rw [hbit _ (hpt 0), hsum]
       abel
