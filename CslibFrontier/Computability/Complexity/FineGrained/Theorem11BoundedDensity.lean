@@ -32,6 +32,7 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBoun
 public import CslibFrontier.Logics.Propositional.CNF
 public import CslibFrontier.Logics.Propositional.CNF.ModelCount.Declared
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.List.Size
+import CslibFrontier.Foundations.Data.Nat.Power
 import CslibFrontier.Tactic.PolyTime
 
 /-!
@@ -59,7 +60,8 @@ To our knowledge this is a formalization of OpenAI's argument. Together with tha
 arbitrary-density counter it is the Appendix D.3 bound of Theorem 1.1.
 
 The statement differs from the paper in ways the `O_{k,D}` absorbs, and in the following ways it
-does not hide: `n ≥ 20`; an input that fails `validDeclaredInput` returns `0`; logarithms are
+does not hide: `n` is encoded in unary (`encUnary`); `n ≥ 20`; an input that fails
+`validDeclaredInput` returns `0`; logarithms are
 natural and shifted by sixteen; the machine is a multi-tape Turing machine, as in
 `exists_arbitraryDensityCounter`, rather than a bit-operation RAM; the clause network is the library
 contraction (truncation `ℓ = 1`, modulus `2 ^ (3 N)`, exponent in the number of literal
@@ -113,12 +115,6 @@ private theorem computableInPolyTime_declaredShift :
   unfold declaredShift
   exact binary_two_pow.comp (unary_sub' hfst hnum)
 
-private theorem const_mul_le_pow {c d N : ℕ} (hN : 2 ≤ N) : c * N ^ d ≤ N ^ (c + d) := by
-  have hc : c ≤ N ^ c :=
-    (Nat.lt_two_pow_self.le : c ≤ 2 ^ c).trans (Nat.pow_le_pow_left hN c)
-  calc c * N ^ d ≤ N ^ c * N ^ d := Nat.mul_le_mul_right _ hc
-    _ = N ^ (c + d) := by rw [← Nat.pow_add]
-
 private theorem two_le_size {n m : ℕ} (hn : 20 ≤ n) : 2 ≤ n + m + 1 := by
   omega
 
@@ -154,21 +150,15 @@ private abbrev clauseSpaceExpr (dS bC dM : ℕ) (raw : ℕ × CNF ℕ → ℕ)
 private theorem encPow_le {k d n : ℕ} {φ : CNF ℕ} (hL : 2 ≤ n + φ.length + 1)
     (hv : validDeclaredInput k n φ = true) :
     guardLen (n, φ) ^ d ≤ (n + φ.length + 1) ^ encDeg k d := by
-  set L := n + φ.length + 1
-  set B := n + φ.length + 2
-  have henc : guardLen (n, φ) ≤ B ^ (10 * k + 14) :=
-    ArbitraryDensityCounter.enc_declared_le hv
-  have hBL : B ≤ L ^ 2 := by
-    have hstep : B ≤ 2 * L := by omega
-    have hsq : 2 * L ≤ L ^ 2 := by
-      rw [Nat.pow_two]
-      exact Nat.mul_le_mul_right L hL
-    exact hstep.trans hsq
+  have hsquare : n + φ.length + 2 ≤ (n + φ.length + 1) ^ 2 := by
+    rw [Nat.pow_two]
+    exact (by omega : n + φ.length + 2 ≤ 2 * (n + φ.length + 1)).trans
+      (Nat.mul_le_mul_right _ hL)
+  have henc := (ArbitraryDensityCounter.enc_declared_le hv).trans
+    (Nat.pow_le_pow_left hsquare _)
   calc guardLen (n, φ) ^ d
-      ≤ (B ^ (10 * k + 14)) ^ d := Nat.pow_le_pow_left henc d
-    _ ≤ ((L ^ 2) ^ (10 * k + 14)) ^ d :=
-        Nat.pow_le_pow_left (Nat.pow_le_pow_left hBL _) d
-    _ = L ^ encDeg k d := by rw [← Nat.pow_mul, ← Nat.pow_mul]
+      ≤ (((n + φ.length + 1) ^ 2) ^ (10 * k + 14)) ^ d := Nat.pow_le_pow_left henc _
+    _ = (n + φ.length + 1) ^ encDeg k d := by rw [← Nat.pow_mul, ← Nat.pow_mul]
 
 private theorem mul_div_le_mul_div_add {A n s : ℕ} (hs : 0 < s) :
     A * n / s ≤ A * (n / s) + A := by
@@ -224,15 +214,10 @@ private theorem roomSpan {E0 E : ℕ} (h : E = E0 + 8) :
   subst h
   omega
 
-private theorem branch_eq_false {k : ℕ} {x : ℕ × CNF ℕ}
-    (h : ¬ clauseNetworkBranch k x = true) : clauseNetworkBranch k x = false := by
-  cases hb : clauseNetworkBranch k x with
-  | false => rfl
-  | true => exact absurd hb h
-
 /-- Encoding length, clause encoding, and the `(shift, count)` pair are polynomial in `n + m`. -/
 private theorem clausePieces_le {k n dG dS dC dM E0 : ℕ} {φ : CNF ℕ} {raw : ℕ}
-    (hn : 20 ≤ n) (hv : validDeclaredInput k n φ = true) (hraw : raw = φ.modelCount)
+    (hsize : 2 ≤ n + φ.length + 1) (hv : validDeclaredInput k n φ = true)
+    (hraw : raw = φ.modelCount)
     (hG : encDeg k dG ≤ E0) (hS : encDeg k dS ≤ E0) (h1 : encDeg k 1 ≤ E0)
     (hC : encDeg k dC ≤ E0) (hP : 5 ^ dM + dM ≤ E0) :
     guardLen (n, φ) ^ dG ≤ (n + φ.length + 1) ^ E0 ∧
@@ -243,7 +228,7 @@ private theorem clausePieces_le {k n dG dS dC dM E0 : ℕ} {φ : CNF ℕ} {raw :
         (n + φ.length + 1) ^ E0 := by
   set L := n + φ.length + 1
   have hpos : 0 < L := by dsimp [L]; omega
-  have hL : 2 ≤ L := two_le_size hn
+  have hL : 2 ≤ L := by simpa [L] using hsize
   have lift {d : ℕ} (hd : encDeg k d ≤ E0) : guardLen (n, φ) ^ d ≤ L ^ E0 :=
     (encPow_le (d := d) hL hv).trans (Nat.pow_le_pow_right hpos hd)
   have hlen : (encProd encUnary encCNF (n, φ)).length ≤ L ^ E0 := by
@@ -276,8 +261,8 @@ private theorem clausePieces_le {k n dG dS dC dM E0 : ℕ} {φ : CNF ℕ} {raw :
   have hpairE : ((encProd encNat encNat (declaredShift (n, φ), raw)).length + 1) ^ dM ≤
       L ^ E0 := by
     have hmul : (5 * L) ^ dM = 5 ^ dM * L ^ dM := Nat.mul_pow _ _ _
-    exact (((Nat.pow_le_pow_left hpair dM).trans_eq hmul).trans (const_mul_le_pow hL)).trans
-      (Nat.pow_le_pow_right hpos hP)
+    exact ((Nat.pow_le_pow_left hpair dM).trans_eq hmul).trans
+      (Nat.mul_pow_le_pow_of_add_le hL hP)
   exact ⟨lift hG, lift hS, hlen, hc, hpairE⟩
 
 /-- Five polynomial pieces, one of them multiplied by `2 ^ e`, fit in `L ^ E · 2 ^ e`. -/
@@ -299,8 +284,7 @@ private theorem fiveClock_le {L E0 E e a b c d f : ℕ} (hL : 2 ≤ L) (h5 : 5 +
         (hunit hf))
   have hfive : M + (M + (M + M) + M) = 5 * M := by ring
   have hmul : 5 * M = 5 * L ^ E0 * 2 ^ e := by simp [M, Nat.mul_assoc]
-  have hpow : 5 * L ^ E0 ≤ L ^ E :=
-    (const_mul_le_pow hL).trans (Nat.pow_le_pow_right (by omega) h5)
+  have hpow : 5 * L ^ E0 ≤ L ^ E := Nat.mul_pow_le_pow_of_add_le hL h5
   calc a + (b + (c + 2 ^ e * d) + f) ≤ 5 * M := hsum.trans_eq hfive
     _ = 5 * L ^ E0 * 2 ^ e := hmul
     _ ≤ L ^ E * 2 ^ e := Nat.mul_le_mul_right _ hpow
@@ -323,7 +307,7 @@ private theorem clauseBranchTime_le {k AC eC dG dS dM E0 E C K : ℕ} {x : ℕ �
   set q := (N + 1) / s
   set eNat := AC * (N + 1) / s
   obtain ⟨ha, hb, hc, hd, hf⟩ :=
-    clausePieces_le (raw := raw x) hn hv hraw hG hS h1 hCe hP
+    clausePieces_le (raw := raw x) (two_le_size hn) hv hraw hG hS h1 hCe hP
   have hTnat : T x ≤ L ^ E * 2 ^ eNat := by
     rw [hT, clauseTimeExpr, guardLen]
     exact fiveClock_le (two_le_size hn) h5 ha hb hc hd hf
@@ -377,32 +361,26 @@ private theorem parityBranchTime_le {k dG E0 E e11 C11 C : ℕ} {x : ℕ × CNF 
           simpa [L] using hT11
       _ ≤ ((L : ℕ) : ℝ) ^ E * (2 : ℝ) ^ ((C11 : ℝ) * sharp) :=
           mul_le_mul_of_nonneg_right hbase (by positivity)
+  set A : ℝ := ((L : ℕ) : ℝ) ^ E
+  set s : ℝ := (C11 : ℝ) * sharp
+  have htwo : (1 : ℝ) ≤ (2 : ℝ) ^ s :=
+    Real.one_le_rpow (by norm_num) (mul_nonneg (Nat.cast_nonneg _) hnn)
+  have hsum : A + A * (2 : ℝ) ^ s ≤ A * (2 : ℝ) ^ (s + 1) := by
+    have hstep : (1 : ℝ) + (2 : ℝ) ^ s ≤ (2 : ℝ) ^ s + (2 : ℝ) ^ s := by linarith
+    calc A + A * (2 : ℝ) ^ s = A * (1 + (2 : ℝ) ^ s) := by ring
+      _ ≤ A * ((2 : ℝ) ^ s * 2) :=
+          mul_le_mul_of_nonneg_left (by rw [mul_comm, two_mul]; exact hstep) (by positivity)
+      _ = A * (2 : ℝ) ^ (s + 1) := by
+          rw [show (2 : ℝ) ^ s * 2 = (2 : ℝ) ^ (s + 1) from
+            (Real.rpow_add_one (by norm_num : (2 : ℝ) ≠ 0) s).symm]
   calc (T x : ℝ) = ((guardLen x ^ dG + T11 x : ℕ) : ℝ) := by rw [hT]
     _ = ((guardLen x ^ dG : ℕ) : ℝ) + (T11 x : ℝ) := by simp [Nat.cast_add]
-    _ ≤ ((L : ℕ) : ℝ) ^ E + ((L : ℕ) : ℝ) ^ E * (2 : ℝ) ^ ((C11 : ℝ) * sharp) :=
-        add_le_add hguard h11b
-    _ ≤ ((L : ℕ) : ℝ) ^ E * (2 : ℝ) ^ ((C11 : ℝ) * sharp) +
-          ((L : ℕ) : ℝ) ^ E * (2 : ℝ) ^ ((C11 : ℝ) * sharp) := by
-        have h2 : (1 : ℝ) ≤ (2 : ℝ) ^ ((C11 : ℝ) * sharp) :=
-          Real.one_le_rpow (by norm_num) (mul_nonneg (Nat.cast_nonneg _) hnn)
-        exact add_le_add
-          (by
-            calc ((L : ℕ) : ℝ) ^ E = ((L : ℕ) : ℝ) ^ E * 1 := (mul_one _).symm
-              _ ≤ ((L : ℕ) : ℝ) ^ E * (2 : ℝ) ^ ((C11 : ℝ) * sharp) :=
-                  mul_le_mul_of_nonneg_left h2 (pow_nonneg (Nat.cast_nonneg (L : ℕ)) E))
-          le_rfl
-    _ = ((L : ℕ) : ℝ) ^ E * (2 : ℝ) ^ ((C11 : ℝ) * sharp + 1) := by
-        set A : ℝ := ((L : ℕ) : ℝ) ^ E
-        set s : ℝ := (C11 : ℝ) * sharp
-        have hs : (2 : ℝ) ^ s * 2 = (2 : ℝ) ^ (s + 1) :=
-          (Real.rpow_add_one (by norm_num : (2 : ℝ) ≠ 0) s).symm
-        calc A * (2 : ℝ) ^ s + A * (2 : ℝ) ^ s = 2 * (A * (2 : ℝ) ^ s) := by rw [two_mul]
-          _ = A * (2 * (2 : ℝ) ^ s) := by rw [mul_left_comm]
-          _ = A * ((2 : ℝ) ^ s * 2) := by rw [mul_comm (2 : ℝ)]
-          _ = A * (2 : ℝ) ^ (s + 1) := by rw [hs]
-    _ ≤ ((L : ℕ) : ℝ) ^ E * (2 : ℝ) ^ ((C : ℝ) * scale) :=
-        mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le (by norm_num) hexp)
-          (pow_nonneg (Nat.cast_nonneg _) _)
+    _ ≤ A + A * (2 : ℝ) ^ s := add_le_add hguard (by simpa [A, s] using h11b)
+    _ ≤ A * (2 : ℝ) ^ (s + 1) := hsum
+    _ ≤ A * (2 : ℝ) ^ ((C : ℝ) * scale) :=
+        mul_le_mul_of_nonneg_left
+          (Real.rpow_le_rpow_of_exponent_le (by norm_num) (by simpa [s] using hexp))
+          (by positivity)
 
 private theorem sharpParityExp {C11 C : ℕ} {sharp : ℝ} (hone : (1 : ℝ) ≤ sharp)
     (hnn : 0 ≤ sharp) (hC : C11 + 1 ≤ C) :
@@ -451,7 +429,7 @@ private theorem branchCount_eq {k : ℕ} {count count11 : ℕ × CNF ℕ → ℕ
     have hon := x.2.modelCountOn_eq_mul_modelCount (Finset.range x.1) hsub
     have hcx : count x = declaredShift x * raw x := by simp [hcount, hbr]
     rw [hcx, hshift, hrawEq, ite_eq_left hv, hon, Finset.card_range]
-  · simp [hcount, branch_eq_false hbr, hval11]
+  · simp [hcount, Bool.eq_false_iff.mpr hbr, hval11]
 
 private theorem sharpBranchTime_le {k AC eC dG dS dM bC E0 E C C11 e11 a11 b11 : ℕ}
     {T T11 : ℕ × CNF ℕ → ℕ} {raw : ℕ × CNF ℕ → ℕ} {countC : CNF ℕ → ℕ}
@@ -479,7 +457,7 @@ private theorem sharpBranchTime_le {k AC eC dG dS dM bC E0 E C C11 e11 a11 b11 :
     exact clauseBranchTime_le hn hv (by rw [hraw x, hcountC x.2 hw]) (hTtrue x hbr)
       hG hS h1 hCe hP h5 (occurrences_div_le_sharpCountingExponent (B := k) hn hN)
       (one_le_sharpCountingExponent hn) (sharpCountingExponent_nonneg _) hCclause
-  · exact parityBranchTime_le hn hv (hTfalse x (branch_eq_false hbr)) (htime11 x hn hv)
+  · exact parityBranchTime_le hn hv (hTfalse x (Bool.eq_false_iff.mpr hbr)) (htime11 x hn hv)
       hG hEle (he0.trans hEle) (sharpParityExp (one_le_sharpCountingExponent hn)
       (sharpCountingExponent_nonneg _) hCpar) (sharpCountingExponent_nonneg _)
 
@@ -513,7 +491,7 @@ private theorem boundedBranchTime_le {k AC eC dG dS dM bC E0 E C11 e11 a11 b11 :
       hG hS h1 hCe hP h5 (occurrences_div_le_boundedDensityExponent hn hN)
       (one_le_boundedDensityExponent hn) (boundedDensityExponent_nonneg _)
       (le_max_left _ _ : AC * (128 * (k * D + 1) + 1) ≤ C')
-  · have hbr' := branch_eq_false hbr
+  · have hbr' := Bool.eq_false_iff.mpr hbr
     by_cases hD0 : D = 0
     · have hm : x.2.length = 0 := by
         have hle : x.2.length ≤ 0 := by simpa [hD0] using hden
@@ -535,21 +513,22 @@ private theorem boundedBranchTime_le {k AC eC dG dS dM bC E0 E C11 e11 a11 b11 :
         (sharpCountingExponent_nonneg _)
 
 private theorem paritySpace_le {k dG E0 E a11 b11 : ℕ} {x : ℕ × CNF ℕ} {S11 : ℕ × CNF ℕ → ℕ}
-    (hn : 20 ≤ x.1) (hv : validDeclaredInput k x.1 x.2 = true)
+    (hL : 2 ≤ x.1 + x.2.length + 1) (hv : validDeclaredInput k x.1 x.2 = true)
     (hS : S11 x ≤ a11 * (x.1 + x.2.length + 1) ^ b11) (hG : encDeg k dG ≤ E0)
     (hab : a11 + b11 ≤ E0) (h2 : 2 + E0 ≤ E) :
     guardLen x ^ dG + S11 x ≤ (x.1 + x.2.length + 1) ^ E := by
   set L : ℕ := x.1 + x.2.length + 1
   have hpos : 0 < L := by omega
+  have htwoL : 2 ≤ L := by simpa [L] using hL
   have hguard :=
-    (encPow_le (d := dG) (two_le_size hn) hv).trans (Nat.pow_le_pow_right hpos hG)
+    (encPow_le (d := dG) htwoL hv).trans (Nat.pow_le_pow_right hpos hG)
   have h11 : S11 x ≤ L ^ E0 := by
-    have hcoeff : a11 * L ^ b11 ≤ L ^ (a11 + b11) := const_mul_le_pow (two_le_size hn)
     have hSL : S11 x ≤ a11 * L ^ b11 := by simpa [L] using hS
-    exact (hSL.trans hcoeff).trans (Nat.pow_le_pow_right hpos hab)
-  have htwo : L ^ E0 + L ^ E0 = 2 * L ^ E0 := by ring
-  exact ((Nat.add_le_add hguard h11).trans_eq htwo).trans
-    ((const_mul_le_pow (two_le_size hn)).trans (Nat.pow_le_pow_right hpos h2))
+    exact (hSL.trans (Nat.mul_pow_le_pow_of_add_le htwoL le_rfl)).trans
+      (Nat.pow_le_pow_right hpos hab)
+  exact (Nat.add_le_add hguard h11).trans (by
+    rw [show L ^ E0 + L ^ E0 = 2 * L ^ E0 by ring]
+    exact Nat.mul_pow_le_pow_of_add_le htwoL h2)
 
 private theorem branchSpace_le {k dG dS eC dM bC E0 E e11 a11 b11 : ℕ}
     {S S11 : ℕ × CNF ℕ → ℕ} {raw : ℕ × CNF ℕ → ℕ} {countC : CNF ℕ → ℕ}
@@ -561,22 +540,23 @@ private theorem branchSpace_le {k dG dS eC dM bC E0 E e11 a11 b11 : ℕ}
     (hspace11 : ∀ x, validDeclaredInput k x.1 x.2 = true →
       S11 x ≤ a11 * (x.1 + x.2.length + 1) ^ b11)
     (hE0 : E0 = room k dG dS eC bC dM e11 a11 b11) (hE : E = E0 + 8) :
-    ∀ x, validDeclaredInput k x.1 x.2 = true → 20 ≤ x.1 →
+    ∀ x, validDeclaredInput k x.1 x.2 = true → 2 ≤ x.1 + x.2.length + 1 →
       S x ≤ (x.1 + x.2.length + 1) ^ E := by
   obtain ⟨h1, hG, hS, _, hCb, hP, _, hab⟩ := deg_le_room hE0
   obtain ⟨_, h5, h2⟩ := roomSpan hE
-  intro x hv hn
+  intro x hv hL
   by_cases hbr : clauseNetworkBranch k x = true
   · obtain ⟨hw, _⟩ := validDeclaredInput_eq_true_iff.mp hv
     obtain ⟨ha, hb, hc, hd, hf⟩ := clausePieces_le (n := x.1) (φ := x.2) (raw := raw x)
-      (dC := bC) hn hv (by rw [hraw x, hcountC x.2 hw]) hG hS h1 hCb hP
+      (dC := bC) hL hv (by rw [hraw x, hcountC x.2 hw]) hG hS h1 hCb hP
     rw [hStrue x hbr]
     simpa [clauseSpaceExpr, Nat.pow_zero, Nat.one_mul, Nat.mul_one] using
-      fiveClock_le (e := 0) (two_le_size hn) h5 ha hb hc hd hf
-  · rw [hSfalse x (branch_eq_false hbr)]
-    exact paritySpace_le hn hv (hspace11 x hv) hG hab h2
+      fiveClock_le (e := 0) hL h5 ha hb hc hd hf
+  · rw [hSfalse x (Bool.eq_false_iff.mpr hbr)]
+    exact paritySpace_le hL hv (hspace11 x hv) hG hab h2
 
-/-- **Theorem 1.1, both densities.** One machine returns `modelCountOn (Finset.range n)` on a
+/-- **Theorem 1.1, both densities.** The declared count `n` is encoded in unary (`encUnary`).
+One machine returns `modelCountOn (Finset.range n)` on a
 valid declared `k`-CNF and `0` otherwise. For `n ≥ 20` its time is
 `(n + m) ^ O_k(1) · 2 ^ O_k(sharpCountingExponent n)` and its space is `(n + m) ^ O_k(1)`.
 For each `D`, on `m ≤ D n` the same time is
@@ -594,7 +574,7 @@ theorem exists_theorem11Counter_boundedDensity (k : ℕ) (hk : 2 ≤ k) :
         (T x : ℝ) ≤ ((x.1 + x.2.length + 1 : ℕ) : ℝ) ^ e *
           (2 : ℝ) ^ ((C' : ℝ) * boundedDensityExponent x.1)) ∧
       (∀ x, validDeclaredInput k x.1 x.2 = true →
-        20 ≤ x.1 → S x ≤ a * (x.1 + x.2.length + 1) ^ b) := by
+        S x ≤ a * (x.1 + x.2.length + 1) ^ b) := by
   obtain ⟨count11, T11, S11, C11, e11, a11, b11, h11, hval11, htime11, hspace11⟩ :=
     ArbitraryDensityCounter.exists_arbitraryDensityCounter k hk
   obtain ⟨countC, AC, eC, bC, hcountC, hC⟩ := exists_modelCounter_occurrences k
@@ -602,7 +582,6 @@ theorem exists_theorem11Counter_boundedDensity (k : ℕ) (hk : 2 ≤ k) :
   obtain ⟨dS, _, hS⟩ := computableInPolyTime_declaredShift.exists_degree
   obtain ⟨dM, _, hM⟩ := binary_mul.exists_degree
   let encIn := encProd encUnary encCNF
-  let encLen (x : ℕ × CNF ℕ) : ℕ := (encIn x).length + 1
   let raw (x : ℕ × CNF ℕ) : ℕ := countC x.2
   have hraw : ComputableInO raw encIn encNat
       (fun x => (encIn x).length +
@@ -615,7 +594,7 @@ theorem exists_theorem11Counter_boundedDensity (k : ℕ) (hk : 2 ≤ k) :
   have hclause : ComputableInO clause encIn encNat
       (fun x => clauseTimeExpr AC eC dS dM raw x)
       (fun x => clauseSpaceExpr dS bC dM raw x) := by
-    simpa only [clause, clauseTimeExpr, clauseSpaceExpr, guardLen, encLen, encIn,
+    simpa only [clause, clauseTimeExpr, clauseSpaceExpr, guardLen, encIn,
       Function.comp_def] using hM.inO.comp hpair
   let count (x : ℕ × CNF ℕ) : ℕ :=
     if clauseNetworkBranch k x then clause x else count11 x
@@ -624,7 +603,7 @@ theorem exists_theorem11Counter_boundedDensity (k : ℕ) (hk : 2 ≤ k) :
   let S (x : ℕ × CNF ℕ) : ℕ :=
     guardLen x ^ dG + if clauseNetworkBranch k x then clauseSpaceExpr dS bC dM raw x else S11 x
   have hcomp : ComputableInO count encIn encNat T S := by
-    simpa only [count, T, S, guardLen, clauseTimeExpr, clauseSpaceExpr, encLen, encIn,
+    simpa only [count, T, S, guardLen, clauseTimeExpr, clauseSpaceExpr, encIn,
       Function.comp_def] using (hG.inO).ite hclause h11
   let E0 : ℕ := room k dG dS eC bC dM e11 a11 b11
   let E : ℕ := E0 + 8
@@ -644,14 +623,59 @@ theorem exists_theorem11Counter_boundedDensity (k : ℕ) (hk : 2 ≤ k) :
   have hcount (x) : count x =
       if clauseNetworkBranch k x then declaredShift x * raw x else count11 x := by
     simp [count, clause]
-  refine ⟨count, T, S, C, E, 1, E, hcomp,
+  let aS := S (0, [])
+  have haS : 1 ≤ aS := by
+    have hbase : 1 ≤ guardLen (0, []) := by simp [guardLen]
+    exact (Nat.one_le_pow dG _ hbase).trans (by simp only [aS, S]; exact Nat.le_add_right _ _)
+  refine ⟨count, T, S, C, E, aS, E, hcomp,
     branchCount_eq hcount (fun _ => rfl) hval11 hcountC,
     sharpBranchTime_le hTtrue hTfalse (fun _ => rfl) hcountC htime11 rfl rfl
       (show AC * (128 * (k + 1) + 1) ≤ C from le_max_left _ _)
       (show C11 + 1 ≤ C from le_max_right _ _),
     boundedBranchTime_le hTtrue hTfalse (fun _ => rfl) hcountC htime11 rfl rfl,
-    fun x hv hn => by
-      simpa [Nat.one_mul] using
-        (branchSpace_le hStrue hSfalse (fun _ => rfl) hcountC hspace11 rfl rfl x hv hn)⟩
+    fun x hv => by
+      set L := x.1 + x.2.length + 1
+      by_cases h1 : L = 1
+      · have hx : x = (0, []) := by
+          obtain ⟨n, φ⟩ := x
+          have hsum : n + φ.length + 1 = 1 := by simpa [L] using h1
+          have hn0 : n = 0 := by omega
+          have hempty : φ = [] := List.eq_nil_of_length_eq_zero (by omega)
+          simp [hn0, hempty]
+        simp [hx, h1, aS]
+      · have h2 : 2 ≤ L := by omega
+        exact (branchSpace_le hStrue hSfalse (fun _ => rfl) hcountC hspace11 rfl rfl x hv h2).trans
+          (le_mul_of_one_le_left (Nat.zero_le _) haS)⟩
+
+/-- Concrete counts, and the `D = 1` time bound on a one-clause formula. The `ComputableInO`
+conjunct is the machine. `n` is the unary declared count. -/
+private example :
+    ∃ count T S, ComputableInO count (encProd encUnary encCNF) encNat T S ∧
+      count (20, []) = 2 ^ 20 ∧ count (20, [[]]) = 0 ∧
+        count (20, [[(20, true)]]) = 0 ∧
+        ∃ e C', (T (20, [[(0, true)]]) : ℝ) ≤ ((20 + 1 + 1 : ℕ) : ℝ) ^ e *
+          (2 : ℝ) ^ ((C' : ℝ) * ((20 : ℝ) / Real.sqrt (Real.log (20 : ℝ)))) := by
+  obtain ⟨count, T, S, _, e, _, _, hcomp, hcount, _, hdense, _⟩ :=
+    exists_theorem11Counter_boundedDensity 2 (by decide)
+  obtain ⟨C', hC'⟩ := hdense 1
+  refine ⟨count, T, S, hcomp, ?_, ?_, ?_, e, C', ?_⟩
+  · have hv : validDeclaredInput 2 20 ([] : CNF ℕ) = true := by decide
+    rw [hcount (20, [])]
+    simp [hv, modelCountOn_nil, Finset.card_range]
+  · have hv : validDeclaredInput 2 20 ([[]] : CNF ℕ) = true := by decide
+    rw [hcount (20, [[]])]
+    simp [hv, modelCountOn_eq_zero_of_nil_mem (by simp : [] ∈ ([[]] : CNF ℕ))]
+  · have hv : validDeclaredInput 2 20 ([[(20, true)]] : CNF ℕ) = false := by decide
+    rw [hcount (20, [[(20, true)]])]
+    simp [hv]
+  · have hv : validDeclaredInput 2 20 ([[(0, true)]] : CNF ℕ) = true := by decide
+    have hm : ([[(0, true)]] : CNF ℕ).length ≤ 1 * 20 := by decide
+    have hden := hC' (20, [[(0, true)]]) (by decide) hv hm
+    have hcmp := (div_sqrt_log_le_two_mul_boundedDensityExponent (by decide : 20 ≤ 20)).1
+    have hexp : (C' : ℝ) * boundedDensityExponent 20 ≤
+        (C' : ℝ) * ((20 : ℝ) / Real.sqrt (Real.log (20 : ℝ))) :=
+      mul_le_mul_of_nonneg_left hcmp (Nat.cast_nonneg _)
+    exact hden.trans (mul_le_mul_of_nonneg_left
+      (Real.rpow_le_rpow_of_exponent_le (by norm_num) hexp) (by positivity))
 
 end Cslib.Complexity.Theorem11BoundedDensity
