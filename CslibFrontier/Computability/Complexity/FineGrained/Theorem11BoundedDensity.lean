@@ -9,7 +9,8 @@ module
 
 public import CslibFrontier.Init
 public import CslibFrontier.Computability.Complexity.FineGrained.BoundedDensityExponent
-import CslibFrontier.Computability.Complexity.FineGrained.ArbitraryDensityCounter
+-- `import all`: `enc_declared_le` is private there, and the length bound below calls it.
+import all CslibFrontier.Computability.Complexity.FineGrained.ArbitraryDensityCounter
 import CslibFrontier.Computability.Complexity.FineGrained.ContractionCounting
 import CslibFrontier.Computability.Complexity.Problems.SAT.PolyTime
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO.Bounds
@@ -31,7 +32,6 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBoun
 public import CslibFrontier.Logics.Propositional.CNF
 public import CslibFrontier.Logics.Propositional.CNF.ModelCount.Declared
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.List.Size
-import CslibFrontier.Tactic.EncLen
 import CslibFrontier.Tactic.PolyTime
 
 /-!
@@ -151,63 +151,13 @@ private abbrev clauseSpaceExpr (dS bC dM : ℕ) (raw : ℕ × CNF ℕ → ℕ)
     ((encProd encUnary encCNF x).length + ((encCNF x.2).length + 1) ^ bC) +
     ((encProd encNat encNat (declaredShift x, raw x)).length + 1) ^ dM
 
-private theorem encPow_le {k d n : ℕ} {φ : CNF ℕ} (hn : 20 ≤ n)
+private theorem encPow_le {k d n : ℕ} {φ : CNF ℕ} (hL : 2 ≤ n + φ.length + 1)
     (hv : validDeclaredInput k n φ = true) :
     guardLen (n, φ) ^ d ≤ (n + φ.length + 1) ^ encDeg k d := by
-  have ⟨hw, hsub⟩ := validDeclaredInput_eq_true_iff.mp hv
-  have hlit (c : Clause ℕ) (hc : c ∈ φ) (lit : ℕ × Bool) (hl : lit ∈ c) :
-      (encProd encNat encBool lit).length ≤ 2 * n + 4 := by
-    rw [length_encProd]
-    have hvlt : lit.1 < n := by
-      have hvmem : lit.1 ∈ φ.vars := CNF.mem_vars.2 ⟨c, hc, lit.2, hl⟩
-      exact Finset.mem_range.mp (hsub (List.mem_toFinset.mpr hvmem))
-    have hsize : (encNat lit.1).length ≤ lit.1 := by
-      change (Nat.bits lit.1).length ≤ lit.1
-      rw [Nat.size_eq_bits_len]
-      exact Nat.size_le.mpr lit.1.lt_two_pow_self
-    have hbool : (encBool lit.2).length ≤ 1 := by simp [encBool]
-    omega
-  have hclause (c : Clause ℕ) (hc : c ∈ φ) :
-      (encList (encProd encNat encBool) c).length ≤ (k + 1) * (4 * n + 9) := by
-    calc _ ≤ c.length * (2 * (2 * n + 4) + 1) := length_encList_le _ _ (hlit c hc)
-      _ = c.length * (4 * n + 9) := by ring
-      _ ≤ k * (4 * n + 9) := Nat.mul_le_mul_right _ (hw c hc)
-      _ ≤ (k + 1) * (4 * n + 9) := Nat.mul_le_mul_right _ (Nat.le_succ _)
-  have hcnf : (encCNF φ).length ≤ φ.length * (2 * ((k + 1) * (4 * n + 9)) + 1) :=
-    length_encList_le _ φ fun c hc => hclause c hc
   set L := n + φ.length + 1
   set B := n + φ.length + 2
-  have hL : 2 ≤ L := two_le_size hn
-  have hB2 : 2 ≤ B := by omega
-  have hpair : guardLen (n, φ) = 2 * n + 2 + (encCNF φ).length := by
-    unfold guardLen
-    rw [length_encProd]
-    enc_len
-  have hwide : 2 * ((k + 1) * (4 * n + 9)) + 1 ≤ (10 * (k + 1) + 1) * B := by
-    have : (k + 1) * (4 * n + 9) ≤ (k + 1) * (5 * B) := by
-      gcongr
-      omega
-    nlinarith
-  have hquad : guardLen (n, φ) ≤ (10 * k + 12) * B ^ 2 := by
-    have hsq : 2 * B ≤ B ^ 2 := by
-      rw [Nat.pow_two]; exact Nat.mul_le_mul_right _ hB2
-    have hm : φ.length ≤ B := by omega
-    calc guardLen (n, φ)
-        = 2 * n + 2 + (encCNF φ).length := hpair
-      _ ≤ 2 * B + φ.length * (2 * ((k + 1) * (4 * n + 9)) + 1) := by omega
-      _ ≤ 2 * B + φ.length * ((10 * (k + 1) + 1) * B) :=
-          Nat.add_le_add_left (Nat.mul_le_mul_left _ hwide) _
-      _ ≤ B ^ 2 + (10 * (k + 1) + 1) * B ^ 2 := by
-          have hmul : φ.length * ((10 * (k + 1) + 1) * B) ≤
-              (10 * (k + 1) + 1) * B ^ 2 := by
-            rw [Nat.mul_left_comm]
-            refine Nat.mul_le_mul_left _ ?_
-            rw [Nat.pow_two]
-            exact Nat.mul_le_mul_right _ hm
-          exact Nat.add_le_add hsq hmul
-      _ = (10 * k + 12) * B ^ 2 := by ring
-  have hpowB : guardLen (n, φ) ≤ B ^ (10 * k + 14) :=
-    hquad.trans (const_mul_le_pow hB2)
+  have henc : guardLen (n, φ) ≤ B ^ (10 * k + 14) :=
+    ArbitraryDensityCounter.enc_declared_le hv
   have hBL : B ≤ L ^ 2 := by
     have hstep : B ≤ 2 * L := by omega
     have hsq : 2 * L ≤ L ^ 2 := by
@@ -215,7 +165,7 @@ private theorem encPow_le {k d n : ℕ} {φ : CNF ℕ} (hn : 20 ≤ n)
       exact Nat.mul_le_mul_right L hL
     exact hstep.trans hsq
   calc guardLen (n, φ) ^ d
-      ≤ (B ^ (10 * k + 14)) ^ d := Nat.pow_le_pow_left hpowB d
+      ≤ (B ^ (10 * k + 14)) ^ d := Nat.pow_le_pow_left henc d
     _ ≤ ((L ^ 2) ^ (10 * k + 14)) ^ d :=
         Nat.pow_le_pow_left (Nat.pow_le_pow_left hBL _) d
     _ = L ^ encDeg k d := by rw [← Nat.pow_mul, ← Nat.pow_mul]
@@ -295,7 +245,7 @@ private theorem clausePieces_le {k n dG dS dC dM E0 : ℕ} {φ : CNF ℕ} {raw :
   have hpos : 0 < L := by dsimp [L]; omega
   have hL : 2 ≤ L := two_le_size hn
   have lift {d : ℕ} (hd : encDeg k d ≤ E0) : guardLen (n, φ) ^ d ≤ L ^ E0 :=
-    (encPow_le (d := d) hn hv).trans (Nat.pow_le_pow_right hpos hd)
+    (encPow_le (d := d) hL hv).trans (Nat.pow_le_pow_right hpos hd)
   have hlen : (encProd encUnary encCNF (n, φ)).length ≤ L ^ E0 := by
     have hbase : guardLen (n, φ) ≤ L ^ E0 := by simpa [Nat.pow_one] using lift h1
     exact (Nat.le_succ _).trans hbase
@@ -417,7 +367,7 @@ private theorem parityBranchTime_le {k dG E0 E e11 C11 C : ℕ} {x : ℕ × CNF 
   set L : ℕ := x.1 + x.2.length + 1
   have hguard : ((guardLen x ^ dG : ℕ) : ℝ) ≤ ((L : ℕ) : ℝ) ^ E := by
     exact_mod_cast
-      ((encPow_le (d := dG) hn hv).trans
+      ((encPow_le (d := dG) (two_le_size hn) hv).trans
           (Nat.pow_le_pow_right (by dsimp [L]; omega : 0 < L) hG)).trans
         (Nat.pow_le_pow_right (by dsimp [L]; omega : 0 < L) hEle)
   have h11b : (T11 x : ℝ) ≤ ((L : ℕ) : ℝ) ^ E * (2 : ℝ) ^ ((C11 : ℝ) * sharp) := by
@@ -592,7 +542,7 @@ private theorem paritySpace_le {k dG E0 E a11 b11 : ℕ} {x : ℕ × CNF ℕ} {S
   set L : ℕ := x.1 + x.2.length + 1
   have hpos : 0 < L := by omega
   have hguard :=
-    (encPow_le (d := dG) hn hv).trans (Nat.pow_le_pow_right hpos hG)
+    (encPow_le (d := dG) (two_le_size hn) hv).trans (Nat.pow_le_pow_right hpos hG)
   have h11 : S11 x ≤ L ^ E0 := by
     have hcoeff : a11 * L ^ b11 ≤ L ^ (a11 + b11) := const_mul_le_pow (two_le_size hn)
     have hSL : S11 x ≤ a11 * L ^ b11 := by simpa [L] using hS
