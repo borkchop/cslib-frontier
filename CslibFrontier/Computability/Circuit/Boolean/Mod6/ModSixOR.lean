@@ -15,7 +15,9 @@ public import Mathlib.Data.ZMod.Basic
 import CslibFrontier.Foundations.BooleanAnalysis.OrDegree
 import CslibFrontier.Foundations.Data.BitString.Support.Equiv
 import CslibFrontier.Foundations.Data.MvPolynomial.Degrees
+import CslibFrontier.Foundations.Data.MvPolynomial.Shift
 import CslibFrontier.Foundations.Data.MvPolynomial.Substitution
+import CslibFrontier.Foundations.Data.ZMod.Two
 import CslibFrontier.Tactic.TotalDegree
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.MvPolynomial.CommRing
@@ -37,7 +39,6 @@ It is not the paper's `Ω(log n)` bound, tracked in
 refinement in the same section that improves the first block from 5 to 3 and the variable
 count from 20 to 18. That refinement is tracked in
 [#13965](https://github.com/cslib-community/cslib-frontier/issues/13965).
-This module is a step of the §3 method, not a results-registry entry.
 
 ## Main definitions
 
@@ -73,6 +74,11 @@ abbrev WeaklyRepresentsOR {κ : Type*} [DecidableEq κ] {R : Type*} [CommSemirin
 /-- The Boolean point of a set, as bits in `R`. -/
 private abbrev pt {R : Type*} [Zero R] [One R] (V : Finset ι) : ι → R :=
   fun i => bitVal R (decide (i ∈ V))
+
+private lemma pt_empty {R : Type*} [CommRing R] :
+    (pt (∅ : Finset ι) : ι → R) = fun _ => 0 := by
+  funext i
+  simp [pt, bitVal]
 
 omit [DecidableEq ι] in
 /-- In a prime field, `y ^ (p - 1)` is `0` at `0` and `1` elsewhere. -/
@@ -231,11 +237,6 @@ private theorem exists_commonBooleanZero {p : ℕ} [Fact p.Prime] {k : ℕ}
   have hle := card_le_of_commonBooleanZero S f hiff
   omega
 
-/-- Substitute `X i + a i` for each variable. -/
-private noncomputable def shift {R : Type*} [CommRing R] (a : ι → R) :
-    MvPolynomial ι R →ₐ[R] MvPolynomial ι R :=
-  aeval (fun i => X i + C (a i))
-
 /-- Polarization `P(X + a) - P(X) - (P(a) - P(0))`. For total degree at most 2 this is
 degree at most 1 and additive in `a`. -/
 private noncomputable def polarize {R : Type*} [CommRing R] (a : ι → R)
@@ -384,16 +385,10 @@ private lemma totalDegree_polarize {R : Type*} [CommRing R] (a : ι → R)
   exact totalDegree_polarize_monomial a s (P.coeff s) ((le_totalDegree hs).trans hdeg)
 
 omit [DecidableEq ι] in
-private lemma eval_shift {R : Type*} [CommRing R] (b a : ι → R) (P : MvPolynomial ι R) :
-    eval b (shift a P) = eval (fun i => b i + a i) P := by
-  rw [shift, ← aeval_eq_eval, comp_aeval_apply (f := fun i => X i + C (a i)) (aeval b)]
-  simp [aeval_eq_eval]
-
-omit [DecidableEq ι] in
 private lemma eval_polarize_zero {R : Type*} [CommRing R] (a : ι → R) (P : MvPolynomial ι R) :
     eval (fun _ => (0 : R)) (polarize a P) = 0 := by
   have hshift : eval (fun _ => (0 : R)) (shift a P) = eval a P := by
-    simpa using eval_shift (fun _ => (0 : R)) a P
+    simpa [zero_add] using eval_shift a (fun _ => (0 : R)) P
   rw [polarize, eval_sub, eval_sub, eval_C, hshift]
   abel
 
@@ -415,22 +410,19 @@ private lemma pt_disjoint_add {R : Type*} [CommRing R] {A T : Finset ι} (h : Di
   · simp [pt, bitVal, hiT, hiA, mem_union]
   · simp [pt, bitVal, hiT, hiA, mem_union]
 
-private lemma polarize_biUnion {k : ℕ} (P : MvPolynomial ι (ZMod 3))
+private lemma polarize_biUnion {R : Type*} [CommRing R] {k : ℕ} (P : MvPolynomial ι R)
     (hdeg : P.totalDegree ≤ 2) (B : Fin k → Finset ι)
     (hBB : Pairwise fun i j => Disjoint (B i) (B j)) (V : Finset (Fin k)) :
     polarize (pt (V.biUnion B)) P = ∑ i ∈ V, polarize (pt (B i)) P := by
   induction V using Finset.induction with
   | empty =>
-    have hpt : (pt (∅ : Finset ι) : ι → ZMod 3) = fun _ => 0 := by
-      funext i
-      simp [pt, bitVal]
-    rw [biUnion_empty, hpt]
+    rw [biUnion_empty, pt_empty]
     simp [polarize, shift, map_zero, aeval_X_left_apply, eval_zero']
   | @insert i V hi ih =>
     have hdis : Disjoint (B i) (V.biUnion B) := by
       rw [disjoint_biUnion_right]
       exact fun j hj => hBB (Ne.symm (ne_of_mem_of_not_mem hj hi))
-    have hpt : (pt ((insert i V).biUnion B) : ι → ZMod 3) =
+    have hpt : (pt ((insert i V).biUnion B) : ι → R) =
         fun t => pt (V.biUnion B) t + pt (B i) t := by
       rw [biUnion_insert, union_comm, pt_disjoint_add hdis.symm]
       funext t
@@ -455,10 +447,7 @@ private lemma exists_block_step {k : ℕ} (P : MvPolynomial ι (ZMod 3))
     cases j using Fin.cases with
     | zero => simpa [f, Fin.cons_zero, biUnion_empty] using hvanish ∅
     | succ i =>
-      have hpt : (pt (∅ : Finset ι) : ι → ZMod 3) = fun _ => 0 := by
-        funext t
-        simp [pt, bitVal]
-      simp only [f, Fin.cons_succ, L, hpt]
+      simp only [f, Fin.cons_succ, L, pt_empty]
       exact eval_polarize_zero (pt (B i)) P
   have hsum : ∑ j : Fin (k + 1), (3 - 1) * (f j).totalDegree ≤ 4 + 2 * k := by
     rw [Fin.sum_univ_succ]
@@ -486,10 +475,7 @@ private lemma exists_block_step {k : ℕ} (P : MvPolynomial ι (ZMod 3))
       eval (pt C) P + eval (pt C) (polarize (pt (V.biUnion B)) P) +
         (eval (pt (V.biUnion B)) P - eval (pt (∅ : Finset ι)) P) := by
     have hfun := pt_disjoint_add (R := ZMod 3) hdis
-    have hzeroFun : (pt (∅ : Finset ι) : ι → ZMod 3) = fun _ => 0 := by
-      funext i
-      simp [pt, bitVal]
-    rw [polarize, hfun, hzeroFun, eval_sub, eval_sub, eval_C, eval_shift]
+    rw [polarize, hfun, pt_empty, eval_sub, eval_sub, eval_C, eval_shift]
     abel
   rw [hpt, polarize_biUnion P hdeg B hBB, map_sum, hPC, hvanish V]
   have hempty : eval (pt (∅ : Finset ι)) P = 0 := by
@@ -625,11 +611,6 @@ private lemma eval_restrictBlocks {R : Type*} [CommRing R] {S : Fin 3 → Finset
     exact eval_blockOf hdisj V i
   rw [harg]
 
-private lemma zmod2_eq_zero_or_one (z : ZMod 2) : z = 0 ∨ z = 1 := by
-  fin_cases z
-  · left; rfl
-  · right; rfl
-
 omit [DecidableEq ι] in
 private lemma pairwise_snoc {k : ℕ} (B : Fin k → Finset ι) (C : Finset ι)
     (hBB : Pairwise fun i j => Disjoint (B i) (B j)) (hBC : ∀ i, Disjoint (B i) C) :
@@ -688,9 +669,7 @@ private lemma no_mod2_on_three_blocks
         exact ⟨i, (mem_supportEquiv x i).mpr hi⟩
       have hne0 : eval (pt (unionBlocks S (supportEquiv x))) P2 ≠ 0 :=
         fun hz => (unionBlocks_nonempty S hne hmem).ne_empty ((hjoint _).mp ⟨hz, hzero _⟩)
-      rcases zmod2_eq_zero_or_one (eval (pt (unionBlocks S (supportEquiv x))) P2) with h0 | h1
-      · exact (hne0 h0).elim
-      · simpa [bitVal, hex] using h1
+      simpa [bitVal, hex] using ZMod.eq_one_of_ne_zero hne0
     · have hempty : supportEquiv x = ∅ := by
         rw [supportEquiv_apply, filter_eq_empty_iff]
         intro i _
@@ -712,18 +691,19 @@ private theorem no_oneSided_mod6_deg_two [Fintype ι]
   obtain ⟨Pool, -, hPool⟩ :=
     exists_subset_card_eq (s := (univ : Finset ι)) (n := 21) (by simpa using h21)
   obtain ⟨A, hAsub, hAc⟩ := exists_subset_card_eq (s := Pool) (n := 5) (by omega)
-  obtain ⟨Rest, hRest, hRestc⟩ := exists_subset_card_eq (s := Pool \ A) (n := 16) (by
-    rw [card_sdiff, inter_eq_left.mpr hAsub, hPool, hAc])
+  let Rest : Finset ι := Pool \ A
+  have hRestc : Rest.card = 16 := by
+    change (Pool \ A).card = 16
+    rw [card_sdiff, inter_eq_left.mpr hAsub, hPool, hAc]
   obtain ⟨T, hTsub, hTc⟩ := exists_subset_card_eq (s := Rest) (n := 7) (by omega)
-  obtain ⟨U, hUsub, hUc⟩ := exists_subset_card_eq (s := Rest \ T) (n := 9) (by
-    rw [card_sdiff, inter_eq_left.mpr hTsub, hRestc, hTc])
+  let U : Finset ι := Rest \ T
+  have hUc : U.card = 9 := by
+    change (Rest \ T).card = 9
+    rw [card_sdiff, inter_eq_left.mpr hTsub, hRestc, hTc]
   have hAT : Disjoint A T :=
-    disjoint_left.mpr fun i hiA hiT => (mem_sdiff.mp (hRest (hTsub hiT))).right hiA
-  have hAU : Disjoint A U :=
-    disjoint_left.mpr fun i hiA hiU =>
-      (mem_sdiff.mp (hRest ((subset_sdiff.mp hUsub).left hiU))).right hiA
-  have hTU : Disjoint T U :=
-    disjoint_left.mpr fun i hiT hiU => (mem_sdiff.mp (hUsub hiU)).right hiT
+    disjoint_left.mpr fun i hiA hiT => (mem_sdiff.mp (hTsub hiT)).right hiA
+  have hAU : Disjoint A U := (disjoint_sdiff (s := A) (t := Pool)).mono_right (by simp [U, Rest])
+  have hTU : Disjoint T U := by simpa [U] using (disjoint_sdiff : Disjoint T (Rest \ T))
   let B0 : Fin 0 → Finset ι := Fin.elim0
   have hvan0 : ∀ V : Finset (Fin 0), eval (pt (V.biUnion B0)) P3 = 0 :=
     fun V => by simpa [B0, eq_empty_of_isEmpty V] using h0
@@ -768,10 +748,7 @@ private lemma oneSided_of_weak {R : Type*} [CommRing R] (P : MvPolynomial ι R)
     rw [eval_sub, eval_C, hpt V] at hz
     exact hW V hne (sub_eq_zero.mp hz)
   · rintro rfl
-    have hzero : pt (∅ : Finset ι) = fun _ => (0 : R) := by
-      funext i
-      simp [pt, bitVal]
-    rw [eval_sub, eval_C, hzero, sub_self]
+    rw [eval_sub, eval_C, pt_empty, sub_self]
 
 /-- A step of [TardosBarrington1998], §3: a degree-at-most-2 polynomial over `ZMod 6` that
 weakly represents `OR` uses at most 20 variables.
@@ -788,5 +765,70 @@ theorem card_le_of_weakOR_mod6_deg_two [Fintype ι] (P : MvPolynomial ι (ZMod 6
   refine no_oneSided_mod6_deg_two (P - C (eval (fun _ => (0 : ZMod 6)) P)) ?_
     (oneSided_of_weak P hW) h21
   total_degree [hdeg]
+
+/-- `1 + X 0 ^ 2 + X 1 + X 2 + X 3 + X 4` is nonzero at the origin, has total degree 2, and
+weakly represents `OR` on five coordinates over `ZMod 6`. -/
+private example :
+    let P : MvPolynomial (Fin 5) (ZMod 6) := 1 + X 0 ^ 2 + X 1 + X 2 + X 3 + X 4
+    eval (fun _ => (0 : ZMod 6)) P ≠ 0 ∧ P.totalDegree = 2 ∧ WeaklyRepresentsOR P := by
+  intro P
+  have hbit (b : ZMod 6) (hb : b = 0 ∨ b = 1) : b ^ 2 = b := by
+    rcases hb with rfl | rfl <;> simp
+  have hdeg : P.totalDegree = 2 := by
+    let Q : MvPolynomial (Fin 5) (ZMod 6) := 1 + X 1 + X 2 + X 3 + X 4
+    have hQ : Q.totalDegree ≤ 1 := by
+      unfold Q
+      total_degree
+    have hP : P = Q + X 0 ^ 2 := by
+      simp [P, Q, add_left_comm, add_comm]
+    have hle : P.totalDegree ≤ 2 := by
+      rw [hP]
+      unfold Q
+      total_degree
+      total_degree
+    have hrest : Q.coeff (Finsupp.single 0 2) = 0 := by
+      apply coeff_eq_zero_of_totalDegree_lt
+      have hsum :
+          ∑ i ∈ (Finsupp.single (0 : Fin 5) 2).support, Finsupp.single (0 : Fin 5) 2 i = 2 := by
+        simp
+      omega
+    have hmem : Finsupp.single (0 : Fin 5) 2 ∈ P.support := by
+      rw [mem_support_iff, hP, AddMonoidAlgebra.coeff_add, Finsupp.add_apply, hrest, zero_add,
+        coeff_X_pow]
+      simp only [Fin.isValue, ↓reduceIte, ne_eq]
+      decide
+    have hge : 2 ≤ P.totalDegree := by
+      have hs : (Finsupp.single (0 : Fin 5) 2).sum (fun _ e => e) = 2 := by simp
+      exact hs ▸ le_totalDegree hmem
+    omega
+  refine ⟨?_, hdeg, ?_⟩
+  · have hzero : eval (fun _ => (0 : ZMod 6)) P = 1 := by simp [P]
+    rw [hzero]
+    decide
+  · intro V hV
+    have hpt (i : Fin 5) :
+        (if i ∈ V then (1 : ZMod 6) else 0) = 0 ∨ (if i ∈ V then (1 : ZMod 6) else 0) = 1 := by
+      by_cases hi : i ∈ V <;> simp [hi]
+    have heval :
+        eval (fun i => if i ∈ V then (1 : ZMod 6) else 0) P = 1 + (V.card : ZMod 6) := by
+      have hsum : (V.card : ZMod 6) =
+          (if (0 : Fin 5) ∈ V then 1 else 0) + (if (1 : Fin 5) ∈ V then 1 else 0) +
+            (if (2 : Fin 5) ∈ V then 1 else 0) + (if (3 : Fin 5) ∈ V then 1 else 0) +
+            (if (4 : Fin 5) ∈ V then 1 else 0) := by
+        rw [show (V.card : ZMod 6) = ∑ i : Fin 5, if i ∈ V then (1 : ZMod 6) else 0 by simp,
+          Fin.sum_univ_five]
+      simp only [P, eval_add, eval_pow, eval_X, map_one]
+      rw [hbit _ (hpt 0), hsum]
+      abel
+    have hzero : eval (fun _ : Fin 5 => (0 : ZMod 6)) P = 1 := by simp [P]
+    rw [heval, hzero]
+    exact fun hz => (by decide : ∀ W : Finset (Fin 5), W ≠ ∅ → (W.card : ZMod 6) ≠ 0) V hV
+      (by simpa [add_left_inj] using hz)
+
+/-- The zero polynomial takes the same value at the origin and at `{0}`. -/
+private example : ¬ WeaklyRepresentsOR (0 : MvPolynomial (Fin 2) (ZMod 6)) := by
+  intro h
+  have hzero := h {0} (by simp)
+  simp at hzero
 
 end Cslib.Circuits.Boolean.Mod6
