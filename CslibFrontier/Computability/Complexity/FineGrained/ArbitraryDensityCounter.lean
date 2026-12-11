@@ -190,7 +190,7 @@ private theorem two_pow_sizeParam_le_sharp (A n : ℕ) (hn : 20 ≤ n) :
   set den := (Nat.log 2 n).sqrt
   have hquot : ((n * Nat.clog 2 (Nat.clog 2 n) : ℕ) : ℝ) / ↑den ≤
       16 * sharpCountingExponent n := by
-    simpa [den] using div_mul_clog_le_sharpCountingExponent hn
+    simpa [den] using div_mul_clog_le_sharpCountingExponent (by omega)
   have hexp : (exp : ℝ) ≤ ((16 * A : ℕ) : ℝ) * sharpCountingExponent n := by
     calc
       (exp : ℝ) ≤ ((A * sizeParam n : ℕ) : ℝ) / ↑den := Nat.cast_div_le
@@ -346,29 +346,23 @@ private theorem exists_fastPolylog_rpow (k cQ dQ : ℕ) (hk : 1 ≤ k) :
         (2 : ℝ) ^ ((C : ℝ) * (sharpCountingExponent n + 1)) := by
   let D := fastPolylogDegree k cQ dQ
   obtain ⟨Craw, hraw⟩ := exists_clogPow_le_sharpCountingExponent (D + 1)
-  refine ⟨Nat.ceil Craw, fun {n m qInit} hn hm hq => ?_⟩
+  refine ⟨Craw, fun {n m qInit} hn hm hq => ?_⟩
   obtain ⟨hqle, htup⟩ := fastPolylog_le_clogPow hk hn hm hq
   have hlam : 2 ≤ Nat.clog 2 (n + 2) := (Nat.log_le_clog 2 (n + 2)).trans'
     (Nat.le_log_of_pow_le one_lt_two (by omega : 2 ^ 2 ≤ n + 2))
-  have hceil : Craw ≤ (Nat.ceil Craw : ℝ) := Nat.le_ceil Craw
   have hlift (e : ℕ) (he : e ≤ Nat.clog 2 (n + 2) ^ (D + 1)) :
       ((2 ^ e : ℕ) : ℝ) ≤
-        (2 : ℝ) ^ ((Nat.ceil Craw : ℝ) * (sharpCountingExponent n + 1)) := by
+        (2 : ℝ) ^ ((Craw : ℝ) * (sharpCountingExponent n + 1)) := by
     have hcast : (e : ℝ) ≤ (Nat.clog 2 (n + 2) : ℝ) ^ (D + 1) := by
       rw [← Nat.cast_pow]
       exact_mod_cast he
-    have ht : (0 : ℝ) ≤ sharpCountingExponent n + 1 :=
-      add_nonneg (sharpCountingExponent_nonneg n) zero_le_one
     calc
       ((2 ^ e : ℕ) : ℝ) = (2 : ℝ) ^ (e : ℝ) := by
           rw [Nat.cast_pow, Nat.cast_two, ← Real.rpow_natCast]
       _ ≤ (2 : ℝ) ^ ((Nat.clog 2 (n + 2) : ℝ) ^ (D + 1)) :=
           Real.rpow_le_rpow_of_exponent_le (by norm_num) hcast
-      _ ≤ (2 : ℝ) ^ (Craw * (sharpCountingExponent n + 1)) :=
-          Real.rpow_le_rpow_of_exponent_le (by norm_num) (by simpa [D] using hraw n)
-      _ ≤ (2 : ℝ) ^ ((Nat.ceil Craw : ℝ) * (sharpCountingExponent n + 1)) :=
-          Real.rpow_le_rpow_of_exponent_le (by norm_num)
-            (mul_le_mul_of_nonneg_right hceil ht)
+      _ ≤ (2 : ℝ) ^ ((Craw : ℝ) * (sharpCountingExponent n + 1)) :=
+          Real.rpow_le_rpow_of_exponent_le (by norm_num) (hraw n)
   refine ⟨hlift _ (hqle.trans (Nat.pow_le_pow_right (by omega) (Nat.le_succ _))),
     hlift _ (two_mul_pow_le_succ hlam htup)⟩
 
@@ -507,7 +501,7 @@ private theorem sharpLeafFast_le
     (candidateTupleCount m P) exp cP dP cTest dTest cS dS A hL hL2 hpolyPow (hSb L) hres
   let piece : ℕ := Cpoly + 16 * A
   have hpiece : piece + 1 ≤ Cbig := by simpa [piece] using hCbig
-  have hs1 : (1 : ℝ) ≤ s := one_le_sharpCountingExponent h20
+  have hs1 : (1 : ℝ) ≤ s := one_le_sharpCountingExponent (by omega)
   have hthree : (3 : ℝ) ≤ (2 : ℝ) ^ (s + 1) :=
     (by norm_num : (3 : ℝ) ≤ (2 : ℝ) ^ (2 : ℝ)).trans
       (Real.rpow_le_rpow_of_exponent_le (by norm_num) (by linarith : (2 : ℝ) ≤ s + 1))
@@ -970,8 +964,8 @@ private theorem rounds_add_one_le_sharp {k : ℕ} {x : ℕ × CNF ℕ}
   have hpos : (1 : ℝ) ≤ (2 : ℝ) ^ ((19 : ℝ) * sharpCountingExponent x.1) :=
     Real.one_le_rpow (by norm_num) (mul_nonneg (by norm_num) (sharpCountingExponent_nonneg _))
   by_cases h20 : 20 ≤ x.1
-  · have hs := one_le_sharpCountingExponent h20
-    have hdiv := div_mul_clog_le_sharpCountingExponent h20
+  · have hs := one_le_sharpCountingExponent (n := x.1) (by omega)
+    have hdiv := div_mul_clog_le_sharpCountingExponent (n := x.1) (by omega)
     have ⟨hge, _⟩ := budget_sqrt (by omega : 1 ≤ x.1)
     have hsqrt : 1 ≤ Nat.sqrt (Nat.clog 2 x.1) := by
       refine Nat.succ_le_of_lt (Nat.sqrt_pos.mpr ?_)
@@ -1058,7 +1052,7 @@ private theorem arbitraryDensityTime_le {k : ℕ} {T : ℕ × CNF ℕ → ℕ} {
   have hB : 2 ≤ B := by omega
   change (T x : ℝ) ≤ (B : ℝ) ^ (c + 2 * E * e) *
     (2 : ℝ) ^ (((Aj + 1 : ℕ) : ℝ) * sharpCountingExponent x.1)
-  have hs := one_le_sharpCountingExponent hn
+  have hs := one_le_sharpCountingExponent (n := x.1) (by omega)
   have hsize : ((encProd encUnary encCNF) x).length + 1 ≤ (2 * B) ^ E :=
     henc.trans (Nat.pow_le_pow_left (by omega : x.1 + x.2.length + 2 ≤ 2 * B) _)
   set s : ℝ := sharpCountingExponent x.1
