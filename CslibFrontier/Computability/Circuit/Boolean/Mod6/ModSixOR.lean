@@ -278,10 +278,11 @@ private lemma support_card_le_sum (s : ι →₀ ℕ) : s.support.card ≤ s.sum
   exact Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi)
 
 omit [DecidableEq ι] in
-/-- A monomial of weighted degree at most 2 is constant, a variable, a square, or a product. -/
+/-- A monomial of weighted degree at most 2 is constant, linear, or a sum of two linears.
+A square is the sum of a linear with itself: `single i 2 = single i 1 + single i 1`. -/
 private lemma monomial_shape (s : ι →₀ ℕ) (hs : s.sum (fun _ e => e) ≤ 2) :
-    s = 0 ∨ (∃ i, s = Finsupp.single i 1) ∨ (∃ i, s = Finsupp.single i 2) ∨
-      (∃ i j, i ≠ j ∧ s = Finsupp.single i 1 + Finsupp.single j 1) := by
+    s = 0 ∨ (∃ i, s = Finsupp.single i 1) ∨
+      (∃ i j, s = Finsupp.single i 1 + Finsupp.single j 1) := by
   classical
   have hle : s.support.card ≤ 2 := (support_card_le_sum s).trans hs
   interval_cases hsc : s.support.card
@@ -293,7 +294,8 @@ private lemma monomial_shape (s : ι →₀ ℕ) (hs : s.sum (fun _ e => e) ≤ 
     have hsi : s i = 1 ∨ s i = 2 := by omega
     rcases hsi with hsi | hsi
     · exact Or.inr (Or.inl ⟨i, eq_single_of_support s hi hsi⟩)
-    · exact Or.inr (Or.inr (Or.inl ⟨i, eq_single_of_support s hi hsi⟩))
+    · refine Or.inr (Or.inr ⟨i, i, ?_⟩)
+      rw [eq_single_of_support s hi hsi, show (2 : ℕ) = 1 + 1 by rfl, Finsupp.single_add]
   · obtain ⟨i, j, hij, hsup⟩ := card_eq_two.mp hsc
     have hi1 : 1 ≤ s i := Nat.one_le_iff_ne_zero.mpr (by
       have : i ∈ s.support := by simp [hsup]
@@ -304,7 +306,7 @@ private lemma monomial_shape (s : ι →₀ ℕ) (hs : s.sum (fun _ e => e) ≤ 
     have hsum : s.sum (fun _ e => e) = s i + s j := by rw [Finsupp.sum, hsup, sum_pair hij]
     have hsi : s i = 1 := by omega
     have hsj : s j = 1 := by omega
-    refine Or.inr (Or.inr (Or.inr ⟨i, j, hij, ?_⟩))
+    refine Or.inr (Or.inr ⟨i, j, ?_⟩)
     ext k
     by_cases hki : k = i
     · simp [hki, hsi, hij]
@@ -330,16 +332,6 @@ private lemma polarize_X {R : Type*} [CommRing R] (a : ι → R) (i : ι) (c : R
   ring
 
 omit [DecidableEq ι] in
-private lemma polarize_X_sq {R : Type*} [CommRing R] (a : ι → R) (i : ι) (c : R) :
-    polarize a (C c * X i ^ 2) = C (c * (2 * a i)) * X i := by
-  have hexp : aeval (fun t => X t + C (a t)) (C c * X i ^ 2) =
-      C c * (X i + C (a i)) ^ 2 := by
-    simp [map_mul, map_pow, aeval_X]
-  rw [polarize, shift, hexp]
-  simp only [eval_C, eval_X, pow_two, mul_add, mul_assoc, map_sub, map_mul, map_zero, map_ofNat]
-  ring
-
-omit [DecidableEq ι] in
 private lemma polarize_X_mul {R : Type*} [CommRing R] (a : ι → R) {i j : ι}
     (c : R) : polarize a (C c * X i * X j) = C (c * a j) * X i + C (c * a i) * X j := by
   have hexp : aeval (fun t => X t + C (a t)) (C c * X i * X j) =
@@ -350,23 +342,37 @@ private lemma polarize_X_mul {R : Type*} [CommRing R] (a : ι → R) {i j : ι}
   ring
 
 omit [DecidableEq ι] in
+private lemma monomial_pair {R : Type*} [CommSemiring R] (c : R) (i j : ι) :
+    monomial (Finsupp.single i 1 + Finsupp.single j 1) c = C c * X i * X j := by
+  have hc : c = c * (1 : R) := (mul_one c).symm
+  rw [hc, ← monomial_mul_monomial, ← C_mul_X_eq_monomial, ← C_mul_X_eq_monomial]
+  simp
+
+omit [DecidableEq ι] in
 private lemma totalDegree_polarize_monomial {R : Type*} [CommRing R] (a : ι → R)
     (s : ι →₀ ℕ) (c : R) (hs : s.sum (fun _ e => e) ≤ 2) :
     (polarize a (monomial s c)).totalDegree ≤ 1 := by
-  rcases monomial_shape s hs with hs0 | hs1 | hs2 | hsPair
+  rcases monomial_shape s hs with hs0 | hs1 | hsPair
   · simp [hs0, polarize_const, totalDegree_zero]
   · obtain ⟨i, rfl⟩ := hs1
     simp [← C_mul_X_eq_monomial, polarize_X, totalDegree_zero]
-  · obtain ⟨i, rfl⟩ := hs2
-    rw [← C_mul_X_pow_eq_monomial, polarize_X_sq]
+  · obtain ⟨i, j, rfl⟩ := hsPair
+    rw [monomial_pair, polarize_X_mul a]
     total_degree
-  · obtain ⟨i, j, _, rfl⟩ := hsPair
-    have hmon : monomial (Finsupp.single i 1 + Finsupp.single j 1) c = C c * X i * X j := by
-      have hc : c = c * (1 : R) := (mul_one c).symm
-      rw [hc, ← monomial_mul_monomial, ← C_mul_X_eq_monomial, ← C_mul_X_eq_monomial]
-      simp
-    rw [hmon, polarize_X_mul a]
-    total_degree
+
+omit [DecidableEq ι] in
+private lemma polarize_monomial_add {R : Type*} [CommRing R] (a b : ι → R)
+    (s : ι →₀ ℕ) (c : R) (hs : s.sum (fun _ e => e) ≤ 2) :
+    polarize (fun i => a i + b i) (monomial s c) =
+      polarize a (monomial s c) + polarize b (monomial s c) := by
+  rcases monomial_shape s hs with hs0 | hs1 | hsPair
+  · simp [hs0, polarize_const]
+  · obtain ⟨i, rfl⟩ := hs1
+    simp [← C_mul_X_eq_monomial, polarize_X]
+  · obtain ⟨i, j, rfl⟩ := hsPair
+    rw [monomial_pair]
+    simp only [polarize_X_mul, map_add, mul_add, add_mul, C_mul, add_assoc, add_left_comm,
+      add_comm]
 
 omit [DecidableEq ι] in
 private lemma totalDegree_polarize {R : Type*} [CommRing R] (a : ι → R)
@@ -376,41 +382,6 @@ private lemma totalDegree_polarize {R : Type*} [CommRing R] (a : ι → R)
   rw [polarize_finsetSum]
   refine totalDegree_finsetSum_le fun s hs => ?_
   exact totalDegree_polarize_monomial a s (P.coeff s) ((le_totalDegree hs).trans hdeg)
-
-omit [DecidableEq ι] in
-private lemma monomial_of_sum_le_one (s : ι →₀ ℕ) (hs : s.sum (fun _ e => e) ≤ 1) :
-    s = 0 ∨ ∃ i, s = Finsupp.single i 1 := by
-  rcases monomial_shape s (by omega) with hs0 | hsX | hsSq | hsPair
-  · exact Or.inl hs0
-  · exact Or.inr hsX
-  · obtain ⟨i, rfl⟩ := hsSq
-    have hsum : (Finsupp.single i (2 : ℕ)).sum (fun _ e => e) = 2 := by simp
-    omega
-  · obtain ⟨i, j, _, rfl⟩ := hsPair
-    have hsum : (Finsupp.single i 1 + Finsupp.single j 1).sum (fun _ e => e) = 2 := by
-      rw [Finsupp.sum_add_index' (by simp) (by simp), Finsupp.sum_single_index (by simp),
-        Finsupp.sum_single_index (by simp)]
-    omega
-
-omit [DecidableEq ι] in
-private lemma polarize_eq_zero_of_degree_le_one {R : Type*} [CommRing R] (a : ι → R)
-    (Q : MvPolynomial ι R) (hQ : Q.totalDegree ≤ 1) : polarize a Q = 0 := by
-  conv_lhs => rw [Q.as_sum]
-  rw [polarize_finsetSum]
-  refine sum_eq_zero fun s hs => ?_
-  rcases monomial_of_sum_le_one s ((le_totalDegree hs).trans hQ) with hs0 | ⟨i, rfl⟩
-  · simp [hs0, polarize_const]
-  · simp [← C_mul_X_eq_monomial, polarize_X]
-
-omit [DecidableEq ι] in
-private lemma shift_add {R : Type*} [CommRing R] (a b : ι → R) (P : MvPolynomial ι R) :
-    shift (fun i => a i + b i) P = shift b (shift a P) := by
-  rw [shift, shift, shift]
-  symm
-  rw [comp_aeval_apply (f := fun i => X i + C (a i)) (aeval fun i => X i + C (b i))]
-  refine congrArg (fun f : ι → MvPolynomial ι R => aeval f P) ?_
-  funext i
-  simp [aeval_X, add_comm, add_left_comm]
 
 omit [DecidableEq ι] in
 private lemma eval_shift {R : Type*} [CommRing R] (b a : ι → R) (P : MvPolynomial ι R) :
@@ -430,37 +401,10 @@ omit [DecidableEq ι] in
 private lemma polarize_fun_add {R : Type*} [CommRing R] (a b : ι → R)
     (P : MvPolynomial ι R) (hdeg : P.totalDegree ≤ 2) :
     polarize (fun i => a i + b i) P = polarize a P + polarize b P := by
-  have hzero : polarize b (polarize a P) = 0 :=
-    polarize_eq_zero_of_degree_le_one b _ (totalDegree_polarize a P hdeg)
-  have hshift : shift b (polarize a P) =
-      polarize a P + C (eval b (polarize a P) - eval (fun _ => (0 : R)) (polarize a P)) := by
-    rw [polarize, sub_sub] at hzero
-    exact sub_eq_zero.mp hzero
-  have hdef : shift a P =
-      polarize a P + P + C (eval a P - eval (fun _ => (0 : R)) P) := by
-    simp only [polarize, sub_sub]
-    abel
-  have heval : eval b (polarize a P) =
-      eval (fun i => a i + b i) P - eval b P -
-        (eval a P - eval (fun _ => (0 : R)) P) := by
-    simp only [polarize, eval_sub, eval_C, eval_shift, add_comm]
-  calc
-    polarize (fun i => a i + b i) P =
-        shift (fun i => a i + b i) P - P -
-          C (eval (fun i => a i + b i) P - eval (fun _ => (0 : R)) P) := rfl
-    _ = shift b (shift a P) - P -
-          C (eval (fun i => a i + b i) P - eval (fun _ => (0 : R)) P) := by
-        rw [shift_add]
-    _ = shift b (polarize a P + P + C (eval a P - eval (fun _ => (0 : R)) P)) - P -
-          C (eval (fun i => a i + b i) P - eval (fun _ => (0 : R)) P) := by
-        rw [hdef]
-    _ = shift b (polarize a P) + shift b P + C (eval a P - eval (fun _ => (0 : R)) P) - P -
-          C (eval (fun i => a i + b i) P - eval (fun _ => (0 : R)) P) := by
-        simp [map_add, add_assoc]
-    _ = polarize a P + polarize b P := by
-        rw [hshift, heval, eval_polarize_zero]
-        simp only [sub_zero, polarize, map_sub]
-        abel_nf
+  have hsum : P = ∑ m ∈ P.support, monomial m (P.coeff m) := P.as_sum
+  rw [hsum, polarize_finsetSum, polarize_finsetSum, polarize_finsetSum, ← sum_add_distrib]
+  refine sum_congr rfl fun s hs => ?_
+  exact polarize_monomial_add a b s (P.coeff s) ((le_totalDegree hs).trans hdeg)
 
 private lemma pt_disjoint_add {R : Type*} [CommRing R] {A T : Finset ι} (h : Disjoint A T) :
     (pt (A ∪ T) : ι → R) = fun i => pt T i + pt A i := by
@@ -682,10 +626,9 @@ private lemma eval_restrictBlocks {R : Type*} [CommRing R] {S : Fin 3 → Finset
   rw [harg]
 
 private lemma zmod2_eq_zero_or_one (z : ZMod 2) : z = 0 ∨ z = 1 := by
-  have hlt : z.val < 2 := ZMod.val_lt z
-  interval_cases h : z.val
-  · exact Or.inl ((ZMod.natCast_zmod_val z).symm.trans (by simp [h]))
-  · exact Or.inr ((ZMod.natCast_zmod_val z).symm.trans (by simp [h]))
+  fin_cases z
+  · left; rfl
+  · right; rfl
 
 omit [DecidableEq ι] in
 private lemma pairwise_snoc {k : ℕ} (B : Fin k → Finset ι) (C : Finset ι)
