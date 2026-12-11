@@ -110,16 +110,16 @@ private theorem div_le_22499_of_sq_lt {L d M : ℕ} (hM : L ≤ M) (hMsq : M ^ 2
     L ^ 2 / d ≤ 22499 :=
   Nat.lt_succ_iff.mp (Nat.div_lt_of_lt_mul ((Nat.pow_le_pow_left hM 2).trans_lt hMsq))
 
-private theorem div_le_22499_of_log_band {L a M : ℕ} (ha : 0 < a) (hpowLo : 2 ^ a ≤ L)
+private theorem div_le_22499_of_log_band {L a M : ℕ} (hpowLo : 2 ^ a ≤ L)
     (hpowHi : L < 2 ^ (a + 1)) (hM : L ≤ M) (hMsq : M ^ 2 < (64 * a) * 22500) :
     L ^ 2 / (64 * Nat.log 2 L) ≤ 22499 := by
-  rw [(Nat.log_eq_iff (Or.inl (by omega : a ≠ 0))).mpr ⟨hpowLo, hpowHi⟩]
+  rw [Nat.log_eq_of_pow_le_of_lt_pow hpowLo hpowHi]
   exact div_le_22499_of_sq_lt hM hMsq
 
 private theorem le_22500_of_log_band {L a M : ℕ} (ha : 0 < a) (hpowLo : 2 ^ a ≤ L)
     (hpowHi : L < 2 ^ (a + 1)) (hM : M ≤ L) (hMsq : 22500 * (64 * a) ≤ M ^ 2) :
     22500 ≤ L ^ 2 / (64 * Nat.log 2 L) := by
-  rw [(Nat.log_eq_iff (Or.inl (by omega : a ≠ 0))).mpr ⟨hpowLo, hpowHi⟩]
+  rw [Nat.log_eq_of_pow_le_of_lt_pow hpowLo hpowHi]
   exact (Nat.le_div_iff_mul_le (by omega)).mpr (hMsq.trans (Nat.pow_le_pow_left hM 2))
 
 private theorem mul_1440000_le_pow (k : ℕ) (hk : 13 ≤ k) : 1440000 * k ≤ 2 ^ (2 * k) := by
@@ -151,11 +151,11 @@ private theorem sq_div_log_le_22499 {L : ℕ} (hL : 2 ≤ L)
             Nat.mul_le_mul_right 22500 (Nat.mul_le_mul_left 64 hlog)
       exact div_le_22499_of_sq_lt (M := 1023) (by omega) hsq
     · by_cases h2048 : L < 2048
-      · exact div_le_22499_of_log_band (a := 10) (M := 2047) (by decide)
+      · exact div_le_22499_of_log_band (a := 10) (M := 2047)
           (by nat_log) (by nat_log) (by omega) (by decide)
-      · exact div_le_22499_of_log_band (a := 11) (M := 3979) (by decide)
+      · exact div_le_22499_of_log_band (a := 11) (M := 3979)
           (by nat_log) (by nat_log) hle (by decide)
-  · exact div_le_22499_of_log_band (a := 12) (M := 4156) (by decide)
+  · exact div_le_22499_of_log_band (a := 12) (M := 4156)
       hlo (by nat_log) hhi (by decide)
 
 private theorem le_22500_sq_div_log {L : ℕ} (hband : 3980 ≤ L ∧ L ≤ 4095 ∨ 4157 ≤ L) :
@@ -633,7 +633,6 @@ private theorem sharp_error_terms_le {n ℓ : ℕ} (hn : 2 ^ 128 ≤ n)
   have ht1 := sharp_error_term1_le hn hℓ_ub
   linarith
 
-open Classical in
 /-- **A step after CLY22 Theorem 3.9, not that theorem.**
 For every `n ≥ 2 ^ 128` and output length `1 ≤ ℓ ≤ clyLogSqOutputLength n`, there is an
 unconditional `AlmostUniversalHashB2` family of `B₂` circuit size

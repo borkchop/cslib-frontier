@@ -121,9 +121,7 @@ theorem errorProb_le_one {n s : ℕ} (P : ProbabilisticB2Circuit n s)
   classical
   rw [errorProb, div_le_one (by exact_mod_cast (Fintype.card_pos : 0 < Fintype.card P.seed))]
   rw [errorCount]
-  exact_mod_cast
-    (Finset.card_le_univ (Finset.univ.filter fun r : P.seed =>
-      (P.circuit r).eval fullInterpretation x 0 ≠ f x)).trans_eq Finset.card_univ
+  exact_mod_cast (Finset.card_le_univ _).trans_eq Finset.card_univ
 
 /-- The error probability on `x` is `1` exactly when every seed errs on `x`. -/
 theorem errorProb_eq_one_iff {n s : ℕ} (P : ProbabilisticB2Circuit n s)
