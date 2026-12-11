@@ -39,6 +39,8 @@ certificate for encoded clauses, with the instance supplying the width and the o
 * `Cslib.PCP.WrappedDeBruijnClause`: one clause on a vertex and its two successors.
 * `Cslib.PCP.wrappedDeBruijnCNFInstance`: the coloring instance of a list of such clauses.
 * `Cslib.PCP.wrappedDeBruijnCNFOfClauses`: the same clauses as a CNF over vertices.
+* `Cslib.PCP.wrappedDeBruijnBitClause`: compare one anchor word with a payload and three color
+  indices.
 * `Cslib.PCP.wrappedDeBruijnCNFAccepts`: the executable callback for the compiled verifier.
 
 ## Main results
@@ -156,7 +158,8 @@ theorem satisfiable_wrappedDeBruijnCNFInstance_iff {k m : ℕ}
 
 /-- A bit clause passes when its layer differs, its word differs from the payload, or color
 index `1` meets one polarity. The word is raw bits, least-significant bit first, compared
-only along its own length. -/
+only along `word.length`. A short payload is zero-padded by `getD _ false`, and bits past
+`word.length` are ignored. -/
 @[expose]
 def wrappedDeBruijnBitClause (layer : ℕ) (payload : List Bool) (colors : Fin 3 → ℕ)
     (word : List Bool) (anchorLayer : ℕ) (polarity : Fin 3 → Bool) : Bool :=
@@ -172,7 +175,7 @@ bit word. -/
 @[expose]
 def wrappedDeBruijnCNFAccepts {k m : ℕ} (cls : List (WrappedDeBruijnClause k m))
     (layer : ℕ) (payload : List Bool) (colors : Fin 3 → ℕ) : Bool :=
-  if _ : layer < m + 1 then
+  if layer < m + 1 then
     cls.all fun cl =>
       wrappedDeBruijnBitClause layer payload colors
         (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)) cl.anchor.2.val cl.polarity
@@ -197,10 +200,11 @@ private theorem bitClause_eq_anchor {k m : ℕ} (v : WrappedDeBruijnVertex k m)
         ((decide (colors 0 = 1) == cl.polarity 0) ||
           (decide (colors 1 = 1) == cl.polarity 1) ||
           (decide (colors 2 = 1) == cl.polarity 2))) := by
-  have hwords : ((List.range (k + 1)).all fun i =>
-      (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)).getD i false ==
-        (List.ofFn fun j => BitString.bitEquiv (v.1 j)).getD i false) = true ↔
-      cl.anchor.1 = v.1 := by
+  let wordEq := (List.range (k + 1)).all fun i =>
+    (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)).getD i false ==
+      (List.ofFn fun j => BitString.bitEquiv (v.1 j)).getD i false
+  have hwords : wordEq = true ↔ cl.anchor.1 = v.1 := by
+    unfold wordEq
     rw [List.all_eq_true]
     constructor
     · intro hall
@@ -212,28 +216,19 @@ private theorem bitClause_eq_anchor {k m : ℕ} (v : WrappedDeBruijnVertex k m)
       have hlt := List.mem_range.mp hi
       rw [payload_bit cl.anchor.1 ⟨i, hlt⟩, payload_bit v.1 ⟨i, hlt⟩, beq_iff_eq, heq]
   have hlay : cl.anchor.2 = v.2 ↔ cl.anchor.2.val = v.2.val := by rw [Fin.ext_iff]
-  have hprop : cl.anchor ≠ v ↔ cl.anchor.2.val ≠ v.2.val ∨
-      ((List.range (k + 1)).all fun i =>
-        (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)).getD i false ==
-          (List.ofFn fun j => BitString.bitEquiv (v.1 j)).getD i false) ≠ true := by
+  have hprop : cl.anchor ≠ v ↔ cl.anchor.2.val ≠ v.2.val ∨ wordEq ≠ true := by
     rw [Ne, Prod.ext_iff, not_and_or, or_comm, hlay, ← hwords]
   have hnot (b : Bool) : decide (b ≠ true) = !b := by cases b <;> decide
   have hdec : decide (cl.anchor ≠ v) =
-      (decide (cl.anchor.2.val ≠ v.2.val) ||
-        !((List.range (k + 1)).all fun i =>
-          (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)).getD i false ==
-            (List.ofFn fun j => BitString.bitEquiv (v.1 j)).getD i false)) := by
+      (decide (cl.anchor.2.val ≠ v.2.val) || !wordEq) := by
     rw [decide_eq_decide.mpr hprop, Bool.decide_or, hnot]
   let hit := (decide (colors 0 = 1) == cl.polarity 0) ||
     (decide (colors 1 = 1) == cl.polarity 1) || (decide (colors 2 = 1) == cl.polarity 2)
   calc
     wrappedDeBruijnBitClause v.2.val (List.ofFn fun j => BitString.bitEquiv (v.1 j)) colors
         (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)) cl.anchor.2.val cl.polarity
-      = ((decide (cl.anchor.2.val ≠ v.2.val) ||
-          !((List.range (k + 1)).all fun i =>
-            (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)).getD i false ==
-              (List.ofFn fun j => BitString.bitEquiv (v.1 j)).getD i false)) || hit) := by
-        simp [wrappedDeBruijnBitClause, List.length_ofFn, hit]
+      = ((decide (cl.anchor.2.val ≠ v.2.val) || !wordEq) || hit) := by
+        simp [wrappedDeBruijnBitClause, List.length_ofFn, hit, wordEq]
     _ = (decide (cl.anchor ≠ v) || hit) := congr_arg (fun b => b || hit) hdec.symm
 
 /-- On a real vertex, with the payload read least-significant bit first, the callback accepts
@@ -245,7 +240,7 @@ theorem wrappedDeBruijnCNFAccepts_iff {k m : ℕ} (cls : List (WrappedDeBruijnCl
       (wrappedDeBruijnCNFInstance cls).accepts v (fun i => decide (colors i = 1)) := by
   have hlayer : v.2.val < m + 1 := v.2.isLt
   unfold wrappedDeBruijnCNFAccepts
-  rw [dite_eq_left hlayer]
+  rw [ite_eq_left hlayer]
   simp only [List.all_eq_true]
   constructor
   · intro h cl hcl hanchor
