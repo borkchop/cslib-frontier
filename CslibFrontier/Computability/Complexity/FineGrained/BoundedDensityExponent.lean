@@ -158,4 +158,83 @@ theorem div_sqrt_log_le_two_mul_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n)
       _ = 2 * (n : ℝ) * Real.sqrt (Real.log (n : ℝ)) := by ring
   exact ⟨hleft, hright⟩
 
+/-- On `2 ≤ m ≤ M`, `m / √⌊log₂ m⌋` is at most eight times the same quotient at `M`.
+`Nat.sqrt` jumps, so the quotient is not monotone and the factor eight is the comparison. -/
+theorem div_sqrt_log_le_of_le {m M : ℕ} (hm2 : 2 ≤ m) (hmM : m ≤ M) :
+    (m : ℝ) / ↑(Nat.sqrt (Nat.log 2 m)) ≤
+      (8 * (M : ℝ)) / ↑(Nat.sqrt (Nat.log 2 M)) := by
+  have hM0 : M ≠ 0 := by omega
+  set s := Nat.sqrt (Nat.log 2 m)
+  set q := Nat.sqrt (Nat.log 2 M)
+  have hlogm : 1 ≤ Nat.log 2 m := Nat.le_log_of_pow_le one_lt_two hm2
+  have hlogM : 1 ≤ Nat.log 2 M := Nat.le_log_of_pow_le one_lt_two (hm2.trans hmM)
+  have hs1 : 1 ≤ s := by
+    rw [Nat.le_sqrt]
+    simpa using hlogm
+  have hq1 : 1 ≤ q := by
+    rw [Nat.le_sqrt]
+    simpa using hlogM
+  have hspos : (0 : ℝ) < s := by exact_mod_cast hs1
+  have hqpos : (0 : ℝ) < q := by exact_mod_cast hq1
+  by_cases hcase : q ≤ 4 * (s + 1)
+  · have hqs : (q : ℝ) ≤ 8 * s := by
+      have h4s : 4 ≤ 4 * s := Nat.mul_le_mul_left 4 hs1
+      exact_mod_cast (show q ≤ 8 * s by omega)
+    calc (m : ℝ) / s ≤ (M : ℝ) / s := by gcongr
+      _ ≤ (8 * (M : ℝ)) / q := by
+        rw [div_le_div_iff₀ hspos hqpos]
+        nlinarith
+  · have hqgt : 4 * (s + 1) < q := by omega
+    set t := s + 1
+    have hloglt : Nat.log 2 m < t ^ 2 := by
+      simpa [t, Nat.succ_eq_add_one] using Nat.lt_succ_sqrt' (Nat.log 2 m)
+    have hm_pow : m < 2 ^ (t ^ 2) := by
+      have hlt := Nat.lt_pow_succ_log_self one_lt_two m
+      exact lt_of_lt_of_le hlt
+        (Nat.pow_le_pow_right (by decide) (by omega : Nat.log 2 m + 1 ≤ t ^ 2))
+    have hMpow : 2 ^ (q ^ 2) ≤ M := by
+      exact (Nat.pow_le_pow_right (by decide) (Nat.sqrt_le' (Nat.log 2 M))).trans
+        (Nat.pow_log_le_self 2 hM0)
+    have h4 : 4 * t ≤ q - 1 := by omega
+    have hq4 : 4 * t ≤ q := by omega
+    have ht2 : t ^ 2 ≤ (4 * t) * (4 * t) := by
+      calc t ^ 2 ≤ 16 * t ^ 2 := by omega
+        _ = (4 * t) * (4 * t) := by ring
+    have hprod : t ^ 2 ≤ q * (q - 1) := by
+      calc t ^ 2 ≤ (4 * t) * (4 * t) := ht2
+        _ ≤ (q - 1) * q := Nat.mul_le_mul h4 hq4
+        _ = q * (q - 1) := Nat.mul_comm _ _
+    have hring : q * (q - 1) + q = q ^ 2 := by
+      have hqpos' : 0 < q := by omega
+      calc q * (q - 1) + q = q * (q - 1) + q * 1 := by rw [Nat.mul_one]
+        _ = q * ((q - 1) + 1) := by rw [← Nat.mul_add]
+        _ = q * q := by rw [Nat.sub_add_cancel hqpos']
+        _ = q ^ 2 := by rw [Nat.pow_two]
+    have hexp : t ^ 2 + q ≤ q ^ 2 := by
+      have := Nat.add_le_add_right hprod q
+      omega
+    have hpow : q * 2 ^ (t ^ 2) ≤ 8 * 2 ^ (q ^ 2) := by
+      calc q * 2 ^ (t ^ 2)
+          ≤ 2 ^ q * 2 ^ (t ^ 2) := Nat.mul_le_mul_right _ Nat.lt_two_pow_self.le
+        _ = 2 ^ (q + t ^ 2) := by rw [← Nat.pow_add]
+        _ ≤ 2 ^ (q ^ 2) := Nat.pow_le_pow_right (by decide) (by omega : q + t ^ 2 ≤ q ^ 2)
+        _ ≤ 8 * 2 ^ (q ^ 2) := Nat.le_mul_of_pos_left (2 ^ (q ^ 2)) (by decide : 0 < 8)
+    have hmR : (m : ℝ) ≤ (s : ℝ) * (2 : ℝ) ^ (t ^ 2) := by
+      have hmle : (m : ℝ) ≤ (2 : ℝ) ^ (t ^ 2) := by exact_mod_cast hm_pow.le
+      calc (m : ℝ) ≤ (2 : ℝ) ^ (t ^ 2) := hmle
+        _ ≤ (s : ℝ) * (2 : ℝ) ^ (t ^ 2) := by
+          rw [le_mul_iff_one_le_left (by positivity)]
+          exact_mod_cast hs1
+    rw [div_le_div_iff₀ hspos hqpos]
+    calc (m : ℝ) * q
+        ≤ ((s : ℝ) * (2 : ℝ) ^ (t ^ 2)) * q := by gcongr
+      _ = (s : ℝ) * (q * (2 : ℝ) ^ (t ^ 2)) := by ring
+      _ ≤ (s : ℝ) * (8 * (2 : ℝ) ^ (q ^ 2)) :=
+          mul_le_mul_of_nonneg_left (by exact_mod_cast hpow) (Nat.cast_nonneg _)
+      _ ≤ (s : ℝ) * (8 * (M : ℝ)) :=
+          mul_le_mul_of_nonneg_left
+            (mul_le_mul_of_nonneg_left (by exact_mod_cast hMpow) (by norm_num))
+            (Nat.cast_nonneg _)
+      _ = 8 * (M : ℝ) * s := by ring
+
 end Cslib.Complexity.SubexponentialSAT
