@@ -1094,12 +1094,12 @@ private theorem arbitraryDensityTime_le {k : ℕ} {T : ℕ × CNF ℕ → ℕ} {
 /-- **Arbitrary-density bound of Appendix D.3, as a step.** Not Theorem 1.1.
 `ContractionCounting.exists_modelCounter` already gives the fixed-density half on `CNF.numVars`.
 What remains for Theorem 1.1 is the declared-variable linear-density lift and one machine that
-meets both halves. For each `k ≥ 2` there is a total declared counter. On a valid input it
-returns the model count over the declared variables, in time polynomial in `n + m` times
-`2 ^ (C · sharpCountingExponent n)` once `n ≥ 20`, and in polynomial workspace. -/
-theorem exists_arbitraryDensityCounter (k : ℕ) (hk : 2 ≤ k) :
+meets both halves. For every `k` there is a total declared counter, built at width `max 2 k`.
+On a valid input it returns the model count over the declared variables, in time polynomial in
+`n + m` times `2 ^ (C · sharpCountingExponent n)` once `n ≥ 20`, and in polynomial workspace. -/
+theorem exists_arbitraryDensityCounter (k : ℕ) :
     ∃ (count : ℕ × CNF ℕ → ℕ) (T S : ℕ × CNF ℕ → ℕ) (C e a b : ℕ),
-      ComputableInO count ((encProd encUnary encCNF)) encNat T S ∧
+      ComputableInO count (encProd encUnary encCNF) encNat T S ∧
       (∀ x, count x = if validDeclaredInput k x.1 x.2 then
         CNF.modelCountOn x.2 (Finset.range x.1) else 0) ∧
       (∀ x, 20 ≤ x.1 → validDeclaredInput k x.1 x.2 = true →
@@ -1107,41 +1107,43 @@ theorem exists_arbitraryDensityCounter (k : ℕ) (hk : 2 ≤ k) :
           (2 : ℝ) ^ ((C : ℝ) * sharpCountingExponent x.1)) ∧
       (∀ x, validDeclaredInput k x.1 x.2 = true →
         S x ≤ a * (x.1 + x.2.length + 1) ^ b) := by
-  obtain ⟨A, hA⟩ := exists_countingThresholdBase_le_mul_clog hk
-  let Dcap := k * (2 * A) ^ (k - 1) * 2 ^ (2 * k - 1)
+  let K := max 2 k
+  have hK2 : 2 ≤ K := Nat.le_max_left _ _
+  have hKk : k ≤ K := Nat.le_max_right _ _
+  obtain ⟨A, hA⟩ := exists_countingThresholdBase_le_mul_clog hK2
+  let Dcap := K * (2 * A) ^ (K - 1) * 2 ^ (2 * K - 1)
   let nLeaf := 2 ^ (Dcap + 1)
   obtain ⟨g, Tg, Sg, Cg, eg, ag, bg, hg, hcorrect, htime, hspace, hcap⟩ :=
-    exists_sharpLeafMachine k hk nLeaf
-  let MOf (n : ℕ) := countingThresholdBase k (budget n)
-  let D (n : ℕ) := countingDepthCoeff k (MOf n)
+    exists_sharpLeafMachine K hK2 nLeaf
+  let MOf (n : ℕ) := countingThresholdBase K (budget n)
+  let D (n : ℕ) := countingDepthCoeff K (MOf n)
   let BOf (n : ℕ) := budget n
-  have hK : 1 ≤ k := by omega
   obtain ⟨count, T, S, Aj, c, e, a, b, hcomp, hcorr, hTenc, hSenc⟩ :=
-    exists_declaredCounterOfSchedule k BOf MOf D k sharpCountingExponent
-      computableInPolyTime_budget (computableInPolyTime_threshold k) hK
-      (fun n => two_le_countingThresholdBase k (budget n)) (le_refl k)
-      (fun n => countingTreeBound_countingThresholdBase hK (le_max_left _ _))
-      (polyBounded_depth k hk) sharpCountingExponent_nonneg hg
+    exists_declaredCounterOfSchedule k BOf MOf D K sharpCountingExponent
+      computableInPolyTime_budget (computableInPolyTime_threshold K) (by omega : 1 ≤ K)
+      (fun n => two_le_countingThresholdBase K (budget n)) hKk
+      (fun n => countingTreeBound_countingThresholdBase (by omega : 1 ≤ K) (le_max_left _ _))
+      (polyBounded_depth K hK2) sharpCountingExponent_nonneg hg
       (fun n ψ hw hsub hlen => by
         by_cases hlt : n < nLeaf
-        · exact hcorrect n ψ hw hsub (Or.inl hlt)
+        · exact hcorrect n ψ (fun cl hmem => (hw cl hmem).trans hKk) hsub (Or.inl hlt)
         · have hn0 : nLeaf ≤ n := not_lt.mp hlt
           have hclog : Dcap + 1 ≤ Nat.clog 2 n := by
             calc Dcap + 1 = Nat.clog 2 (2 ^ (Dcap + 1)) :=
                   (Nat.clog_pow 2 (Dcap + 1) one_lt_two).symm
               _ ≤ Nat.clog 2 n := Nat.clog_mono_right _ hn0
-          have hocc : occBound k (MOf n) + 1 ≤ Nat.clog 2 (n + 2) ^ k := by
+          have hocc : occBound K (MOf n) + 1 ≤ Nat.clog 2 (n + 2) ^ K := by
             simpa [MOf] using
-              occBound_add_one_le_clog_pow k hk A (countingThresholdBase k) hA
-                (fun _ _ => two_le_countingThresholdBase k _) hclog
-          have hcapLen : ψ.length ≤ Nat.clog 2 (n + 2) ^ k * n := by
+              occBound_add_one_le_clog_pow K hK2 A (countingThresholdBase K) hA
+                (fun _ _ => two_le_countingThresholdBase K _) hclog
+          have hcapLen : ψ.length ≤ Nat.clog 2 (n + 2) ^ K * n := by
             have hn1 : 1 ≤ n := Nat.one_le_two_pow.trans hn0
-            calc ψ.length ≤ occBound k (MOf n) * n + 1 := hlen
-              _ ≤ (occBound k (MOf n) + 1) * n := by
+            calc ψ.length ≤ occBound K (MOf n) * n + 1 := hlen
+              _ ≤ (occBound K (MOf n) + 1) * n := by
                   rw [Nat.add_mul, Nat.one_mul]
                   exact Nat.add_le_add_left hn1 _
-              _ ≤ Nat.clog 2 (n + 2) ^ k * n := Nat.mul_le_mul_right _ hocc
-          exact hcorrect n ψ hw hsub (Or.inr hcapLen))
+              _ ≤ Nat.clog 2 (n + 2) ^ K * n := Nat.mul_le_mul_right _ hocc
+          exact hcorrect n ψ (fun cl hmem => (hw cl hmem).trans hKk) hsub (Or.inr hcapLen))
       hcap (PolyBounded.of_forall_le ag bg hspace)
       (2 ^ Cg) eg Cg 19 (2 ^ 22)
       (fun y _ => leafExponent_shift htime y)
@@ -1166,7 +1168,7 @@ private example :
       count (20, []) = 2 ^ 20 ∧ count (20, [[]]) = 0 ∧
         count (20, [[(20, true)]]) = 0 := by
   obtain ⟨count, T, S, _, _, _, _, hcomp, hcount, _, _⟩ :=
-    exists_arbitraryDensityCounter 2 (by decide)
+    exists_arbitraryDensityCounter 2
   refine ⟨count, T, S, hcomp, ?_, ?_, ?_⟩
   · have hv : validDeclaredInput 2 20 ([] : CNF ℕ) = true := by decide
     rw [hcount (20, [])]
