@@ -41,14 +41,16 @@ signatures are those of [CaiLu2011, Section 5.1]:
 
 For arity `2` and `3`, Cai–Lu use the parity constraint alone (even support or odd support).
 `IsEq2Or3SizeOneMatchgateBasis` is those two parity conditions together with `IsUnit B.det`.
+The predicate and the four parity conditions are specific to this signature pair, so they are
+declared in `Cslib.Holographic.EqOr3` rather than as generic names in `Cslib.Holographic`.
 
 ## Main results
 
-* `seven_eq_zero_of_isEq2Or3SizeOneMatchgateBasis`: such a basis over a commutative ring forces
-  `7 = 0`.
-* `dvd_seven_of_isEq2Or3SizeOneMatchgateBasis_zmod`: over `ZMod m`, such a basis exists only when
-  `m ∣ 7`.
-* `isEq2Or3SizeOneMatchgateBasis_zmod_seven`: `!![5, 1; 4, 1]` over `ZMod 7` is such a basis.
+* `EqOr3.seven_eq_zero_of_isEq2Or3SizeOneMatchgateBasis`: such a basis over a commutative ring
+  forces `7 = 0`.
+* `EqOr3.dvd_seven_of_isEq2Or3SizeOneMatchgateBasis_zmod`: over `ZMod m`, such a basis exists only
+  when `m ∣ 7`.
+* `EqOr3.isEq2Or3SizeOneMatchgateBasis_zmod_seven`: `!![5, 1; 4, 1]` over `ZMod 7` is such a basis.
 
 ## References
 
@@ -57,7 +59,7 @@ For arity `2` and `3`, Cai–Lu use the parity constraint alone (even support or
 
 public section
 
-namespace Cslib.Holographic
+namespace Cslib.Holographic.EqOr3
 
 open scoped Matrix
 
@@ -281,4 +283,4 @@ theorem dvd_seven_of_isEq2Or3SizeOneMatchgateBasis_zmod {m : ℕ}
   have h7 : (7 : ZMod m) = 0 := seven_eq_zero_of_isEq2Or3SizeOneMatchgateBasis hB
   exact (ZMod.natCast_eq_zero_iff 7 m).mp h7
 
-end Cslib.Holographic
+end Cslib.Holographic.EqOr3
