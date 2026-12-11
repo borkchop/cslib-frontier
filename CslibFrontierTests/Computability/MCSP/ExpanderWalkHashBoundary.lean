@@ -36,8 +36,8 @@ the constant-`false` circuit has error `0`. For `S = 1` a `≤ 1`-sparse functio
 larger `n`. `|S| = 2` is not an obstruction of this circuit size: any target on two points has
 a `B₂` circuit of size at most `1`.
 
-These checks do not prove a circuit lower bound. `clyCollisionFactor_lt_one_iff` records the
-bands for this formalization of Chen, Li, and Yang's log-squared hash.
+These checks do not prove a circuit lower bound. `one_lt_clyCollisionFactor_iff` records the
+bands on which the factor exceeds `1`.
 -/
 
 namespace CslibFrontierTests.Computability.MCSP.ExpanderWalkHashBoundary
@@ -101,8 +101,9 @@ theorem exists_constTrue_oneSided_of_clyVacuousLength {n sizeD S : ℕ} (hn : 2 
         ((S : ℝ) * (3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480))) := by
   have hsize : 1 ≤ 2 * n + n / (32 * Nat.log 2 (Nat.log 2 n)) + 1 + sizeD :=
     one_le_sharpCircuitSize n sizeD
+  have h4 : 4 ≤ n := (by decide : 4 ≤ 2 ^ 128).trans hn
   have hfac : 1 < 3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480) :=
-    (one_lt_clyCollisionFactor_iff hn).mpr hband
+    (one_lt_clyCollisionFactor_iff h4).mpr hband
   have hε : 1 ≤ (S : ℝ) * (3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by
     have hS1 : (1 : ℝ) ≤ S := by exact_mod_cast hS
     have hpos : 0 < 3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480) := by positivity
