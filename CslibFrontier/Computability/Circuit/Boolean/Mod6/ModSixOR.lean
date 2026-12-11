@@ -82,7 +82,7 @@ private lemma pow_sub_one_eq_ite {p : ℕ} [hp : Fact p.Prime] (y : ZMod p) :
 
 omit [DecidableEq ι] in
 /-- A value modulo `m * n` vanishes exactly when both Chinese-remainder components do. -/
-private theorem zmod_mul_eq_zero_iff {m n : ℕ} [NeZero m] [NeZero n] (h : m.Coprime n)
+private theorem zmod_mul_eq_zero_iff {m n : ℕ} (h : m.Coprime n)
     (x : ZMod (m * n)) :
     x = 0 ↔ (ZMod.cast x : ZMod m) = 0 ∧ (ZMod.cast x : ZMod n) = 0 := by
   constructor
@@ -94,6 +94,117 @@ private theorem zmod_mul_eq_zero_iff {m n : ℕ} [NeZero m] [NeZero n] (h : m.Co
     ext
     · simpa [ZMod.chineseRemainder, ZMod.castHom_apply, Prod.fst_zmod_cast] using hm
     · simpa [ZMod.chineseRemainder, ZMod.castHom_apply, Prod.snd_zmod_cast] using hn
+
+/-- The Boolean point of `x` on the coordinates of `S`, viewed as a subset of `ι`. -/
+private def liftedPoint (S : Finset ι) (x : {i // i ∈ S} → Bool) : Finset ι :=
+  (univ.filter fun s : {i // i ∈ S} => x s).map ⟨Subtype.val, Subtype.val_injective⟩
+
+omit [DecidableEq ι] in
+private lemma liftedPoint_subset (S : Finset ι) (x : {i // i ∈ S} → Bool) :
+    liftedPoint S x ⊆ S := by
+  intro i hi
+  obtain ⟨s, _, rfl⟩ := mem_map.mp hi
+  exact s.property
+
+omit [DecidableEq ι] in
+private lemma mem_liftedPoint {S : Finset ι} {x : {i // i ∈ S} → Bool} {i : ι} (hi : i ∈ S) :
+    i ∈ liftedPoint S x ↔ x ⟨i, hi⟩ = true := by
+  constructor
+  · intro hiV
+    obtain ⟨s, hs, hsval⟩ := mem_map.mp hiV
+    simp only [mem_filter, mem_univ, true_and] at hs
+    have : s = ⟨i, hi⟩ := Subtype.ext hsval
+    simpa [this] using hs
+  · intro hx
+    refine mem_map.mpr ⟨⟨i, hi⟩, ?_, rfl⟩
+    simp [hx]
+
+omit [DecidableEq ι] in
+private lemma liftedPoint_eq_empty_iff (S : Finset ι) (x : {i // i ∈ S} → Bool) :
+    liftedPoint S x = ∅ ↔ ¬ ∃ i, x i = true := by
+  constructor
+  · intro hempty ⟨s, hs⟩
+    have : (s : ι) ∈ liftedPoint S x := by
+      refine mem_map.mpr ⟨s, ?_, rfl⟩
+      simp [hs]
+    rw [hempty] at this
+    exact notMem_empty _ this
+  · intro hnone
+    ext i
+    constructor
+    · intro hi
+      obtain ⟨s, hs, rfl⟩ := mem_map.mp hi
+      simp only [mem_filter, mem_univ, true_and] at hs
+      exact (hnone ⟨s, hs⟩).elim
+    · simp
+
+/-- On the subcube of `S`, `1 - ∏ (1 - f^(p-1))` agrees with `OR` after the variables
+outside `S` are sent to `0`. -/
+private lemma eval_subcube_commonZero {p : ℕ} [Fact p.Prime] {k : ℕ}
+    (S : Finset ι) (f : Fin k → MvPolynomial ι (ZMod p))
+    (h : ∀ V ⊆ S, (∀ j, eval (pt V) (f j) = 0) ↔ V = ∅) :
+    ∀ x : {i // i ∈ S} → Bool,
+      eval (bitPoint x) (aeval (fun i => if hi : i ∈ S then X ⟨i, hi⟩ else 0)
+        ((1 : MvPolynomial ι (ZMod p)) - ∏ j, (1 - (f j) ^ (p - 1)))) =
+        bitVal (ZMod p) (decide (∃ i, x i = true)) := by
+  classical
+  let g : ι → MvPolynomial {i // i ∈ S} (ZMod p) := fun i =>
+    if hi : i ∈ S then X ⟨i, hi⟩ else 0
+  let indicator : MvPolynomial ι (ZMod p) := ∏ j, (1 - (f j) ^ (p - 1))
+  let Q : MvPolynomial ι (ZMod p) := 1 - indicator
+  intro x
+  let V : Finset ι := liftedPoint S x
+  have hVsub : V ⊆ S := liftedPoint_subset S x
+  have hpt (i : ι) : eval (bitPoint x) (g i) = pt V i := by
+    by_cases hi : i ∈ S
+    · simp only [g, hi, dite_true, eval_X, bitPoint, pt, bitVal]
+      cases hxi : x ⟨i, hi⟩
+      · simp [hxi, mem_liftedPoint hi, V]
+      · simp [hxi, mem_liftedPoint hi, V]
+    · have hnot : i ∉ V := fun hiV => hi (hVsub hiV)
+      simp [g, hi, pt, bitVal, hnot]
+  rw [eval_aeval]
+  have harg : (fun i => eval (bitPoint x) (g i)) = pt V := by
+    funext i
+    exact hpt i
+  rw [harg]
+  have hfac (j : Fin k) :
+      eval (pt V) (1 - (f j) ^ (p - 1)) =
+        if eval (pt V) (f j) = 0 then (1 : ZMod p) else 0 := by
+    rw [eval_sub, map_one, eval_pow, pow_sub_one_eq_ite]
+    split_ifs with hz
+    · ring
+    · ring
+  have hprodEval :
+      eval (pt V) indicator = if ∀ j, eval (pt V) (f j) = 0 then 1 else 0 := by
+    simp only [indicator, map_prod]
+    by_cases hall : ∀ j, eval (pt V) (f j) = 0
+    · simp [hfac, hall]
+    · obtain ⟨j0, hj0⟩ := not_forall.mp hall
+      have hzero : eval (pt V) (1 - (f j0) ^ (p - 1)) = 0 := by
+        simp [hfac, hj0]
+      rw [prod_eq_zero (mem_univ j0) hzero]
+      simp [hall]
+  have hiff := h V hVsub
+  have hQeval : eval (pt V) Q = if V = ∅ then 0 else 1 := by
+    by_cases hall : ∀ j, eval (pt V) (f j) = 0
+    · have hempty : V = ∅ := hiff.mp hall
+      rw [hempty] at hprodEval hall ⊢
+      simp only [Q, eval_sub, map_one, hprodEval, hall]
+      simp
+    · have hne : V ≠ ∅ := fun hempty => hall (hiff.mpr hempty)
+      simp only [Q, eval_sub, map_one, hprodEval]
+      rw [ite_eq_right hall]
+      simp [hne]
+  have hVempty : V = ∅ ↔ ¬ ∃ i, x i = true := liftedPoint_eq_empty_iff S x
+  rw [hQeval]
+  by_cases hex : ∃ i, x i = true
+  · have hne : V ≠ ∅ := by
+      simpa [hVempty] using hex
+    simp [hne, hex, bitVal]
+  · have hempty : V = ∅ := by
+      simpa [hVempty] using hex
+    simp [hempty, hex, bitVal]
 
 /-- If the only Boolean point of `S` at which every `f j` vanishes is the origin, then
 `|S| ≤ ∑ j, (p - 1) * (f j).totalDegree`. -/
@@ -119,93 +230,13 @@ private theorem card_le_of_commonBooleanZero {p : ℕ} [Fact p.Prime] {k : ℕ}
     total_degree
   have hdegR : (aeval g Q).totalDegree ≤ Q.totalDegree :=
     totalDegree_aeval_le hg Q
-  have hOR : ∀ x : {i // i ∈ S} → Bool,
-      eval (bitPoint x) (aeval g Q) =
-        bitVal (ZMod p) (decide (∃ i, x i = true)) := by
-    intro x
-    let V : Finset ι :=
-      (univ.filter fun s : {i // i ∈ S} => x s).map ⟨Subtype.val, Subtype.val_injective⟩
-    have hVsub : V ⊆ S := by
-      intro i hi
-      obtain ⟨s, _, rfl⟩ := mem_map.mp hi
-      exact s.property
-    have hmem {i : ι} (hi : i ∈ S) : i ∈ V ↔ x ⟨i, hi⟩ = true := by
-      constructor
-      · intro hiV
-        obtain ⟨s, hs, hsval⟩ := mem_map.mp hiV
-        have hs' : s ∈ univ.filter fun t : {i // i ∈ S} => x t := hs
-        simp only [mem_filter, mem_univ, true_and] at hs'
-        have : s = ⟨i, hi⟩ := Subtype.ext hsval
-        simpa [this] using hs'
-      · intro hx
-        refine mem_map.mpr ⟨⟨i, hi⟩, ?_, rfl⟩
-        simp [hx]
-    have hpt (i : ι) : eval (bitPoint x) (g i) = pt V i := by
-      by_cases hi : i ∈ S
-      · simp only [g, hi, dite_true, eval_X, bitPoint, pt, bitVal]
-        cases hxi : x ⟨i, hi⟩
-        · simp [hxi, hmem hi]
-        · simp [hxi, hmem hi]
-      · have hnot : i ∉ V := fun hiV => hi (hVsub hiV)
-        simp [g, hi, pt, bitVal, hnot]
-    rw [eval_aeval]
-    have harg : (fun i => eval (bitPoint x) (g i)) = pt V := by
-      funext i
-      exact hpt i
-    rw [harg]
-    have hfac (j : Fin k) :
-        eval (pt V) (1 - (f j) ^ (p - 1)) =
-          if eval (pt V) (f j) = 0 then (1 : ZMod p) else 0 := by
-      rw [eval_sub, map_one, eval_pow, pow_sub_one_eq_ite]
-      split_ifs with hz
-      · ring
-      · ring
-    have hprodEval :
-        eval (pt V) indicator = if ∀ j, eval (pt V) (f j) = 0 then 1 else 0 := by
-      simp only [indicator, map_prod]
-      by_cases hall : ∀ j, eval (pt V) (f j) = 0
-      · simp [hfac, hall]
-      · obtain ⟨j0, hj0⟩ := not_forall.mp hall
-        have hzero : eval (pt V) (1 - (f j0) ^ (p - 1)) = 0 := by
-          simp [hfac, hj0]
-        rw [prod_eq_zero (mem_univ j0) hzero]
-        simp [hall]
-    have hiff := h V hVsub
-    have hQeval : eval (pt V) Q = if V = ∅ then 0 else 1 := by
-      by_cases hall : ∀ j, eval (pt V) (f j) = 0
-      · have hempty : V = ∅ := hiff.mp hall
-        rw [hempty] at hprodEval hall ⊢
-        simp only [Q, eval_sub, map_one, hprodEval, hall]
-        simp
-      · have hne : V ≠ ∅ := fun hempty => hall (hiff.mpr hempty)
-        simp only [Q, eval_sub, map_one, hprodEval]
-        rw [ite_eq_right hall]
-        simp [hne]
-    have hVempty : V = ∅ ↔ ¬ ∃ i, x i = true := by
-      constructor
-      · intro hempty ⟨s, hs⟩
-        have : (s : ι) ∈ V := by
-          refine mem_map.mpr ⟨s, ?_, rfl⟩
-          simp [hs]
-        rw [hempty] at this
-        exact notMem_empty _ this
-      · intro hnone
-        ext i
-        constructor
-        · intro hi
-          obtain ⟨s, hs, rfl⟩ := mem_map.mp hi
-          simp only [mem_filter, mem_univ, true_and] at hs
-          exact (hnone ⟨s, hs⟩).elim
-        · simp
-    rw [hQeval]
-    by_cases hex : ∃ i, x i = true
-    · have hne : V ≠ ∅ := by
-        simpa [hVempty] using hex
-      simp [hne, hex, bitVal]
-    · have hempty : V = ∅ := by
-        simpa [hVempty] using hex
-      simp [hempty, hex, bitVal]
-  have hcard := card_le_totalDegree_of_eval_eq_or (p := aeval g Q) hOR
+  have hOR := eval_subcube_commonZero S f h
+  have hsame :
+      aeval g Q = aeval (fun i => if hi : i ∈ S then X ⟨i, hi⟩ else 0)
+        ((1 : MvPolynomial ι (ZMod p)) - ∏ j, (1 - (f j) ^ (p - 1))) := by
+    simp [g, Q, indicator]
+  have hcard := card_le_totalDegree_of_eval_eq_or (p := aeval g Q) (by
+    simpa [hsame] using hOR)
   have hcoe : Fintype.card {i // i ∈ S} = S.card := Fintype.card_coe S
   rw [hcoe] at hcard
   exact hcard.trans (hdegR.trans hQdeg)
@@ -328,6 +359,292 @@ private lemma crossLinear_union {R : Type*} [CommRing R] {A B S : Finset ι}
   unfold crossLinear
   simp_rw [sum_union h, map_add, add_mul, sum_add_distrib]
 
+/-- A cross pair cannot lie entirely in `A` or entirely in `T` when those sets are disjoint. -/
+private lemma crossSum_eq_zero_of_subset {R : Type*} [CommRing R] {A T : Finset ι}
+    (hAT : Disjoint A T) (s : ι →₀ ℕ) (a : R)
+    (hsub : s.support ⊆ A ∨ s.support ⊆ T) :
+    (∑ j ∈ T, ∑ i ∈ A,
+      if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) = 0 := by
+  refine sum_eq_zero fun j' hj' => sum_eq_zero fun i' hi' => ?_
+  by_cases hseq : s = Finsupp.single i' 1 + Finsupp.single j' 1
+  · have himem : i' ∈ s.support := by
+      rw [hseq]
+      exact single_add_mem_left i' j'
+    have hjmem : j' ∈ s.support := by
+      rw [hseq]
+      exact single_add_mem_right i' j'
+    rcases hsub with hA | hT
+    · exact (disjoint_left.mp hAT (hA hjmem) hj').elim
+    · exact (disjoint_left.mp hAT hi' (hT himem)).elim
+  · simp [hseq]
+
+/-- The monomial identity when the support lies in the switched-on block. -/
+private lemma monomial_diff_subset_first {R : Type*} [CommRing R] {A T : Finset ι}
+    (hAT : Disjoint A T) (s : ι →₀ ℕ) (a : R) (hAs : s.support ⊆ A) :
+    eval (pt (A ∪ T)) (monomial s a) =
+      eval (pt T) (monomial s a) +
+        (∑ j ∈ T, ∑ i ∈ A,
+          if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) +
+        (eval (pt A) (monomial s a) - eval (pt (∅ : Finset ι)) (monomial s a)) := by
+  classical
+  simp_rw [eval_monomial_pt]
+  have hcross := crossSum_eq_zero_of_subset hAT s a (Or.inl hAs)
+  by_cases hTs : s.support ⊆ T
+  · have hempty : s.support = ∅ := by
+      ext k
+      constructor
+      · intro hk
+        exact (disjoint_left.mp hAT (hAs hk) (hTs hk)).elim
+      · simp
+    simp [hcross, hempty, empty_subset]
+  · have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := by
+      intro hempty
+      exact hTs ((subset_empty.mp hempty) ▸ empty_subset _)
+    have hU : s.support ⊆ A ∪ T := hAs.trans subset_union_left
+    simp [hU, hAs, hTs, hn0, hcross]
+
+/-- The monomial identity when the support lies in the block that stays off. -/
+private lemma monomial_diff_subset_second {R : Type*} [CommRing R] {A T : Finset ι}
+    (hAT : Disjoint A T) (s : ι →₀ ℕ) (a : R)
+    (hAs : ¬ s.support ⊆ A) (hTs : s.support ⊆ T) :
+    eval (pt (A ∪ T)) (monomial s a) =
+      eval (pt T) (monomial s a) +
+        (∑ j ∈ T, ∑ i ∈ A,
+          if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) +
+        (eval (pt A) (monomial s a) - eval (pt (∅ : Finset ι)) (monomial s a)) := by
+  classical
+  simp_rw [eval_monomial_pt]
+  have hcross := crossSum_eq_zero_of_subset hAT s a (Or.inr hTs)
+  have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := by
+    intro hempty
+    exact hAs ((subset_empty.mp hempty) ▸ empty_subset _)
+  have hU : s.support ⊆ A ∪ T := hTs.trans subset_union_right
+  simp [hU, hAs, hTs, hn0, hcross]
+
+/-- The monomial identity when the support meets the complement of `A ∪ T`. -/
+private lemma monomial_diff_outside {R : Type*} [CommRing R] {A T : Finset ι}
+    (s : ι →₀ ℕ) (a : R) (hU : ¬ s.support ⊆ A ∪ T) :
+    eval (pt (A ∪ T)) (monomial s a) =
+      eval (pt T) (monomial s a) +
+        (∑ j ∈ T, ∑ i ∈ A,
+          if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) +
+        (eval (pt A) (monomial s a) - eval (pt (∅ : Finset ι)) (monomial s a)) := by
+  classical
+  simp_rw [eval_monomial_pt]
+  have hcross :
+      (∑ j ∈ T, ∑ i ∈ A,
+        if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) = 0 := by
+    refine sum_eq_zero fun j' hj' => sum_eq_zero fun i' hi' => ?_
+    by_cases hseq : s = Finsupp.single i' 1 + Finsupp.single j' 1
+    · have hsub : s.support ⊆ A ∪ T := by
+        rw [hseq]
+        intro k hk
+        have hk' : k ∈ ({i', j'} : Finset ι) := support_add_single_subset i' j' hk
+        simp only [mem_insert, mem_singleton] at hk'
+        rcases hk' with rfl | rfl
+        · exact mem_union_left _ hi'
+        · exact mem_union_right _ hj'
+      exact (hU hsub).elim
+    · simp [hseq]
+  have hnA : ¬ s.support ⊆ A := fun h => hU (h.trans subset_union_left)
+  have hnT : ¬ s.support ⊆ T := fun h => hU (h.trans subset_union_right)
+  have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := fun h => hU (h.trans (empty_subset _))
+  simp [hU, hnA, hnT, hn0, hcross]
+
+/-- A degree-at-most-2 monomial that meets both blocks has support of size exactly 2. -/
+private lemma support_card_eq_two_of_cross {A T : Finset ι} (s : ι →₀ ℕ)
+    (hs : s.sum (fun _ e => e) ≤ 2) (hU : s.support ⊆ A ∪ T)
+    (hAs : ¬ s.support ⊆ A) (hTs : ¬ s.support ⊆ T) : s.support.card = 2 := by
+  have hle : s.support.card ≤ 2 := (card_support_le_sum s).trans hs
+  have hpos : 0 < s.support.card := by
+    refine card_pos.mpr ?_
+    by_contra hempty
+    exact hAs ((not_nonempty_iff_eq_empty.mp hempty) ▸ empty_subset _)
+  have hnot1 : s.support.card ≠ 1 := by
+    intro h1
+    obtain ⟨i, hi⟩ := card_eq_one.mp h1
+    have hiU : i ∈ A ∪ T := by
+      have : i ∈ s.support := by simp [hi]
+      exact hU this
+    rcases mem_union.mp hiU with hia | hit
+    · exact hAs (by simp [hi, hia])
+    · exact hTs (by simp [hi, hit])
+  omega
+
+/-- Two distinct support elements of a card-2 monomial. -/
+private lemma exists_support_pair (s : ι →₀ ℕ) (hcard : s.support.card = 2) :
+    ∃ i j, i ≠ j ∧ i ∈ s.support ∧ j ∈ s.support ∧ s.support = {i, j} := by
+  have hpos : 0 < s.support.card := by omega
+  obtain ⟨i, hi⟩ := card_pos.mp hpos
+  obtain ⟨j, hj, hij⟩ := exists_mem_ne (by omega : 1 < s.support.card) i
+  refine ⟨i, j, Ne.symm hij, hi, hj, ?_⟩
+  ext k
+  constructor
+  · intro hk
+    by_cases hki : k = i
+    · simp [hki]
+    · by_cases hkj : k = j
+      · simp [hkj]
+      · have hcard3 : (insert k (insert i ({j} : Finset ι))).card = 3 := by
+          rw [card_insert_of_notMem (by simp [hki, hkj])]
+          rw [card_insert_of_notMem (by simp [Ne.symm hij])]
+          simp
+        have hsub3 : insert k (insert i ({j} : Finset ι)) ⊆ s.support := by
+          intro t ht
+          simp only [mem_insert, mem_singleton] at ht
+          rcases ht with rfl | rfl | rfl
+          · exact hk
+          · exact hi
+          · exact hj
+        have := card_le_card hsub3
+        rw [hcard3, hcard] at this
+        omega
+  · intro hk
+    simp only [mem_insert, mem_singleton] at hk
+    rcases hk with rfl | rfl
+    · exact hi
+    · exact hj
+
+/-- A card-2 monomial of total degree at most 2 is the product of two distinct variables. -/
+private lemma eq_single_sum_of_pair {i j : ι} (hij : i ≠ j) (s : ι →₀ ℕ)
+    (hsup : s.support = {i, j}) (hs : s.sum (fun _ e => e) ≤ 2) :
+    s = Finsupp.single i 1 + Finsupp.single j 1 := by
+  have hi : i ∈ s.support := by simp [hsup]
+  have hj : j ∈ s.support := by simp [hsup]
+  have hsum : s.sum (fun _ e => e) = s i + s j := by
+    rw [Finsupp.sum, hsup, sum_pair hij]
+  have hsi : s i = 1 := by
+    have hi1 : 1 ≤ s i := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi)
+    have hj1 : 1 ≤ s j := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hj)
+    omega
+  have hsj : s j = 1 := by
+    have hi1 : 1 ≤ s i := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi)
+    have hj1 : 1 ≤ s j := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hj)
+    omega
+  ext k
+  by_cases hki : k = i
+  · simp [hki, hsi, hij, Finsupp.add_apply]
+  · by_cases hkj : k = j
+    · simp [hkj, hsj, hij, Finsupp.add_apply]
+    · have hk0 : s k = 0 := by
+        have hk : k ∉ s.support := by simp [hsup, hki, hkj]
+        simpa [Finsupp.mem_support_iff] using hk
+      simp [hki, hkj, hk0, Finsupp.add_apply]
+
+omit [DecidableEq ι] in
+/-- Only one ordered pair from `A` and `T` can match a fixed cross monomial. -/
+private lemma cross_indices_unique {A T : Finset ι} {s : ι →₀ ℕ} {i0 j0 i' j' : ι}
+    (hi0 : i0 ∈ A) (hj0 : j0 ∈ T) (h0A : j0 ∉ A) (h0T : i0 ∉ T)
+    (hs0 : s = Finsupp.single i0 1 + Finsupp.single j0 1)
+    (hi' : i' ∈ A) (hj' : j' ∈ T)
+    (hseq : s = Finsupp.single i' 1 + Finsupp.single j' 1) : i' = i0 ∧ j' = j0 := by
+  classical
+  have hne0 : i0 ≠ j0 := by
+    intro h
+    apply h0T
+    simpa [h] using hj0
+  have hpair : (Finsupp.single i' 1 + Finsupp.single j' 1).support = {i0, j0} := by
+    rw [← hseq, hs0, support_pair hne0]
+  by_cases hij' : i' = j'
+  · have hcard1 : (Finsupp.single i' 1 + Finsupp.single j' 1).support.card = 1 := by
+      have hsum : (Finsupp.single j' (1 : ℕ) + Finsupp.single j' 1) = Finsupp.single j' 2 := by
+        ext t
+        by_cases ht : t = j'
+        · simp [ht, Finsupp.add_apply]
+        · simp [ht, Finsupp.add_apply]
+      rw [hij', hsum]
+      simp
+    have hcard2 : ({i0, j0} : Finset ι).card = 2 := by
+      simp [hne0]
+    rw [hpair] at hcard1
+    omega
+  · rw [support_pair hij'] at hpair
+    have hi'eq : i' = i0 := by
+      have : i' ∈ ({i0, j0} : Finset ι) := by simp [← hpair]
+      simp only [mem_insert, mem_singleton] at this
+      rcases this with rfl | rfl
+      · rfl
+      · exact (h0A (by simpa using hi')).elim
+    have hj'eq : j' = j0 := by
+      have : j' ∈ ({i0, j0} : Finset ι) := by simp [← hpair]
+      simp only [mem_insert, mem_singleton] at this
+      rcases this with rfl | rfl
+      · exact (h0T (by simpa using hj')).elim
+      · rfl
+    exact ⟨hi'eq, hj'eq⟩
+
+/-- The cross sum of one ordered pair is the monomial coefficient. -/
+private lemma crossSum_eq_of_pair {R : Type*} [CommRing R] {A T : Finset ι}
+    {s : ι →₀ ℕ} {a : R} {i0 j0 : ι} (hi0 : i0 ∈ A) (hj0 : j0 ∈ T)
+    (hs0 : s = Finsupp.single i0 1 + Finsupp.single j0 1)
+    (h0A : j0 ∉ A) (h0T : i0 ∉ T) :
+    (∑ j ∈ T, ∑ i ∈ A,
+      if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) = a := by
+  rw [sum_eq_single j0]
+  · rw [sum_eq_single i0]
+    · simp [hs0]
+    · intro i' hi' hne
+      by_cases hseq : s = Finsupp.single i' 1 + Finsupp.single j0 1
+      · exact (hne (cross_indices_unique hi0 hj0 h0A h0T hs0 hi' hj0 hseq).1).elim
+      · simp [hseq]
+    · intro h
+      exact (h hi0).elim
+  · intro j' hj' hne
+    refine sum_eq_zero fun i' hi' => ?_
+    by_cases hseq : s = Finsupp.single i' 1 + Finsupp.single j' 1
+    · exact (hne (cross_indices_unique hi0 hj0 h0A h0T hs0 hi' hj' hseq).2).elim
+    · simp [hseq]
+  · intro h
+    exact (h hj0).elim
+
+/-- The monomial identity for one cross pair, with `i` in `A` and `j` in `T` or the swap. -/
+private lemma monomial_diff_cross {R : Type*} [CommRing R] {A T : Finset ι}
+    (hAT : Disjoint A T) (s : ι →₀ ℕ) (a : R) (hs : s.sum (fun _ e => e) ≤ 2)
+    (hU : s.support ⊆ A ∪ T) (hAs : ¬ s.support ⊆ A) (hTs : ¬ s.support ⊆ T) :
+    eval (pt (A ∪ T)) (monomial s a) =
+      eval (pt T) (monomial s a) +
+        (∑ j ∈ T, ∑ i ∈ A,
+          if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) +
+        (eval (pt A) (monomial s a) - eval (pt (∅ : Finset ι)) (monomial s a)) := by
+  classical
+  simp_rw [eval_monomial_pt]
+  have hcard := support_card_eq_two_of_cross s hs hU hAs hTs
+  obtain ⟨i, j, hij, hi, hj, hsup⟩ := exists_support_pair s hcard
+  have hsEq := eq_single_sum_of_pair hij s hsup hs
+  have hiU : i ∈ A ∪ T := hU (by simp [hsup])
+  have hjU : j ∈ A ∪ T := hU (by simp [hsup])
+  have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := by
+    intro hempty
+    exact hAs ((subset_empty.mp hempty) ▸ empty_subset _)
+  by_cases hiA : i ∈ A
+  · have hjA : j ∉ A := by
+      intro hjA
+      exact hAs (by
+        intro k hk
+        simp only [hsup, mem_insert, mem_singleton] at hk
+        rcases hk with rfl | rfl
+        · exact hiA
+        · exact hjA)
+    have hjT : j ∈ T := (mem_union.mp hjU).resolve_left hjA
+    have hiT : i ∉ T := fun hit => (disjoint_left.mp hAT hiA hit).elim
+    have hcross := crossSum_eq_of_pair (a := a) hiA hjT hsEq hjA hiT
+    simp [hU, hAs, hTs, hn0, hcross]
+  · have hiT : i ∈ T := (mem_union.mp hiU).resolve_left hiA
+    have hjA : j ∈ A := by
+      by_contra hjnA
+      have hjTm : j ∈ T := (mem_union.mp hjU).resolve_left hjnA
+      exact hTs (by
+        intro k hk
+        simp only [hsup, mem_insert, mem_singleton] at hk
+        rcases hk with rfl | rfl
+        · exact hiT
+        · exact hjTm)
+    have hjT : j ∉ T := fun hjTm => (disjoint_left.mp hAT hjA hjTm).elim
+    have hsSwap : s = Finsupp.single j 1 + Finsupp.single i 1 := by
+      simpa [add_comm] using hsEq
+    have hcross := crossSum_eq_of_pair (a := a) hjA hiT hsSwap hiA hjT
+    simp [hU, hAs, hTs, hn0, hcross]
+
 /-- For degree at most 2, a monomial supported on `A ∪ T` is either supported on `A`,
 supported on `T`, or a single cross term `X i X j`. -/
 private lemma monomial_restriction_diff {R : Type*} [CommRing R] {A T : Finset ι}
@@ -338,228 +655,13 @@ private lemma monomial_restriction_diff {R : Type*} [CommRing R] {A T : Finset �
           if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) +
         (eval (pt A) (monomial s a) - eval (pt (∅ : Finset ι)) (monomial s a)) := by
   classical
-  simp_rw [eval_monomial_pt]
-  have hcross0 (hsub : s.support ⊆ A ∨ s.support ⊆ T) :
-      (∑ j ∈ T, ∑ i ∈ A,
-        if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) = 0 := by
-    refine sum_eq_zero fun j' hj' => sum_eq_zero fun i' hi' => ?_
-    by_cases hseq : s = Finsupp.single i' 1 + Finsupp.single j' 1
-    · have himem : i' ∈ s.support := by
-        rw [hseq]
-        exact single_add_mem_left i' j'
-      have hjmem : j' ∈ s.support := by
-        rw [hseq]
-        exact single_add_mem_right i' j'
-      rcases hsub with hA | hT
-      · exact (disjoint_left.mp hAT (hA hjmem) hj').elim
-      · exact (disjoint_left.mp hAT hi' (hT himem)).elim
-    · simp [hseq]
   by_cases hU : s.support ⊆ A ∪ T
   · by_cases hAs : s.support ⊆ A
-    · have hcross := hcross0 (Or.inl hAs)
-      by_cases hTs : s.support ⊆ T
-      · have hempty : s.support = ∅ := by
-          ext k
-          constructor
-          · intro hk
-            exact (disjoint_left.mp hAT (hAs hk) (hTs hk)).elim
-          · simp
-        simp [hcross, hempty, empty_subset]
-      · have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := by
-          intro hempty
-          exact hTs ((subset_empty.mp hempty) ▸ empty_subset _)
-        simp [hU, hAs, hTs, hn0, hcross]
+    · exact monomial_diff_subset_first hAT s a hAs
     · by_cases hTs : s.support ⊆ T
-      · have hcross := hcross0 (Or.inr hTs)
-        have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := by
-          intro hempty
-          exact hAs ((subset_empty.mp hempty) ▸ empty_subset _)
-        simp [hU, hAs, hTs, hn0, hcross]
-      · have hle : s.support.card ≤ 2 := (card_support_le_sum s).trans hs
-        have hpos : 0 < s.support.card := by
-          refine card_pos.mpr ?_
-          by_contra hempty
-          exact hAs ((not_nonempty_iff_eq_empty.mp hempty) ▸ empty_subset _)
-        have hnot1 : s.support.card ≠ 1 := by
-          intro h1
-          obtain ⟨i, hi⟩ := card_eq_one.mp h1
-          have hiU : i ∈ A ∪ T := by
-            have : i ∈ s.support := by simp [hi]
-            exact hU this
-          rcases mem_union.mp hiU with hia | hit
-          · exact hAs (by simp [hi, hia])
-          · exact hTs (by simp [hi, hit])
-        have hcard : s.support.card = 2 := by omega
-        obtain ⟨i, hi⟩ := card_pos.mp hpos
-        obtain ⟨j, hj, hij⟩ := exists_mem_ne (by omega : 1 < s.support.card) i
-        have hsup : s.support = {i, j} := by
-          ext k
-          constructor
-          · intro hk
-            by_cases hki : k = i
-            · simp [hki]
-            · by_cases hkj : k = j
-              · simp [hkj]
-              · have hcard3 : (insert k (insert i ({j} : Finset ι))).card = 3 := by
-                  rw [card_insert_of_notMem (by simp [hki, hkj])]
-                  rw [card_insert_of_notMem (by simp [Ne.symm hij])]
-                  simp
-                have hsub3 : insert k (insert i ({j} : Finset ι)) ⊆ s.support := by
-                  intro t ht
-                  simp only [mem_insert, mem_singleton] at ht
-                  rcases ht with rfl | rfl | rfl
-                  · exact hk
-                  · exact hi
-                  · exact hj
-                have := card_le_card hsub3
-                rw [hcard3, hcard] at this
-                omega
-          · intro hk
-            simp only [mem_insert, mem_singleton] at hk
-            rcases hk with rfl | rfl
-            · exact hi
-            · exact hj
-        have hsi : s i = 1 := by
-          have hsum : s.sum (fun _ e => e) = s i + s j := by
-            rw [Finsupp.sum, hsup, sum_pair (Ne.symm hij)]
-          have hi1 : 1 ≤ s i := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi)
-          have hj1 : 1 ≤ s j := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hj)
-          have hle' : s i + s j ≤ 2 := by
-            rw [← hsum]
-            exact hs
-          omega
-        have hsj : s j = 1 := by
-          have hsum : s.sum (fun _ e => e) = s i + s j := by
-            rw [Finsupp.sum, hsup, sum_pair (Ne.symm hij)]
-          have hi1 : 1 ≤ s i := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi)
-          have hj1 : 1 ≤ s j := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hj)
-          have hle' : s i + s j ≤ 2 := by
-            rw [← hsum]
-            exact hs
-          omega
-        have hsEq : s = Finsupp.single i 1 + Finsupp.single j 1 := by
-          ext k
-          by_cases hki : k = i
-          · simp [hki, hsi, Ne.symm hij, Finsupp.add_apply]
-          · by_cases hkj : k = j
-            · simp [hkj, hsj, Ne.symm hij, Finsupp.add_apply]
-            · have hk0 : s k = 0 := by
-                have hk : k ∉ s.support := by simp [hsup, hki, hkj]
-                simpa [Finsupp.mem_support_iff] using hk
-              simp [hki, hkj, hk0, Finsupp.add_apply]
-        have hiU : i ∈ A ∪ T := hU (by simp [hsup])
-        have hjU : j ∈ A ∪ T := hU (by simp [hsup])
-        have hsum_eq (i0 j0 : ι) (hi0 : i0 ∈ A) (hj0 : j0 ∈ T)
-            (hs0 : s = Finsupp.single i0 1 + Finsupp.single j0 1)
-            (h0A : j0 ∉ A) (h0T : i0 ∉ T) :
-            (∑ j' ∈ T, ∑ i' ∈ A,
-              if s = Finsupp.single i' 1 + Finsupp.single j' 1 then a else 0) = a := by
-          have honly {i' j' : ι} (hi' : i' ∈ A) (hj' : j' ∈ T)
-              (hseq : s = Finsupp.single i' 1 + Finsupp.single j' 1) :
-              i' = i0 ∧ j' = j0 := by
-            have hne0 : i0 ≠ j0 := by
-              intro h
-              apply h0T
-              simpa [h] using hj0
-            have hpair : (Finsupp.single i' 1 + Finsupp.single j' 1).support = {i0, j0} := by
-              rw [← hseq, hs0, support_pair hne0]
-            by_cases hij' : i' = j'
-            · have hcard1 : (Finsupp.single i' 1 + Finsupp.single j' 1).support.card = 1 := by
-                have hsum : (Finsupp.single j' (1 : ℕ) + Finsupp.single j' 1) =
-                    Finsupp.single j' 2 := by
-                  ext t
-                  by_cases ht : t = j'
-                  · simp [ht, Finsupp.add_apply]
-                  · simp [ht, Finsupp.add_apply]
-                rw [hij', hsum]
-                simp
-              have hcard2 : ({i0, j0} : Finset ι).card = 2 := by
-                simp [hne0]
-              rw [hpair] at hcard1
-              omega
-            · rw [support_pair hij'] at hpair
-              have hi'eq : i' = i0 := by
-                have : i' ∈ ({i0, j0} : Finset ι) := by simp [← hpair]
-                simp only [mem_insert, mem_singleton] at this
-                rcases this with rfl | rfl
-                · rfl
-                · exact (h0A hi').elim
-              have hj'eq : j' = j0 := by
-                have : j' ∈ ({i0, j0} : Finset ι) := by simp [← hpair]
-                simp only [mem_insert, mem_singleton] at this
-                rcases this with rfl | rfl
-                · exact (h0T hj').elim
-                · rfl
-              exact ⟨hi'eq, hj'eq⟩
-          rw [sum_eq_single j0]
-          · rw [sum_eq_single i0]
-            · simp [hs0]
-            · intro i' hi' hne
-              by_cases hseq : s = Finsupp.single i' 1 + Finsupp.single j0 1
-              · exact (hne (honly hi' hj0 hseq).1).elim
-              · simp [hseq]
-            · intro h
-              exact (h hi0).elim
-          · intro j' hj' hne
-            refine sum_eq_zero fun i' hi' => ?_
-            by_cases hseq : s = Finsupp.single i' 1 + Finsupp.single j' 1
-            · exact (hne (honly hi' hj' hseq).2).elim
-            · simp [hseq]
-          · intro h
-            exact (h hj0).elim
-        by_cases hiA : i ∈ A
-        · have hjA : j ∉ A := by
-            intro hjA
-            exact hAs (by
-              intro k hk
-              simp only [hsup, mem_insert, mem_singleton] at hk
-              rcases hk with rfl | rfl
-              · exact hiA
-              · exact hjA)
-          have hjT : j ∈ T := (mem_union.mp hjU).resolve_left hjA
-          have hiT : i ∉ T := fun hit => (disjoint_left.mp hAT hiA hit).elim
-          have hcross := hsum_eq i j hiA hjT hsEq hjA hiT
-          have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := by
-            intro hempty
-            exact hAs ((subset_empty.mp hempty) ▸ empty_subset _)
-          simp [hU, hAs, hTs, hn0, hcross]
-        · have hiT : i ∈ T := (mem_union.mp hiU).resolve_left hiA
-          have hjA : j ∈ A := by
-            by_contra hjnA
-            have hjTm : j ∈ T := (mem_union.mp hjU).resolve_left hjnA
-            exact hTs (by
-              intro k hk
-              simp only [hsup, mem_insert, mem_singleton] at hk
-              rcases hk with rfl | rfl
-              · exact hiT
-              · exact hjTm)
-          have hjT : j ∉ T := fun hjTm => (disjoint_left.mp hAT hjA hjTm).elim
-          have hsSwap : s = Finsupp.single j 1 + Finsupp.single i 1 := by
-            simpa [add_comm] using hsEq
-          have hcross := hsum_eq j i hjA hiT hsSwap hiA hjT
-          have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := by
-            intro hempty
-            exact hAs ((subset_empty.mp hempty) ▸ empty_subset _)
-          simp [hU, hAs, hTs, hn0, hcross]
-  · have hcross :
-        (∑ j ∈ T, ∑ i ∈ A,
-          if s = Finsupp.single i 1 + Finsupp.single j 1 then a else 0) = 0 := by
-      refine sum_eq_zero fun j' hj' => sum_eq_zero fun i' hi' => ?_
-      by_cases hseq : s = Finsupp.single i' 1 + Finsupp.single j' 1
-      · have hsub : s.support ⊆ A ∪ T := by
-          rw [hseq]
-          intro k hk
-          have hk' : k ∈ ({i', j'} : Finset ι) := support_add_single_subset i' j' hk
-          simp only [mem_insert, mem_singleton] at hk'
-          rcases hk' with rfl | rfl
-          · exact mem_union_left _ hi'
-          · exact mem_union_right _ hj'
-        exact (hU hsub).elim
-      · simp [hseq]
-    have hnA : ¬ s.support ⊆ A := fun h => hU (h.trans subset_union_left)
-    have hnT : ¬ s.support ⊆ T := fun h => hU (h.trans subset_union_right)
-    have hn0 : ¬ s.support ⊆ (∅ : Finset ι) := fun h => hU (h.trans (empty_subset _))
-    simp [hU, hnA, hnT, hn0, hcross]
+      · exact monomial_diff_subset_second hAT s a hAs hTs
+      · exact monomial_diff_cross hAT s a hs hU hAs hTs
+  · exact monomial_diff_outside s a hU
 
 /-- For degree at most 2, switching a block `A` on, with `T ⊆ S` disjoint from `A`,
 changes `P` by the cross-linear form, up to the constant `P(A) - P(∅)`. -/
@@ -912,6 +1014,12 @@ private lemma card_block (e : Fin 21 ↪ ι) {a b : ℕ} (hb : b ≤ 21) :
     simpa [hn21, hm21] using hnm
   exact Fin.ext_iff.mp (e.injective h')
 
+private lemma disjoint_Ico_le {a b c d : ℕ} (hbc : b ≤ c) :
+    Disjoint (Ico a b) (Ico c d) := by
+  refine disjoint_left.mpr fun n hn hm => ?_
+  simp only [mem_Ico] at hn hm
+  omega
+
 private lemma disjoint_block (e : Fin 21 ↪ ι) {a b c d : ℕ}
     (hb : b ≤ 21) (hd : d ≤ 21) (h : Disjoint (Ico a b) (Ico c d)) :
     Disjoint (block e a b) (block e c d) := by
@@ -1000,21 +1108,9 @@ private theorem no_oneSided_mod6_deg_two [Fintype ι]
   have hAc : A.card = 5 := card_block e (by omega)
   have hTc : T.card = 7 := card_block e (by omega)
   have hUc : U.card = 9 := card_block e (by omega)
-  have hAT : Disjoint A T :=
-    disjoint_block e (by omega) (by omega) (by
-      refine disjoint_left.mpr fun n hn hm => ?_
-      simp only [mem_Ico] at hn hm
-      omega)
-  have hAU : Disjoint A U :=
-    disjoint_block e (by omega) (by omega) (by
-      refine disjoint_left.mpr fun n hn hm => ?_
-      simp only [mem_Ico] at hn hm
-      omega)
-  have hTU : Disjoint T U :=
-    disjoint_block e (by omega) (by omega) (by
-      refine disjoint_left.mpr fun n hn hm => ?_
-      simp only [mem_Ico] at hn hm
-      omega)
+  have hAT : Disjoint A T := disjoint_block e (by omega) (by omega) (disjoint_Ico_le (by omega))
+  have hAU : Disjoint A U := disjoint_block e (by omega) (by omega) (disjoint_Ico_le (by omega))
+  have hTU : Disjoint T U := disjoint_block e (by omega) (by omega) (disjoint_Ico_le (by omega))
   have hcomp := weakOR_mod6_components P hOR
   let P2 := map (ZMod.castHom (show 2 ∣ 6 by decide) (ZMod 2)) P
   let P3 := map (ZMod.castHom (show 3 ∣ 6 by decide) (ZMod 3)) P
