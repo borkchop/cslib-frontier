@@ -15,7 +15,8 @@ public import CslibFrontier.Logics.Propositional.CNF.ModelCount
 `CNF.flipSign` complements the polarities selected by a sign vector. `s v = true` complements
 every literal of `v`, and `s v = false` leaves the polarity unchanged. This is the variable-wise
 form of the global polarity reversal `CNF.flip`. `CNF.vars_flipSign` records that the occurring
-variables are unchanged.
+variables are unchanged, and `CNF.eval_flipSign` evaluates the flipped formula by xoring the
+assignment with the sign vector.
 -/
 
 public section
@@ -32,5 +33,17 @@ variable {V : Type*}
 /-- A sign flip does not change which variables occur. -/
 @[simp] theorem vars_flipSign (s : V → Bool) (φ : CNF V) : (φ.flipSign s).vars = φ.vars := by
   simp only [flipSign, CNF.vars, ← List.map_flatten, List.map_map, Function.comp_def]
+
+/-- Evaluating a sign-flipped formula at `σ` evaluates the original at `σ` xored with `s`. -/
+@[simp] theorem eval_flipSign (s : V → Bool) (σ : V → Bool) (φ : CNF V) :
+    (φ.flipSign s).eval σ = φ.eval (fun v => σ v ^^ s v) := by
+  simp only [flipSign, CNF.eval, Clause.eval, List.all_map, List.any_map, Function.comp_def,
+    Literal.eval]
+  congr 1
+  ext c
+  congr 1
+  ext l
+  obtain ⟨v, b⟩ := l
+  cases hs : s v <;> cases b <;> cases hσ : σ v <;> simp [hs, hσ]
 
 end Cslib.Logic.PL.CNF
