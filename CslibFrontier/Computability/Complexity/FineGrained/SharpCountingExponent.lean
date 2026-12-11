@@ -10,7 +10,7 @@ module
 public import CslibFrontier.Computability.Complexity.FineGrained.CountingScale
 import CslibFrontier.Computability.Complexity.FineGrained.SparseBranchAsymptotics
 import CslibFrontier.Foundations.Data.Nat.Power
-import CslibFrontier.Tactic.RealLog
+import CslibFrontier.Tactic.NatLog
 import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-!
@@ -24,9 +24,10 @@ For `n ≥ 20` the two differ by a constant factor, which the `O_k` of that boun
 
 `div_mul_clog_le_sharpCountingExponent` is the arithmetic content of the sentence in the proof
 of Lemma D.2 (p. 56) that `s / √log s = O(n ν / √λ)` is `O(n log log n / √log n)`, for
-`s = n ν`, `λ = ⌈log₂ n⌉` and `ν = ⌈log₂ λ⌉`. This module does not construct a counter,
-and it
-does not claim the combined fixed-density and arbitrary-density algorithm of Theorem 1.1.
+`s = n ν`, `λ = ⌈log₂ n⌉` and `ν = ⌈log₂ λ⌉`. This module does not construct a counter.
+`ContractionCounting.exists_modelCounter` already gives the fixed-density half on `CNF.numVars`.
+What remains for Theorem 1.1 is the declared-variable linear-density lift and one machine
+that meets both halves.
 
 ## Main definitions
 
@@ -146,11 +147,8 @@ theorem one_le_sharpCountingExponent {n : ℕ} (hn : 20 ≤ n) : 1 ≤ sharpCoun
   have hden : 0 < Real.sqrt L := Real.sqrt_pos.mpr hL0
   have hsqrt : Real.sqrt L ≤ L := (Real.sqrt_le_left hL0.le).mpr (by nlinarith [hL1])
   have h2n : n + 16 ≤ 2 ^ n := by
-    refine Nat.le_induction (by norm_num : 20 + 16 ≤ 2 ^ 20) (fun k _ ih => ?_) n hn
-    calc
-      k + 1 + 16 = (k + 16) + 1 := by omega
-      _ ≤ 2 ^ k + 2 ^ k := by omega
-      _ = 2 ^ (k + 1) := by ring
+    have hmul : 2 * n ≤ 2 ^ n := (Nat.two_mul_lt_two_pow (by omega : 3 ≤ n)).le
+    exact (by omega : n + 16 ≤ 2 * n).trans hmul
   have hexp : ((2 ^ n : ℕ) : ℝ) ≤ Real.exp n := by
     have h2 : (2 : ℝ) ≤ Real.exp 1 := by linarith [Real.exp_one_gt_d9]
     calc
@@ -180,7 +178,8 @@ private theorem half_le_sq_sqrt {m : ℕ} (hm : 2 ≤ Nat.sqrt m) :
   rw [div_le_iff₀ (by norm_num : (0 : ℝ) < 2)]
   exact_mod_cast htwo
 
-private theorem div_mul_clog_le_of_lt_sixteen {n : ℕ} (hn : 20 ≤ n) (hn16 : n < 16384) :
+/-- For `20 ≤ n < 2 ^ 14`, `n ⌈log₂ ⌈log₂ n⌉⌉ / √⌊log₂ n⌋ ≤ 16 · sharpCountingExponent n`. -/
+theorem div_mul_clog_le_below_two_pow_fourteen {n : ℕ} (hn : 20 ≤ n) (hn16 : n < 16384) :
     ((n * Nat.clog 2 (Nat.clog 2 n) : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n)) ≤
       16 * sharpCountingExponent n := by
   have hnu : Nat.clog 2 (Nat.clog 2 n) ≤ 4 := by
@@ -198,7 +197,6 @@ private theorem div_mul_clog_le_of_lt_sixteen {n : ℕ} (hn : 20 ≤ n) (hn16 : 
   have hleft : ((n * Nat.clog 2 (Nat.clog 2 n) : ℕ) : ℝ) / (s : ℝ) ≤ 2 * (n : ℝ) := by
     rw [div_le_iff₀ (by exact_mod_cast (show 0 < s by omega))]
     exact_mod_cast hnum
-  have hx20 : (0 : ℝ) ≤ n := Nat.cast_nonneg _
   set X : ℝ := Real.log ((n : ℝ) + 16)
   have hX : X ≤ 16 := by
     have hbound : (n : ℝ) + 16 ≤ (2 ^ 15 : ℕ) := by
@@ -225,7 +223,8 @@ private theorem div_mul_clog_le_of_lt_sixteen {n : ℕ} (hn : 20 ≤ n) (hn16 : 
     exact (le_div_iff₀ hden).mpr (by simpa [mul_assoc, mul_left_comm, mul_comm] using hmul)
   exact hleft.trans <| by simpa [sharpCountingExponent, X] using hpaper
 
-private theorem div_mul_clog_le_of_sixteen_le {n : ℕ} (hn : 16384 ≤ n) :
+/-- For `n ≥ 2 ^ 14`, `n ⌈log₂ ⌈log₂ n⌉⌉ / √⌊log₂ n⌋ ≤ 16 · sharpCountingExponent n`. -/
+theorem div_mul_clog_le_of_two_pow_fourteen_le {n : ℕ} (hn : 16384 ≤ n) :
     ((n * Nat.clog 2 (Nat.clog 2 n) : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n)) ≤
       16 * sharpCountingExponent n := by
   obtain ⟨_, _, hXlam, hnu⟩ := ReplacementParams.log_add_sixteen_bounds hn
@@ -238,7 +237,6 @@ private theorem div_mul_clog_le_of_sixteen_le {n : ℕ} (hn : 16384 ≤ n) :
     have hlog : 14 ≤ Nat.log 2 n := Nat.le_log_of_pow_le one_lt_two (by omega : 2 ^ 14 ≤ n)
     exact Nat.le_sqrt.mpr (by omega)
   have hhalf := half_le_sq_sqrt hs2
-  have hlogle : Nat.log 2 n ≤ lam := Nat.log_le_clog 2 n
   have hlam : lam ≤ Nat.log 2 n + 1 := by
     exact Nat.clog_le_of_le_pow (Nat.lt_pow_succ_log_self (b := 2) one_lt_two n).le
   have hX : X ≤ 8 * (Nat.log 2 n : ℝ) := by
@@ -283,8 +281,8 @@ theorem div_mul_clog_le_sharpCountingExponent {n : ℕ} (hn : 20 ≤ n) :
     ((n * Nat.clog 2 (Nat.clog 2 n) : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n)) ≤
       16 * sharpCountingExponent n := by
   rcases lt_or_ge n 16384 with hlt | hge
-  · exact div_mul_clog_le_of_lt_sixteen hn hlt
-  · exact div_mul_clog_le_of_sixteen_le hge
+  · exact div_mul_clog_le_below_two_pow_fourteen hn hlt
+  · exact div_mul_clog_le_of_two_pow_fourteen_le hge
 
 /-- A fixed power of `⌈log₂ (n + 2)⌉` is `O(sharpCountingExponent n + 1)`. -/
 theorem exists_clogPow_le_sharpCountingExponent (D : ℕ) :
@@ -303,28 +301,9 @@ theorem exists_clogPow_le_sharpCountingExponent (D : ℕ) :
   by_cases hbig : 2 ^ M ≤ n ∧ 20 ≤ n
   · obtain ⟨hpowN, h20⟩ := hbig
     set lam := Nat.clog 2 n
-    have hlam : M ≤ lam := by
-      by_contra hlt
-      have hnle : n ≤ 2 ^ (M - 1) := (Nat.clog_le_iff_le_pow one_lt_two).mp
-        (Nat.le_pred_of_lt (Nat.lt_of_not_ge hlt))
-      exact absurd hpowN (not_le.mpr (Nat.lt_of_le_of_lt hnle
-        (Nat.pow_lt_pow_right one_lt_two (Nat.sub_lt (by omega : 0 < M) (by decide)))))
-    have hpred : 2 ^ (lam - 1) < n := by
-      refine not_le.mp ?_
-      intro hle
-      have hclog : Nat.clog 2 n ≤ lam - 1 := Nat.clog_le_of_le_pow hle
-      have hpos : 0 < lam := Nat.lt_of_lt_of_le (by decide : 0 < 4) (hM4.trans hlam)
-      exact Nat.lt_irrefl lam (Nat.lt_of_le_of_lt hclog (Nat.sub_lt hpos (by decide)))
-    have hclog : Nat.clog 2 (n + 2) ≤ lam + 1 := by
-      have hle : n + 2 ≤ 2 ^ (lam + 1) := by
-        have hnle : n ≤ 2 ^ lam := Nat.le_pow_clog one_lt_two n
-        have h2 : 2 ≤ 2 ^ lam := by
-          simpa [pow_one] using Nat.pow_le_pow_right (by decide : 0 < 2)
-            (le_trans (by decide : 1 ≤ 4) (hM4.trans hlam))
-        calc
-          n + 2 ≤ 2 ^ lam + 2 ^ lam := Nat.add_le_add hnle h2
-          _ = 2 ^ (lam + 1) := by rw [← two_mul, ← pow_succ']
-      exact Nat.clog_le_of_le_pow hle
+    have hlam : M ≤ lam := by nat_log
+    have hpred : 2 ^ (lam - 1) < n := by nat_log
+    have hclog : Nat.clog 2 (n + 2) ≤ lam + 1 := by nat_log
     have hpow : (lam + 1) ^ (D + 1) ≤ 2 ^ (lam + 1) :=
       Nat.pow_le_two_pow (by omega : 1 ≤ D + 1) (by omega : 4 * (D + 1) ^ 2 ≤ lam + 1)
     have hs : 0 < Nat.sqrt (Nat.log 2 n) := by
