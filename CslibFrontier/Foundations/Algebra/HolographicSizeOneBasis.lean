@@ -134,14 +134,6 @@ private lemma orRecognizerClear_swap12 (B : Matrix (Fin 2) (Fin 2) F) (i j k : F
   simp only [orRecognizerClear]
   ring
 
-private lemma orClear_010 {B : Matrix (Fin 2) (Fin 2) F} :
-    orRecognizerClear B 0 1 0 = orRecognizerClear B 0 0 1 :=
-  (orRecognizerClear_swap12 B 0 0 1).symm
-
-private lemma orClear_100 {B : Matrix (Fin 2) (Fin 2) F} :
-    orRecognizerClear B 1 0 0 = orRecognizerClear B 0 0 1 := by
-  rw [orRecognizerClear_swap01 B 1 0 0, orClear_010]
-
 private lemma orClear_000 {B : Matrix (Fin 2) (Fin 2) F} :
     orRecognizerClear B 0 0 0 = (B 1 1 - B 1 0) ^ 3 - B 1 1 ^ 3 := by
   simp [orRecognizerClear, Matrix.adjugate_fin_two, Matrix.transpose_apply]
