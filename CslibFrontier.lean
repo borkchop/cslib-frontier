@@ -9838,6 +9838,7 @@ public import CslibFrontier.Foundations.Computability.RecursiveInCode
 public import CslibFrontier.MachineLearning.PACLearning.ListDSVandermonde.OrientationAndLearner
 public import CslibFrontier.Logics.Propositional.ClauseSet.Satisfiable
 public import CslibFrontier.Algorithms.WordRAM.Auction.BidStep
+public import CslibFrontier.Foundations.Data.Finsupp.SumLeTwo
 public import CslibFrontier.Crypto.Primitives.PRF.RandomOracleModel
 public import CslibFrontier.Algorithms.Lean.Scheduling.Brent
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Counting.Acceptance

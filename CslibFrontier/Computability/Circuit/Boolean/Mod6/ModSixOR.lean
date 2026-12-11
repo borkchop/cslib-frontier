@@ -14,6 +14,7 @@ public import Mathlib.Data.ZMod.Basic
 
 import CslibFrontier.Foundations.BooleanAnalysis.OrDegree
 import CslibFrontier.Foundations.Data.BitString.Support.Equiv
+import CslibFrontier.Foundations.Data.Finsupp.SumLeTwo
 import CslibFrontier.Foundations.Data.MvPolynomial.Degrees
 import CslibFrontier.Foundations.Data.MvPolynomial.Shift
 import CslibFrontier.Foundations.Data.MvPolynomial.Substitution
@@ -261,64 +262,6 @@ private lemma polarize_finsetSum {R : Type*} [CommRing R] (a : ι → R)
   | @insert m s hm ih => rw [sum_insert hm, sum_insert hm, polarize_add, ih]
 
 omit [DecidableEq ι] in
-private lemma eq_single_of_support {n : ℕ} (s : ι →₀ ℕ) {i : ι}
-    (hsup : s.support = {i}) (hn : s i = n) : s = Finsupp.single i n := by
-  classical
-  ext k
-  by_cases hk : k = i
-  · simp [hk, hn]
-  · have hk0 : s k = 0 := by
-      have : k ∉ s.support := by simp [hsup, hk]
-      simpa [Finsupp.mem_support_iff] using this
-    simp [hk, hk0]
-
-omit [DecidableEq ι] in
-private lemma support_card_le_sum (s : ι →₀ ℕ) : s.support.card ≤ s.sum fun _ e => e := by
-  rw [card_eq_sum_ones, Finsupp.sum]
-  refine sum_le_sum fun i hi => ?_
-  exact Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi)
-
-omit [DecidableEq ι] in
-/-- A monomial of weighted degree at most 2 is constant, linear, or a sum of two linears.
-A square is the sum of a linear with itself: `single i 2 = single i 1 + single i 1`. -/
-private lemma monomial_shape (s : ι →₀ ℕ) (hs : s.sum (fun _ e => e) ≤ 2) :
-    s = 0 ∨ (∃ i, s = Finsupp.single i 1) ∨
-      (∃ i j, s = Finsupp.single i 1 + Finsupp.single j 1) := by
-  classical
-  have hle : s.support.card ≤ 2 := (support_card_le_sum s).trans hs
-  interval_cases hsc : s.support.card
-  · exact Or.inl (Finsupp.support_eq_empty.mp (card_eq_zero.mp hsc))
-  · obtain ⟨i, hi⟩ := card_eq_one.mp hsc
-    have hsum : s.sum (fun _ e => e) = s i := by rw [Finsupp.sum, hi, sum_singleton]
-    have hpos : 1 ≤ s i := Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp (by simp [hi]))
-    rw [hsum] at hs
-    have hsi : s i = 1 ∨ s i = 2 := by omega
-    rcases hsi with hsi | hsi
-    · exact Or.inr (Or.inl ⟨i, eq_single_of_support s hi hsi⟩)
-    · refine Or.inr (Or.inr ⟨i, i, ?_⟩)
-      rw [eq_single_of_support s hi hsi, show (2 : ℕ) = 1 + 1 by rfl, Finsupp.single_add]
-  · obtain ⟨i, j, hij, hsup⟩ := card_eq_two.mp hsc
-    have hi1 : 1 ≤ s i := Nat.one_le_iff_ne_zero.mpr (by
-      have : i ∈ s.support := by simp [hsup]
-      simpa [Finsupp.mem_support_iff] using this)
-    have hj1 : 1 ≤ s j := Nat.one_le_iff_ne_zero.mpr (by
-      have : j ∈ s.support := by simp [hsup]
-      simpa [Finsupp.mem_support_iff] using this)
-    have hsum : s.sum (fun _ e => e) = s i + s j := by rw [Finsupp.sum, hsup, sum_pair hij]
-    have hsi : s i = 1 := by omega
-    have hsj : s j = 1 := by omega
-    refine Or.inr (Or.inr ⟨i, j, ?_⟩)
-    ext k
-    by_cases hki : k = i
-    · simp [hki, hsi, hij]
-    · by_cases hkj : k = j
-      · simp [hkj, hsj, hij, Finsupp.add_apply]
-      · have hk0 : s k = 0 := by
-          have : k ∉ s.support := by simp [hsup, hki, hkj]
-          simpa [Finsupp.mem_support_iff] using this
-        simp [hki, hkj, hk0, Finsupp.add_apply]
-
-omit [DecidableEq ι] in
 private lemma polarize_const {R : Type*} [CommRing R] (a : ι → R) (c : R) :
     polarize a (C c) = 0 := by
   simp [polarize, shift]
@@ -353,7 +296,7 @@ omit [DecidableEq ι] in
 private lemma totalDegree_polarize_monomial {R : Type*} [CommRing R] (a : ι → R)
     (s : ι →₀ ℕ) (c : R) (hs : s.sum (fun _ e => e) ≤ 2) :
     (polarize a (monomial s c)).totalDegree ≤ 1 := by
-  rcases monomial_shape s hs with hs0 | hs1 | hsPair
+  rcases Finsupp.eq_zero_or_single_or_add_single_of_sum_le_two hs with hs0 | hs1 | hsPair
   · simp [hs0, polarize_const, totalDegree_zero]
   · obtain ⟨i, rfl⟩ := hs1
     simp [← C_mul_X_eq_monomial, polarize_X, totalDegree_zero]
@@ -366,7 +309,7 @@ private lemma polarize_monomial_add {R : Type*} [CommRing R] (a b : ι → R)
     (s : ι →₀ ℕ) (c : R) (hs : s.sum (fun _ e => e) ≤ 2) :
     polarize (fun i => a i + b i) (monomial s c) =
       polarize a (monomial s c) + polarize b (monomial s c) := by
-  rcases monomial_shape s hs with hs0 | hs1 | hsPair
+  rcases Finsupp.eq_zero_or_single_or_add_single_of_sum_le_two hs with hs0 | hs1 | hsPair
   · simp [hs0, polarize_const]
   · obtain ⟨i, rfl⟩ := hs1
     simp [← C_mul_X_eq_monomial, polarize_X]
