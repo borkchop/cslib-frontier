@@ -57,10 +57,12 @@ by sixteen as `interpolationScale`. -/
 noncomputable def sharpCountingExponent (n : ℕ) : ℝ :=
   (n : ℝ) * Real.log (Real.log ((n : ℝ) + 16)) / Real.sqrt (Real.log ((n : ℝ) + 16))
 
+/-- The shifted exponent is zero at zero. -/
 @[simp]
 theorem sharpCountingExponent_zero : sharpCountingExponent 0 = 0 := by
   simp [sharpCountingExponent]
 
+/-- The shifted exponent is nonnegative. -/
 theorem sharpCountingExponent_nonneg (n : ℕ) : 0 ≤ sharpCountingExponent n := by
   unfold sharpCountingExponent
   exact div_nonneg (mul_nonneg (Nat.cast_nonneg _) (log_log_add_sixteen_pos n).le)

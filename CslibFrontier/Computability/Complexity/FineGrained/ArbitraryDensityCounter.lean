@@ -10,7 +10,6 @@ module
 public import CslibFrontier.Computability.Complexity.FineGrained.SharpCountingExponent
 public import CslibFrontier.Computability.Complexity.Problems.SAT
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO
-public import CslibFrontier.Logics.Propositional.CNF.ModelCount
 public import CslibFrontier.Logics.Propositional.CNF.ModelCount.Declared
 import CslibFrontier.Computability.Complexity.FineGrained.CountingSparsificationUniform
 import CslibFrontier.Computability.PolyTime.CNF.SparseCNFLeafCounter
@@ -605,7 +604,7 @@ Exact below `n₀` and on clause lists of length at most `⌈log₂ (n + 2)⌉ ^
 Time is a polynomial in the encoding length times `2 ^ (C · (sharpCountingExponent n + 1))`. -/
 private theorem exists_sharpLeafMachine (k : ℕ) (hk : 2 ≤ k) (n₀ : ℕ) :
     ∃ (g : ℕ × CNF ℕ → ℕ) (T S : ℕ × CNF ℕ → ℕ) (C e a b : ℕ),
-      ComputableInO g ((encProd encUnary encCNF)) encNat T S ∧
+      ComputableInO g (encProd encUnary encCNF) encNat T S ∧
       (∀ n ψ, (∀ c ∈ ψ, c.length ≤ k) → ψ.vars.toFinset ⊆ Finset.range n →
         (n < n₀ ∨ ψ.length ≤ Nat.clog 2 (n + 2) ^ k * n) →
           g (n, ψ) = CNF.modelCount ψ) ∧
