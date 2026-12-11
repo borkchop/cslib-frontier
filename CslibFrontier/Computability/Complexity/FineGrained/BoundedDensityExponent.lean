@@ -54,6 +54,7 @@ namespace Cslib.Complexity.SubexponentialSAT
 
 /-- The bounded-density exponent of Theorem 1.1, with the natural logarithm and the same shift
 by sixteen as `sharpCountingExponent`. -/
+@[expose]
 noncomputable def boundedDensityExponent (n : ℕ) : ℝ :=
   (n : ℝ) / Real.sqrt (Real.log ((n : ℝ) + 16))
 
