@@ -1,7 +1,7 @@
 /-
-Copyright (c) 2026 Samuel Schlesinger, Dan Borkhus. All rights reserved.
+Copyright (c) 2026 Samuel Schlesinger, Daniel M. Borkhus. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Samuel Schlesinger, Dan Borkhus
+Authors: Samuel Schlesinger, Daniel M. Borkhus
 -/
 
 module
