@@ -179,7 +179,7 @@ private theorem half_le_sq_sqrt {m : ℕ} (hm : 2 ≤ Nat.sqrt m) :
   exact_mod_cast htwo
 
 /-- For `20 ≤ n < 2 ^ 14`, `n ⌈log₂ ⌈log₂ n⌉⌉ / √⌊log₂ n⌋ ≤ 16 · sharpCountingExponent n`. -/
-theorem div_mul_clog_le_below_two_pow_fourteen {n : ℕ} (hn : 20 ≤ n) (hn16 : n < 16384) :
+private theorem div_mul_clog_le_below_two_pow_fourteen {n : ℕ} (hn : 20 ≤ n) (hn16 : n < 16384) :
     ((n * Nat.clog 2 (Nat.clog 2 n) : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n)) ≤
       16 * sharpCountingExponent n := by
   have hnu : Nat.clog 2 (Nat.clog 2 n) ≤ 4 := by
@@ -224,7 +224,7 @@ theorem div_mul_clog_le_below_two_pow_fourteen {n : ℕ} (hn : 20 ≤ n) (hn16 :
   exact hleft.trans <| by simpa [sharpCountingExponent, X] using hpaper
 
 /-- For `n ≥ 2 ^ 14`, `n ⌈log₂ ⌈log₂ n⌉⌉ / √⌊log₂ n⌋ ≤ 16 · sharpCountingExponent n`. -/
-theorem div_mul_clog_le_of_two_pow_fourteen_le {n : ℕ} (hn : 16384 ≤ n) :
+private theorem div_mul_clog_le_of_two_pow_fourteen_le {n : ℕ} (hn : 16384 ≤ n) :
     ((n * Nat.clog 2 (Nat.clog 2 n) : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n)) ≤
       16 * sharpCountingExponent n := by
   obtain ⟨_, _, hXlam, hnu⟩ := ReplacementParams.log_add_sixteen_bounds hn
@@ -312,23 +312,18 @@ theorem exists_clogPow_le_sharpCountingExponent (D : ℕ) :
     have hsle : Nat.sqrt (Nat.log 2 n) ≤ lam + 1 := by
       exact (Nat.sqrt_le_self _).trans ((Nat.log_le_clog 2 n).trans (Nat.le_succ _))
     have hmul : (lam + 1) ^ D * Nat.sqrt (Nat.log 2 n) ≤ 4 * n * Nat.clog 2 lam := by
-      calc
-        (lam + 1) ^ D * Nat.sqrt (Nat.log 2 n) ≤ (lam + 1) ^ (D + 1) := by
-          rw [pow_succ]
-          exact Nat.mul_le_mul_left _ hsle
+      have h1 : 1 ≤ lam := le_trans (by decide : 1 ≤ 4) (hM4.trans hlam)
+      have hsplit : 2 ^ (lam + 1) = 4 * 2 ^ (lam - 1) := by
+        have : lam + 1 = (lam - 1) + 2 := by omega
+        rw [this, pow_add, pow_two]
+        ring
+      calc (lam + 1) ^ D * Nat.sqrt (Nat.log 2 n) ≤ (lam + 1) ^ (D + 1) := by
+            rw [pow_succ]; exact Nat.mul_le_mul_left _ hsle
         _ ≤ 2 ^ (lam + 1) := hpow
-        _ = 4 * 2 ^ (lam - 1) := by
-            have h1 : 1 ≤ lam := le_trans (by decide : 1 ≤ 4) (hM4.trans hlam)
-            rw [show lam + 1 = (lam - 1) + 2 by
-              calc
-                lam + 1 = (lam - 1) + 1 + 1 := by rw [Nat.sub_add_cancel h1]
-                _ = (lam - 1) + 2 := by ring,
-              pow_add, pow_two, Nat.mul_comm]
-            norm_num
-        _ ≤ 4 * n := Nat.mul_le_mul_left _ hpred.le
-        _ ≤ 4 * n * Nat.clog 2 lam :=
-            Nat.le_mul_of_pos_right _ (Nat.succ_le_of_lt (Nat.clog_pos one_lt_two
-              (le_trans (by decide : 2 ≤ 4) (hM4.trans hlam))))
+        _ = 4 * 2 ^ (lam - 1) := hsplit
+        _ ≤ 4 * n * Nat.clog 2 lam := (Nat.mul_le_mul_left _ hpred.le).trans
+            (Nat.le_mul_of_pos_right _ (Nat.succ_le_of_lt (Nat.clog_pos one_lt_two
+              (le_trans (by decide : 2 ≤ 4) (hM4.trans hlam)))))
     have hdiv : ((lam + 1 : ℕ) : ℝ) ^ D ≤
         4 * (((n * Nat.clog 2 lam : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n))) := by
       have hspos : (0 : ℝ) < Nat.sqrt (Nat.log 2 n) := by exact_mod_cast hs
@@ -337,15 +332,12 @@ theorem exists_clogPow_le_sharpCountingExponent (D : ℕ) :
         le_div_iff₀ hspos]
       exact_mod_cast (by simpa [Nat.mul_assoc] using hmul)
     have hsize := div_mul_clog_le_sharpCountingExponent h20
-    calc
-      ((Nat.clog 2 (n + 2) : ℕ) : ℝ) ^ D ≤ ((lam + 1 : ℕ) : ℝ) ^ D := by
+    calc ((Nat.clog 2 (n + 2) : ℕ) : ℝ) ^ D ≤ ((lam + 1 : ℕ) : ℝ) ^ D := by
           exact_mod_cast Nat.pow_le_pow_left hclog D
-      _ ≤ 4 * (((n * Nat.clog 2 lam : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 n))) := hdiv
       _ ≤ 4 * (16 * sharpCountingExponent n) :=
-          mul_le_mul_of_nonneg_left hsize (by norm_num)
+          hdiv.trans (mul_le_mul_of_nonneg_left hsize (by norm_num))
       _ ≤ 64 * (sharpCountingExponent n + 1) := by nlinarith [sharpCountingExponent_nonneg n]
-      _ ≤ max (64 : ℝ) (Cnat : ℝ) * (sharpCountingExponent n + 1) :=
-          mul_le_mul_of_nonneg_right h64 (by linarith [hone])
+      _ ≤ max (64 : ℝ) (Cnat : ℝ) * (sharpCountingExponent n + 1) := by gcongr
   · have hclog : Nat.clog 2 (n + 2) ≤ M + 3 := by
       have hle : n + 2 ≤ 2 ^ (M + 2) := by
         rcases lt_or_ge n (2 ^ M) with hlt | hge
