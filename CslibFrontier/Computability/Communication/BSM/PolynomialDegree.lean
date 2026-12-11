@@ -13,6 +13,7 @@ public import Mathlib.Algebra.MvPolynomial.Basic
 public import Mathlib.Algebra.MvPolynomial.Degrees
 public import Mathlib.Analysis.Asymptotics.Defs
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
+import CslibFrontier.Computability.Communication.MonomialCut
 import CslibFrontier.Foundations.Analysis.Asymptotics.GrowthDominance
 import CslibFrontier.Foundations.Data.BitString.Sign.BigOperators
 import CslibFrontier.Tactic.LinarithCast
@@ -24,7 +25,6 @@ import Mathlib.Algebra.MvPolynomial.Eval
 import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
-import CslibFrontier.Computability.Communication.MonomialCut
 import Mathlib.Data.Fintype.Powerset
 import Mathlib.Data.Nat.Log
 import Mathlib.LinearAlgebra.Matrix.Rank
@@ -393,25 +393,18 @@ theorem two_pow_le_of_polyBSMProtocol_equality {n m d : ℕ}
         _ ≤ ∑ a ∈ μ.support, μ a := by
             refine Finset.sum_le_sum fun a ha => ?_
             exact Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp ha)
-    have hsub : μ.support.map ⟨Sum.inl, Sum.inl_injective⟩ ⊆ mon.support := by
-      intro z hz
-      obtain ⟨a, ha, rfl⟩ := Finset.mem_map.mp hz
-      rw [Finsupp.mem_support_iff] at ha ⊢
-      simpa [μ, Finsupp.comapDomain_apply] using ha
     have hsum : ∑ a ∈ μ.support, μ a ≤ mon.sum fun _ k => k := by
-      rw [Finsupp.sum]
-      have hmap : ∑ a ∈ μ.support, μ a =
-          ∑ z ∈ μ.support.map ⟨Sum.inl, Sum.inl_injective⟩, mon z := by
-        rw [Finset.sum_map]
-        refine Finset.sum_congr rfl fun a _ => ?_
-        simp [μ, Finsupp.comapDomain_apply]
-      rw [hmap]
-      exact Finset.sum_le_sum_of_subset_of_nonneg hsub fun _ _ _ => Nat.zero_le _
+      rw [Finsupp.sum_fintype _ _ (fun _ => rfl), Fintype.sum_sum_type]
+      calc ∑ a ∈ μ.support, μ a
+          ≤ ∑ a : Fin m, μ a := Finset.sum_le_univ_sum_of_nonneg fun _ => Nat.zero_le _
+        _ = ∑ a : Fin m, mon (Sum.inl a) := by simp [μ, Finsupp.comapDomain_apply]
+        _ ≤ ∑ a : Fin m, mon (Sum.inl a) + ∑ b : Fin m, mon (Sum.inr b) := Nat.le_add_right _ _
     exact hpos.trans (hsum.trans ((MvPolynomial.le_totalDegree hmon).trans P.deg_le))
   let supports := P.carol.support.image fun mon =>
     (mon.comapDomain Sum.inl Sum.inl_injective.injOn).support
   have hrank_le : M.rank ≤ supports.card := by
-    have h := rank_bitVal_eval_le_ncard_aliceSupport P.carol P.alice P.bob
+    have h := rank_bitVal_eval_le_ncard_support_comapDomain_inl P.carol P.alice
+      (fun b j => bitVal F (P.bob b j))
     rw [← Finset.coe_image, Set.ncard_coe_finset] at h
     simpa [M, supports] using h
   have hcount : supports.card ≤ (m + 1) ^ d := by

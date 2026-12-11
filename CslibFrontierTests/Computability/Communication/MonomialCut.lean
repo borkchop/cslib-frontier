@@ -7,32 +7,26 @@ Authors: Dan Borkhus
 module
 -- upstream: local-only (tests)
 
-import CslibFrontier.Computability.Communication.MonomialCut
-import Mathlib.Algebra.Field.ZMod
-import Mathlib.Data.Fin.VecNotation
-import Mathlib.Tactic.FinCases
-
--- Mathlib's `linter.privateModule` flags every module whose constants are all private, and
--- `lake build --wfail` turns that warning into a failure. Marking the witnesses `private` is
--- what keeps them out of the public scope; it does not clear the linter. Every test module in
--- this repository sets the same option.
-set_option linter.privateModule false
+public import CslibFrontier.Computability.Communication.MonomialCut
+public import Mathlib.Algebra.Field.ZMod
+public import Mathlib.Data.Fin.VecNotation
+public import Mathlib.Tactic.FinCases
 
 /-!
 # A two-bit inner product and a Boolean cancellation
 
-`x₀ y₀ + x₁ y₁` over `ZMod 2`, evaluated on bits, has rank `2`. Its two monomials have distinct
-exponent vectors on Alice's variables, so `rank_eval_le_ncard_comapDomain_inl` is tight.
-`x₀ y₀ + x₀² y₀` has two exponent vectors and one Alice support: the powers agree on `{0, 1}` and
-cancel in characteristic two, so the matrix has rank `0`, strictly below the support count from
-`rank_bitVal_eval_le_ncard_aliceSupport`.
+`x₀ y₀ + x₁ y₁` over `ZMod 2`, evaluated on bits, has rank `2`, two Alice exponent vectors, and
+two Alice supports. `rank_bitVal_eval_le_ncard_support_comapDomain_inl` supplies the matching
+upper bound. `x₀ y₀ + x₀² y₀` has two exponent vectors and one Alice support: the powers agree
+on `{0, 1}` and cancel in characteristic two, so the matrix has rank `0`, strictly below the
+support count.
 -/
 
 namespace CslibFrontierTests.Computability.Communication.MonomialCut
 
 open Cslib.Communication Cslib.BitString Finset Finsupp MvPolynomial
 
-private instance : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+public section
 
 /-- Exponent vector on the left summand. -/
 private noncomputable abbrev alice {α β : Type*} (m : (α ⊕ β) →₀ ℕ) : α →₀ ℕ :=
@@ -86,22 +80,17 @@ private theorem support_sum_two {σ R : Type*} [CommSemiring R] [DecidableEq σ]
 
 private theorem ncard_image_pair {α β : Type*} [DecidableEq α] {s : Finset α} {a b : α}
     {f : α → β} (hs : s = {a, b}) (hf : f a ≠ f b) : (f '' (s : Set α)).ncard = 2 := by
-  classical
-  have : DecidableEq β := Classical.typeDecidableEq β
-  rw [← coe_image, hs, Finset.image_insert, Finset.image_singleton, Set.ncard_coe_finset,
-    card_pair_eq_two_iff]
-  exact hf
+  rw [hs, Finset.coe_insert, Finset.coe_singleton, Set.image_pair,
+    Set.ncard_insert_of_notMem (by simpa using hf), Set.ncard_singleton]
 
 private theorem ncard_image_const {α β : Type*} [DecidableEq α] {s : Finset α} {a b : α}
     {f : α → β} {c : β} (hs : s = {a, b}) (ha : f a = c) (hb : f b = c) :
     (f '' (s : Set α)).ncard = 1 := by
-  classical
-  have : DecidableEq β := Classical.typeDecidableEq β
-  rw [← coe_image, hs, Finset.image_insert, Finset.image_singleton, ha, hb, Set.ncard_coe_finset]
+  rw [hs, Finset.coe_insert, Finset.coe_singleton, Set.image_pair, ha, hb]
   simp
 
 /-- `x₀ y₀ + x₁ y₁`. -/
-private noncomputable def ip : MvPolynomial (Fin 2 ⊕ Fin 2) (ZMod 2) :=
+noncomputable def ip : MvPolynomial (Fin 2 ⊕ Fin 2) (ZMod 2) :=
   X (Sum.inl 0) * X (Sum.inr 0) + X (Sum.inl 1) * X (Sum.inr 1)
 
 private noncomputable def m0 : (Fin 2 ⊕ Fin 2) →₀ ℕ :=
@@ -119,13 +108,14 @@ private theorem support_ip : ip.support = {m0, m1} := by
     (sum_single_ne_of_inl one_ne_zero (by decide : ¬((0 : Fin 2) = 1 ∧ 1 = 1)))
     one_ne_zero one_ne_zero
 
-private noncomputable def ipMatrix : Matrix (Fin 2 → Bool) (Fin 2 → Bool) (ZMod 2) :=
+/-- Communication matrix of `ip` on Boolean inputs. -/
+noncomputable def ipMatrix : Matrix (Fin 2 → Bool) (Fin 2 → Bool) (ZMod 2) :=
   Matrix.of fun a b =>
     ip.eval (Sum.elim (fun i => bitVal (ZMod 2) (a i)) (fun j => bitVal (ZMod 2) (b j)))
 
-/-- `x₀ y₀ + x₁ y₁` over `ZMod 2` has rank `2`, with two Alice exponent vectors and two
-Alice supports. The exponent bound is tight. -/
-private theorem rank_ip :
+-- `x₀ y₀ + x₁ y₁` over `ZMod 2` has rank `2`, with two Alice exponent vectors and two
+-- Alice supports.
+example :
     ipMatrix.rank = 2 ∧
       ((fun m : (Fin 2 ⊕ Fin 2) →₀ ℕ => m.comapDomain Sum.inl Sum.inl_injective.injOn) ''
         (ip.support : Set ((Fin 2 ⊕ Fin 2) →₀ ℕ))).ncard = 2 ∧
@@ -167,12 +157,14 @@ private theorem rank_ip :
           Sum.elim_inl, Sum.elim_inr]
     rw [hone, Matrix.rank_one, Fintype.card_fin] at hsub
     exact hsub
-  have hupper := rank_eval_le_ncard_comapDomain_inl (X := Fin 2 → Bool) (Y := Fin 2 → Bool) ip
-    (fun a => fun i => bitVal (ZMod 2) (a i)) (fun b => fun j => bitVal (ZMod 2) (b j))
-  exact ⟨le_antisymm (by simpa [ipMatrix] using hupper.trans_eq hexp) hlower, hexp, hsup⟩
+  have hupper :=
+    rank_bitVal_eval_le_ncard_support_comapDomain_inl
+      (X := Fin 2 → Bool) (Y := Fin 2 → Bool) ip (fun a => a)
+      (fun b => fun j => bitVal (ZMod 2) (b j))
+  exact ⟨le_antisymm (by simpa [ipMatrix] using hupper.trans_eq hsup) hlower, hexp, hsup⟩
 
 /-- `x₀ y₀ + x₀² y₀`, whose two exponent vectors have the same Alice support. -/
-private noncomputable def cancel : MvPolynomial (Fin 1 ⊕ Fin 1) (ZMod 2) :=
+noncomputable def cancel : MvPolynomial (Fin 1 ⊕ Fin 1) (ZMod 2) :=
   X (Sum.inl 0) * X (Sum.inr 0) + X (Sum.inl 0) ^ 2 * X (Sum.inr 0)
 
 private noncomputable def c1 : (Fin 1 ⊕ Fin 1) →₀ ℕ :=
@@ -191,13 +183,14 @@ private theorem support_cancel : cancel.support = {c1, c2} := by
     (sum_single_ne_of_inl one_ne_zero (by decide : ¬((0 : Fin 1) = 0 ∧ (1 : ℕ) = 2)))
     one_ne_zero one_ne_zero
 
-private noncomputable def cancelMatrix : Matrix (Fin 1 → Bool) (Fin 1 → Bool) (ZMod 2) :=
+/-- Communication matrix of `cancel` on Boolean inputs. -/
+noncomputable def cancelMatrix : Matrix (Fin 1 → Bool) (Fin 1 → Bool) (ZMod 2) :=
   Matrix.of fun a b =>
     cancel.eval (Sum.elim (fun i => bitVal (ZMod 2) (a i)) (fun j => bitVal (ZMod 2) (b j)))
 
-/-- On `{0, 1}` the two monomials cancel, so the rank is `0` while two exponent vectors and one
-Alice support occur. The support bound still applies, and the rank is strictly smaller. -/
-private theorem rank_cancel :
+-- On `{0, 1}` the two monomials cancel, so the rank is `0` while two exponent vectors and one
+-- Alice support occur. The support bound still applies, and the rank is strictly smaller.
+example :
     cancelMatrix.rank = 0 ∧
       ((fun m : (Fin 1 ⊕ Fin 1) →₀ ℕ => m.comapDomain Sum.inl Sum.inl_injective.injOn) ''
         (cancel.support : Set ((Fin 1 ⊕ Fin 1) →₀ ℕ))).ncard = 2 ∧
@@ -235,6 +228,10 @@ private theorem rank_cancel :
   refine ⟨?_, hexp, hsup, ?_⟩
   · rw [hzero, Matrix.rank_zero]
   · simpa [cancelMatrix] using
-      rank_bitVal_eval_le_ncard_aliceSupport cancel (fun a => a) (fun b => b)
+      rank_bitVal_eval_le_ncard_support_comapDomain_inl
+        (X := Fin 1 → Bool) (Y := Fin 1 → Bool) cancel (fun a => a)
+        (fun b => fun j => bitVal (ZMod 2) (b j))
+
+end
 
 end CslibFrontierTests.Computability.Communication.MonomialCut
