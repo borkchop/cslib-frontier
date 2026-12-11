@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Init
 public import CslibFrontier.Computability.Complexity.FineGrained.SharpCountingExponent
+import CslibFrontier.Foundations.Data.Nat.Power
 import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-!
@@ -36,11 +37,11 @@ argument.
 ## Main results
 
 * `Cslib.Complexity.SubexponentialSAT.boundedDensityExponent_mul_sqrt_eq`
-* `Cslib.Complexity.SubexponentialSAT.sharpCountingExponent_eq_boundedDensityExponent_mul`
-* `Cslib.Complexity.SubexponentialSAT.div_sqrt_log_le_of_le`
+* `Cslib.Complexity.SubexponentialSAT.div_sqrt_log_le_two_mul_boundedDensityExponent`
 * `Cslib.Complexity.SubexponentialSAT.occurrences_div_le_boundedDensityExponent`
 * `Cslib.Complexity.SubexponentialSAT.occurrences_div_le_sharpCountingExponent`
-* `Cslib.Complexity.SubexponentialSAT.log_log_add_sixteen_le_of_le_two_pow`
+* `Cslib.Complexity.SubexponentialSAT.le_two_pow_of_clog_clog_lt`
+* `Cslib.Complexity.SubexponentialSAT.sharpCountingExponent_le_mul_boundedDensityExponent`
 
 ## References
 
@@ -68,7 +69,7 @@ theorem boundedDensityExponent_mul_sqrt_eq (n : ℕ) :
   field_simp
 
 /-- The arbitrary-density exponent is the bounded-density exponent times one further logarithm. -/
-theorem sharpCountingExponent_eq_boundedDensityExponent_mul (n : ℕ) :
+private theorem sharpCountingExponent_eq_boundedDensityExponent_mul (n : ℕ) :
     sharpCountingExponent n =
       boundedDensityExponent n * Real.log (Real.log ((n : ℝ) + 16)) := by
   unfold sharpCountingExponent boundedDensityExponent
@@ -80,39 +81,27 @@ theorem boundedDensityExponent_nonneg (n : ℕ) : 0 ≤ boundedDensityExponent n
   unfold boundedDensityExponent
   exact div_nonneg (Nat.cast_nonneg _) (Real.sqrt_nonneg _)
 
-@[simp]
-theorem boundedDensityExponent_zero : boundedDensityExponent 0 = 0 := by
-  simp [boundedDensityExponent]
-
-/-- For `n ≥ 20`, `log (n + 16) ≤ n`. -/
-theorem log_add_sixteen_le_self {n : ℕ} (hn : 20 ≤ n) :
-    Real.log ((n : ℝ) + 16) ≤ n := by
-  have h2n : n + 16 ≤ 2 ^ n := by
-    refine Nat.le_induction (by decide : 20 + 16 ≤ 2 ^ 20) (fun k hk ih => ?_) n hn
-    calc k + 1 + 16 = k + 16 + 1 := by omega
-      _ ≤ 2 ^ k + 2 ^ k := Nat.add_le_add ih Nat.one_le_two_pow
-      _ = 2 ^ (k + 1) := by rw [← Nat.two_mul, mul_comm, ← Nat.pow_succ]
-  have hexp : ((2 ^ n : ℕ) : ℝ) ≤ Real.exp n := by
-    calc ((2 ^ n : ℕ) : ℝ) = (2 : ℝ) ^ n := by norm_cast
-      _ ≤ (Real.exp 1) ^ n := by
-          gcongr
-          exact (by linarith [Real.exp_one_gt_d9] : (2 : ℝ) ≤ Real.exp 1)
-      _ = Real.exp n := by rw [← Real.exp_natCast_mul]; simp
-  have hcast : (n : ℝ) + 16 ≤ ((2 ^ n : ℕ) : ℝ) := by exact_mod_cast h2n
-  exact (Real.log_le_iff_le_exp (by positivity)).mpr (hcast.trans hexp)
-
 /-- For `n ≥ 20`, the bounded-density exponent is at least `1`. -/
 theorem one_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n) :
     1 ≤ boundedDensityExponent n := by
-  have hL : 1 < Real.log ((n : ℝ) + 16) := one_lt_log_add_sixteen n
-  have hden : 0 < Real.sqrt (Real.log ((n : ℝ) + 16)) :=
-    Real.sqrt_pos.mpr (log_add_sixteen_pos n)
-  have hsqrt : Real.sqrt (Real.log ((n : ℝ) + 16)) ≤ Real.log ((n : ℝ) + 16) :=
-    (Real.sqrt_le_left (log_add_sixteen_pos n).le).mpr (by nlinarith [hL])
+  set L : ℝ := Real.log ((n : ℝ) + 16)
+  have hL1 : 1 < L := one_lt_log_add_sixteen n
+  have hden : 0 < Real.sqrt L := Real.sqrt_pos.mpr (log_add_sixteen_pos n)
+  have hsqrt : Real.sqrt L ≤ L :=
+    (Real.sqrt_le_left (log_add_sixteen_pos n).le).mpr (by nlinarith [hL1])
+  have h2n : n + 16 ≤ 2 ^ n := by
+    have hmul : 2 * n ≤ 2 ^ n := (Nat.two_mul_lt_two_pow (by omega : 3 ≤ n)).le
+    exact (by omega : n + 16 ≤ 2 * n).trans hmul
+  have hexp : ((2 ^ n : ℕ) : ℝ) ≤ Real.exp n := by
+    have h2 : (2 : ℝ) ≤ Real.exp 1 := by linarith [Real.exp_one_gt_d9]
+    calc ((2 ^ n : ℕ) : ℝ) = (2 : ℝ) ^ n := by norm_cast
+      _ ≤ (Real.exp 1) ^ n := by gcongr
+      _ = Real.exp n := by rw [← Real.exp_natCast_mul]; simp
+  have hcast : (n : ℝ) + 16 ≤ ((2 ^ n : ℕ) : ℝ) := by exact_mod_cast h2n
+  have hLn : L ≤ n := (Real.log_le_iff_le_exp (by positivity)).mpr (hcast.trans hexp)
   rw [boundedDensityExponent, le_div_iff₀ hden]
-  calc (1 : ℝ) * Real.sqrt (Real.log ((n : ℝ) + 16))
-      ≤ Real.log ((n : ℝ) + 16) := by simpa using hsqrt
-    _ ≤ (n : ℝ) := log_add_sixteen_le_self hn
+  calc (1 : ℝ) * Real.sqrt L ≤ L := by simpa using hsqrt
+    _ ≤ (n : ℝ) := hLn
 
 /-- For `n ≥ 20`, `n / √log n` is at most twice the shifted bounded-density exponent, and the
 shifted exponent is at most `n / √log n`. -/
@@ -160,7 +149,7 @@ theorem div_sqrt_log_le_two_mul_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n)
 
 /-- On `2 ≤ m ≤ M`, `m / √⌊log₂ m⌋` is at most eight times the same quotient at `M`.
 `Nat.sqrt` jumps, so the quotient is not monotone and the factor eight is the comparison. -/
-theorem div_sqrt_log_le_of_le {m M : ℕ} (hm2 : 2 ≤ m) (hmM : m ≤ M) :
+private theorem div_sqrt_log_le_of_le {m M : ℕ} (hm2 : 2 ≤ m) (hmM : m ≤ M) :
     (m : ℝ) / ↑(Nat.sqrt (Nat.log 2 m)) ≤
       (8 * (M : ℝ)) / ↑(Nat.sqrt (Nat.log 2 M)) := by
   have hM0 : M ≠ 0 := by omega
@@ -239,7 +228,7 @@ theorem div_sqrt_log_le_of_le {m M : ℕ} (hm2 : 2 ≤ m) (hmM : m ≤ M) :
 
 /-- For `n ≥ 20`, `(n + 2) / √⌊log₂ (n + 2)⌋` is at most eight times the bounded-density
 exponent. -/
-theorem add_two_div_sqrt_log_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n) :
+private theorem add_two_div_sqrt_log_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n) :
     ((n + 2 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (n + 2))) ≤
       8 * boundedDensityExponent n := by
   set s := Nat.sqrt (Nat.log 2 (n + 2))
@@ -250,9 +239,7 @@ theorem add_two_div_sqrt_log_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n)
     omega
   set L := Real.log ((n : ℝ) + 16)
   have hLpos : 0 < L := log_add_sixteen_pos n
-  have hlog2_lt : Real.log 2 < 1 := by
-    rw [← Real.log_exp 1]
-    exact Real.log_lt_log (by positivity) (by linarith [Real.exp_one_gt_d9])
+  have hlog2_lt : Real.log 2 < 1 := by linarith [Real.log_two_lt_d9]
   have hlog : L ≤ (Nat.log 2 (n + 2) : ℝ) + 2 := by
     have htwo : (n : ℝ) + 16 ≤ 2 * ((n : ℝ) + 2) := by
       exact_mod_cast (show n + 16 ≤ 2 * (n + 2) by omega)
@@ -443,7 +430,7 @@ theorem occurrences_div_le_sharpCountingExponent {B n N : ℕ} (hn : 20 ≤ n)
         ring
 
 /-- Below `2 ^ (2 ^ D)` variables, one further logarithm is at most `D + 4`. -/
-theorem log_log_add_sixteen_le_of_le_two_pow {D n : ℕ} (hn : n ≤ 2 ^ (2 ^ D)) :
+private theorem log_log_add_sixteen_le_of_le_two_pow {D n : ℕ} (hn : n ≤ 2 ^ (2 ^ D)) :
     Real.log (Real.log ((n : ℝ) + 16)) ≤ (D : ℝ) + 4 := by
   have hpos : (0 : ℝ) < (n : ℝ) + 16 := by positivity
   have hlogpos : 0 < Real.log ((n : ℝ) + 16) := log_add_sixteen_pos n
@@ -462,9 +449,7 @@ theorem log_log_add_sixteen_le_of_le_two_pow {D n : ℕ} (hn : n ≤ 2 ^ (2 ^ D)
         _ = 2 ^ (2 ^ D) * 2 ^ 4 := Nat.mul_comm _ _
         _ = 2 ^ (2 ^ D + 4) := (Nat.pow_add 2 (2 ^ D) 4).symm
     exact_mod_cast hsum.trans (hmul.trans_eq hpow)
-  have hlog2 : Real.log 2 ≤ 1 := by
-    rw [← Real.log_exp 1]
-    exact (Real.log_lt_log (by positivity) (by linarith [Real.exp_one_gt_d9])).le
+  have hlog2 : Real.log 2 ≤ 1 := by linarith [Real.log_two_lt_d9]
   have hL : Real.log ((n : ℝ) + 16) ≤ (2 ^ D + 4 : ℝ) := by
     calc Real.log ((n : ℝ) + 16)
         ≤ Real.log ((2 : ℝ) ^ (2 ^ D + 4)) := Real.log_le_log hpos hbound
