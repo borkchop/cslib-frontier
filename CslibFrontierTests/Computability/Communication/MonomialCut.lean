@@ -7,10 +7,14 @@ Authors: Dan Borkhus
 module
 -- upstream: local-only (tests)
 
-public import CslibFrontier.Computability.Communication.MonomialCut
-public import Mathlib.Algebra.Field.ZMod
-public import Mathlib.Data.Fin.VecNotation
-public import Mathlib.Tactic.FinCases
+import CslibFrontier.Computability.Communication.MonomialCut
+import Mathlib.Algebra.Field.ZMod
+import Mathlib.Data.Fin.VecNotation
+import Mathlib.Tactic.FinCases
+
+-- The support lemmas below are private. `linter.privateModule` warns when every constant of a
+-- module is private, and `lake build --wfail` rejects that warning.
+set_option linter.privateModule false
 
 /-!
 # A two-bit inner product and a Boolean cancellation
@@ -25,8 +29,6 @@ support count.
 namespace CslibFrontierTests.Computability.Communication.MonomialCut
 
 open Cslib.Communication Cslib.BitString Finset Finsupp MvPolynomial
-
-public section
 
 /-- Exponent vector on the left summand. -/
 private noncomputable abbrev alice {α β : Type*} (m : (α ⊕ β) →₀ ℕ) : α →₀ ℕ :=
@@ -89,41 +91,33 @@ private theorem ncard_image_const {α β : Type*} [DecidableEq α] {s : Finset �
   rw [hs, Finset.coe_insert, Finset.coe_singleton, Set.image_pair, ha, hb]
   simp
 
-/-- `x₀ y₀ + x₁ y₁`. -/
-noncomputable def ip : MvPolynomial (Fin 2 ⊕ Fin 2) (ZMod 2) :=
-  X (Sum.inl 0) * X (Sum.inr 0) + X (Sum.inl 1) * X (Sum.inr 1)
-
-private noncomputable def m0 : (Fin 2 ⊕ Fin 2) →₀ ℕ :=
-  .single (Sum.inl 0) 1 + .single (Sum.inr 0) 1
-
-private noncomputable def m1 : (Fin 2 ⊕ Fin 2) →₀ ℕ :=
-  .single (Sum.inl 1) 1 + .single (Sum.inr 1) 1
-
-private theorem ip_eq : ip = monomial m0 1 + monomial m1 1 := by
-  simp only [ip, m0, m1, X, monomial_mul_monomial, one_mul]
-
-private theorem support_ip : ip.support = {m0, m1} := by
-  rw [ip_eq]
-  exact support_sum_two
-    (sum_single_ne_of_inl one_ne_zero (by decide : ¬((0 : Fin 2) = 1 ∧ 1 = 1)))
-    one_ne_zero one_ne_zero
-
-/-- Communication matrix of `ip` on Boolean inputs. -/
-noncomputable def ipMatrix : Matrix (Fin 2 → Bool) (Fin 2 → Bool) (ZMod 2) :=
-  Matrix.of fun a b =>
-    ip.eval (Sum.elim (fun i => bitVal (ZMod 2) (a i)) (fun j => bitVal (ZMod 2) (b j)))
-
 -- `x₀ y₀ + x₁ y₁` over `ZMod 2` has rank `2`, with two Alice exponent vectors and two
 -- Alice supports.
 example :
+    let ip : MvPolynomial (Fin 2 ⊕ Fin 2) (ZMod 2) :=
+      X (Sum.inl 0) * X (Sum.inr 0) + X (Sum.inl 1) * X (Sum.inr 1)
+    let ipMatrix : Matrix (Fin 2 → Bool) (Fin 2 → Bool) (ZMod 2) :=
+      Matrix.of fun a b =>
+        ip.eval (Sum.elim (fun i => bitVal (ZMod 2) (a i)) (fun j => bitVal (ZMod 2) (b j)))
     ipMatrix.rank = 2 ∧
       ((fun m : (Fin 2 ⊕ Fin 2) →₀ ℕ => m.comapDomain Sum.inl Sum.inl_injective.injOn) ''
         (ip.support : Set ((Fin 2 ⊕ Fin 2) →₀ ℕ))).ncard = 2 ∧
       ((fun m : (Fin 2 ⊕ Fin 2) →₀ ℕ =>
           (m.comapDomain Sum.inl Sum.inl_injective.injOn).support) ''
         (ip.support : Set ((Fin 2 ⊕ Fin 2) →₀ ℕ))).ncard = 2 := by
+  intro ip ipMatrix
+  let m0 : (Fin 2 ⊕ Fin 2) →₀ ℕ := .single (Sum.inl 0) 1 + .single (Sum.inr 0) 1
+  let m1 : (Fin 2 ⊕ Fin 2) →₀ ℕ := .single (Sum.inl 1) 1 + .single (Sum.inr 1) 1
+  have hip : ip = monomial m0 1 + monomial m1 1 := by
+    simp only [ip, m0, m1, X, monomial_mul_monomial, one_mul]
+  have hsupIp : ip.support = {m0, m1} := by
+    rw [hip]
+    exact support_sum_two
+      (sum_single_ne_of_inl one_ne_zero (by decide : ¬((0 : Fin 2) = 1 ∧ 1 = 1)))
+      one_ne_zero one_ne_zero
   have hne : alice m0 ≠ alice m1 := by
-    rw [m0, m1, comapDomain_inl_add, comapDomain_inl_add]
+    unfold m0 m1
+    rw [comapDomain_inl_add, comapDomain_inl_add]
     intro h
     have := DFunLike.congr_fun h 0
     rw [single_eq_same, single_eq_of_ne' (by decide : (1 : Fin 2) ≠ 0)] at this
@@ -131,11 +125,13 @@ example :
   have hexp :
       ((fun m : (Fin 2 ⊕ Fin 2) →₀ ℕ => m.comapDomain Sum.inl Sum.inl_injective.injOn) ''
         (ip.support : Set _)).ncard = 2 :=
-    ncard_image_pair support_ip hne
+    ncard_image_pair hsupIp hne
   have h0 : (alice m0).support = {0} := by
-    rw [m0, comapDomain_inl_add, support_single _ one_ne_zero]
+    unfold m0
+    rw [comapDomain_inl_add, support_single _ one_ne_zero]
   have h1 : (alice m1).support = {1} := by
-    rw [m1, comapDomain_inl_add, support_single _ one_ne_zero]
+    unfold m1
+    rw [comapDomain_inl_add, support_single _ one_ne_zero]
   have hneS : (alice m0).support ≠ (alice m1).support := by
     rw [h0, h1]
     intro h
@@ -144,7 +140,7 @@ example :
       ((fun m : (Fin 2 ⊕ Fin 2) →₀ ℕ =>
           (m.comapDomain Sum.inl Sum.inl_injective.injOn).support) ''
         (ip.support : Set _)).ncard = 2 :=
-    ncard_image_pair support_ip hneS
+    ncard_image_pair hsupIp hneS
   have hlower : 2 ≤ ipMatrix.rank := by
     let rows : Fin 2 → Fin 2 → Bool := ![![true, false], ![false, true]]
     have hsub : (ipMatrix.submatrix rows rows).rank ≤ ipMatrix.rank :=
@@ -163,34 +159,14 @@ example :
       (fun b => fun j => bitVal (ZMod 2) (b j))
   exact ⟨le_antisymm (by simpa [ipMatrix] using hupper.trans_eq hsup) hlower, hexp, hsup⟩
 
-/-- `x₀ y₀ + x₀² y₀`, whose two exponent vectors have the same Alice support. -/
-noncomputable def cancel : MvPolynomial (Fin 1 ⊕ Fin 1) (ZMod 2) :=
-  X (Sum.inl 0) * X (Sum.inr 0) + X (Sum.inl 0) ^ 2 * X (Sum.inr 0)
-
-private noncomputable def c1 : (Fin 1 ⊕ Fin 1) →₀ ℕ :=
-  .single (Sum.inl 0) 1 + .single (Sum.inr 0) 1
-
-private noncomputable def c2 : (Fin 1 ⊕ Fin 1) →₀ ℕ :=
-  .single (Sum.inl 0) 2 + .single (Sum.inr 0) 1
-
-private theorem cancel_eq : cancel = monomial c1 1 + monomial c2 1 := by
-  rw [cancel, c1, c2, X_pow_eq_monomial]
-  simp [X, monomial_mul_monomial]
-
-private theorem support_cancel : cancel.support = {c1, c2} := by
-  rw [cancel_eq]
-  exact support_sum_two
-    (sum_single_ne_of_inl one_ne_zero (by decide : ¬((0 : Fin 1) = 0 ∧ (1 : ℕ) = 2)))
-    one_ne_zero one_ne_zero
-
-/-- Communication matrix of `cancel` on Boolean inputs. -/
-noncomputable def cancelMatrix : Matrix (Fin 1 → Bool) (Fin 1 → Bool) (ZMod 2) :=
-  Matrix.of fun a b =>
-    cancel.eval (Sum.elim (fun i => bitVal (ZMod 2) (a i)) (fun j => bitVal (ZMod 2) (b j)))
-
 -- On `{0, 1}` the two monomials cancel, so the rank is `0` while two exponent vectors and one
 -- Alice support occur. The support bound still applies, and the rank is strictly smaller.
 example :
+    let cancel : MvPolynomial (Fin 1 ⊕ Fin 1) (ZMod 2) :=
+      X (Sum.inl 0) * X (Sum.inr 0) + X (Sum.inl 0) ^ 2 * X (Sum.inr 0)
+    let cancelMatrix : Matrix (Fin 1 → Bool) (Fin 1 → Bool) (ZMod 2) :=
+      Matrix.of fun a b =>
+        cancel.eval (Sum.elim (fun i => bitVal (ZMod 2) (a i)) (fun j => bitVal (ZMod 2) (b j)))
     cancelMatrix.rank = 0 ∧
       ((fun m : (Fin 1 ⊕ Fin 1) →₀ ℕ => m.comapDomain Sum.inl Sum.inl_injective.injOn) ''
         (cancel.support : Set ((Fin 1 ⊕ Fin 1) →₀ ℕ))).ncard = 2 ∧
@@ -201,8 +177,21 @@ example :
         ((fun m : (Fin 1 ⊕ Fin 1) →₀ ℕ =>
             (m.comapDomain Sum.inl Sum.inl_injective.injOn).support) ''
           (cancel.support : Set ((Fin 1 ⊕ Fin 1) →₀ ℕ))).ncard := by
+  intro cancel cancelMatrix
+  let c1 : (Fin 1 ⊕ Fin 1) →₀ ℕ := .single (Sum.inl 0) 1 + .single (Sum.inr 0) 1
+  let c2 : (Fin 1 ⊕ Fin 1) →₀ ℕ := .single (Sum.inl 0) 2 + .single (Sum.inr 0) 1
+  have hc : cancel = monomial c1 1 + monomial c2 1 := by
+    unfold cancel c1 c2
+    rw [X_pow_eq_monomial]
+    simp [X, monomial_mul_monomial]
+  have hsupC : cancel.support = {c1, c2} := by
+    rw [hc]
+    exact support_sum_two
+      (sum_single_ne_of_inl one_ne_zero (by decide : ¬((0 : Fin 1) = 0 ∧ (1 : ℕ) = 2)))
+      one_ne_zero one_ne_zero
   have hne : alice c1 ≠ alice c2 := by
-    rw [c1, c2, comapDomain_inl_add, comapDomain_inl_add]
+    unfold c1 c2
+    rw [comapDomain_inl_add, comapDomain_inl_add]
     intro h
     have := DFunLike.congr_fun h 0
     rw [single_eq_same, single_eq_same] at this
@@ -210,16 +199,18 @@ example :
   have hexp :
       ((fun m : (Fin 1 ⊕ Fin 1) →₀ ℕ => m.comapDomain Sum.inl Sum.inl_injective.injOn) ''
         (cancel.support : Set _)).ncard = 2 :=
-    ncard_image_pair support_cancel hne
+    ncard_image_pair hsupC hne
   have h0 : (alice c1).support = {(0 : Fin 1)} := by
-    rw [c1, comapDomain_inl_add, support_single _ one_ne_zero]
+    unfold c1
+    rw [comapDomain_inl_add, support_single _ one_ne_zero]
   have h2 : (alice c2).support = {(0 : Fin 1)} := by
-    rw [c2, comapDomain_inl_add, support_single _ (by decide : (2 : ℕ) ≠ 0)]
+    unfold c2
+    rw [comapDomain_inl_add, support_single _ (by decide : (2 : ℕ) ≠ 0)]
   have hsup :
       ((fun m : (Fin 1 ⊕ Fin 1) →₀ ℕ =>
           (m.comapDomain Sum.inl Sum.inl_injective.injOn).support) ''
         (cancel.support : Set _)).ncard = 1 :=
-    ncard_image_const support_cancel h0 h2
+    ncard_image_const hsupC h0 h2
   have hzero : cancelMatrix = 0 := by
     ext a b
     simp only [cancelMatrix, Matrix.of_apply, Matrix.zero_apply, cancel, eval_add, eval_mul,
@@ -232,6 +223,13 @@ example :
         (X := Fin 1 → Bool) (Y := Fin 1 → Bool) cancel (fun a => a)
         (fun b => fun j => bitVal (ZMod 2) (b j))
 
-end
+-- A constant non-bit value on `β`, over `ℤ`, is in the scope of the support bound.
+example (p : MvPolynomial (Fin 1 ⊕ Fin 1) ℤ) :
+    (Matrix.of fun (a : Fin 1 → Bool) (_ : Fin 1) =>
+        p.eval (Sum.elim (fun i => bitVal ℤ (a i)) (fun _ => (2 : ℤ)))).rank ≤
+      ((fun m : (Fin 1 ⊕ Fin 1) →₀ ℕ =>
+          (m.comapDomain Sum.inl Sum.inl_injective.injOn).support) ''
+        (p.support : Set ((Fin 1 ⊕ Fin 1) →₀ ℕ))).ncard :=
+  rank_bitVal_eval_le_ncard_support_comapDomain_inl (Y := Fin 1) p (fun a => a) (fun _ _ => (2 : ℤ))
 
 end CslibFrontierTests.Computability.Communication.MonomialCut

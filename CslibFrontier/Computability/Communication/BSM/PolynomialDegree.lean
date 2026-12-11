@@ -413,7 +413,8 @@ theorem two_pow_le_of_polyBSMProtocol_equality {n m d : ℕ}
           obtain ⟨mon, hmon, hS⟩ := Finset.mem_image.mp S.property
           rw [← hS]
           exact hcard mon hmon⟩,
-        fun S S' h => Subtype.ext (by simpa using h)⟩
+        fun _ _ h =>
+          Subtype.ext (congrArg (fun T : {T : Finset (Fin m) // T.card ≤ d} => T.val) h)⟩
     calc supports.card
         = Fintype.card supports := (Fintype.card_coe supports).symm
       _ ≤ Fintype.card {T : Finset (Fin m) // T.card ≤ d} := Fintype.card_le_of_embedding emb
