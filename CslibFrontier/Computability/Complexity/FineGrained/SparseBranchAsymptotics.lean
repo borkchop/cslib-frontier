@@ -159,7 +159,9 @@ private theorem two_mul_cube_le_two_pow_pred {m : ℕ} (hm : 14 ≤ m) :
           simp only [Nat.add_sub_cancel]
           conv_rhs => rw [show 14 + k = (14 + k - 1) + 1 by omega, pow_succ']
 
-private theorem log_add_sixteen_bounds {n : ℕ} (hn : 16384 ≤ n) :
+/-- For `16384 ≤ n`, `⌈log₂ n⌉` sits between the shifted natural log and a constant multiple of
+`log log (n + 16)`, and `2 * ⌈log₂ n⌉ ^ 3 ≤ n`. -/
+theorem log_add_sixteen_bounds {n : ℕ} (hn : 16384 ≤ n) :
     14 ≤ Nat.clog 2 n ∧
     2 * Nat.clog 2 n ^ 3 ≤ n ∧
     Real.log ((n : ℝ) + 16) ≤ (Nat.clog 2 n : ℝ) ∧
