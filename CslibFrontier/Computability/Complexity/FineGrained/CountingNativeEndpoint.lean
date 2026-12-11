@@ -345,66 +345,51 @@ private theorem exists_declared_contract (k N₀_branch : ℕ) {branchEval : Bra
   let pad (x : (ℕ × CNF ℕ)) : (Unit × ℕ) × CNF ℕ := (((), x.1), x.2)
   have hpad : ComputableInPolyTime pad (encProd encUnary encCNF) encLeafInput := by
     unfold pad; polytime
-  obtain ⟨dPad, ePad, hdeg⟩ := hpad.exists_degree
-  obtain ⟨cOut, hOut⟩ := hdeg.2
+  obtain ⟨dPad, _, hdeg⟩ := hpad.exists_degree
   have hg := cg.computes.comp hdeg.inO
   have hspace : PolyBounded (fun x : (ℕ × CNF ℕ) => ((encProd encUnary encCNF) x).length)
       (fun x => (((encProd encUnary encCNF) x).length + 1) ^ dPad + cg.space (pad x)) := by
     have hleafSpace := polyBounded_branchedSparseCNFLeafCertificate_space k N₀_leaf N₀_top
       N₀_branch cBranch hbound hs_br
+    have hlen : ∀ x, (encLeafInput (pad x)).length =
+        ((encProd encUnary encCNF) x).length + 2 := by
+      intro x
+      enc_len [pad, encUnit_apply, encLeafInput]
     growth_poly
-  let dBig := max dPad (ePad * dₜ)
-  let Cbig := Cₜ * (cOut + 1) ^ dₜ + 1
+  let dBig := max dPad dₜ
+  let Cbig := Cₜ * 3 ^ dₜ + 1
   have htime : ∀ x : (ℕ × CNF ℕ), x.2.length ≤ leafOccBound k x.1 * x.1 + 1 →
       (((((encProd encUnary encCNF) x).length + 1) ^ dPad + cg.time (pad x) : ℕ) : ℝ) ≤
         (Cbig : ℝ) * ((((encProd encUnary encCNF) x).length : ℝ) + 1) ^ dBig *
           (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.1) := by
     intro x hx
     have hleaf := (ht (pad x) (by simpa [pad] using hx)).2
+    have hlen : (encLeafInput (pad x)).length =
+        ((encProd encUnary encCNF) x).length + 2 := by
+      enc_len [pad, encUnit_apply, encLeafInput]
     set Y : ℝ := (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.1)
     set L : ℝ := (((encProd encUnary encCNF) x).length : ℝ) + 1
-    have hL1 : (1 : ℝ) ≤ L := by
-      dsimp [L]; exact le_add_of_nonneg_left (Nat.cast_nonneg _)
+    have hL1 : (1 : ℝ) ≤ L := by dsimp [L]; exact le_add_of_nonneg_left (Nat.cast_nonneg _)
     have hY : (1 : ℝ) ≤ Y :=
       Real.one_le_rpow (by norm_num) (mul_nonneg (Nat.cast_nonneg _) (interpolationScale_nonneg _))
-    have hEq : ((((encProd encUnary encCNF) x).length + 1 : ℕ) : ℝ) = L := by
-      rw [Nat.cast_add, Nat.cast_one]
-    have hmid : (encLeafInput (pad x)).length + 1 ≤ (cOut + 1) *
-        (((encProd encUnary encCNF) x).length + 1) ^ ePad := by
-      have h1 : (encLeafInput (pad x)).length ≤
-          cOut * (((encProd encUnary encCNF) x).length + 1) ^ ePad := hOut x
-      have h2 : 1 ≤ (((encProd encUnary encCNF) x).length + 1) ^ ePad :=
-        Nat.one_le_pow _ _ (Nat.succ_pos _)
-      nlinarith
-    have hleafR : ((encLeafInput (pad x)).length : ℝ) + 1 ≤
-        ((cOut + 1 : ℕ) : ℝ) * L ^ ePad := by
-      have hcast := (Nat.cast_le (α := ℝ)).mpr hmid
-      rw [Nat.cast_add, Nat.cast_one, Nat.cast_mul, Nat.cast_pow, hEq] at hcast
-      exact hcast
-    have hreal : (cg.time (pad x) : ℝ) ≤
-        (Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ * L ^ (ePad * dₜ) * Y := by
+    have h3 : ((encLeafInput (pad x)).length + 1 : ℝ) ≤ 3 * L := by
+      rw [hlen, Nat.cast_add, Nat.cast_ofNat]; dsimp [L]; linarith
+    have hreal : (cg.time (pad x) : ℝ) ≤ (Cₜ : ℝ) * (3 : ℝ) ^ dₜ * L ^ dₜ * Y := by
       refine hleaf.trans (mul_le_mul_of_nonneg_right ?_ (by positivity))
-      have hpow := pow_le_pow_left₀ (by positivity : (0 : ℝ) ≤ _) hleafR dₜ
-      rw [mul_pow, ← pow_mul] at hpow
       calc (Cₜ : ℝ) * ((encLeafInput (pad x)).length + 1) ^ dₜ
-          ≤ (Cₜ : ℝ) * (((cOut + 1 : ℕ) : ℝ) ^ dₜ * L ^ (ePad * dₜ)) :=
-            mul_le_mul_of_nonneg_left hpow (Nat.cast_nonneg _)
-        _ = (Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ * L ^ (ePad * dₜ) := by rw [← mul_assoc]
-    have hpadR : (((((encProd encUnary encCNF) x).length + 1) ^ dPad : ℕ) : ℝ) ≤ L ^ dBig * Y := by
-      rw [Nat.cast_pow, hEq]
+          ≤ (Cₜ : ℝ) * (3 * L) ^ dₜ :=
+            mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) h3 _) (Nat.cast_nonneg _)
+        _ = (Cₜ : ℝ) * (3 : ℝ) ^ dₜ * L ^ dₜ := by rw [mul_pow, ← mul_assoc]
+    have hpadR : (((((encProd encUnary encCNF) x).length + 1) ^ dPad : ℕ) : ℝ) ≤
+        L ^ dBig * Y := by
+      rw [Nat.cast_pow, Nat.cast_add, Nat.cast_one]
       exact (pow_le_pow_right₀ hL1 (Nat.le_max_left _ _)).trans
         (le_mul_of_one_le_right (pow_nonneg (by linarith : (0 : ℝ) ≤ L) _) hY)
     rw [Nat.cast_add]
-    refine (poly_add_rpow_le (L := L) (Y := Y)
-        (C' := (Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ) (d := dBig) (e := ePad * dₜ)
-        hL1 (by positivity) (by positivity)
-        (Nat.le_max_right _ _) hpadR hreal).trans ?_
-    have hC : (Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ + 1 = (Cbig : ℝ) := by
-      dsimp [Cbig]
-      rw [Nat.cast_add (Cₜ * (cOut + 1) ^ dₜ) 1, Nat.cast_mul Cₜ ((cOut + 1) ^ dₜ),
-        Nat.cast_pow (cOut + 1) dₜ, Nat.cast_one]
-    rw [hC]
-    simp [Y, mul_assoc]
+    refine (poly_add_rpow_le (L := L) (Y := Y) (C' := (Cₜ : ℝ) * (3 : ℝ) ^ dₜ)
+        (d := dBig) (e := dₜ) hL1 (by positivity) (by positivity) (Nat.le_max_right _ _)
+        hpadR hreal).trans ?_
+    simp [Cbig, Y, mul_assoc, Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
   exact exists_declared_contract_of_leaf k (fun x => leaf (pad x)) hg
     (fun n ψ hw hsub => branchedSparseCNFLeafCounter_eq_modelCount hbranch () n ψ hw hsub)
     (fun x => branchedSparseCNFLeafCounter_le_two_pow_numVars k N₀_leaf N₀_top N₀_branch
