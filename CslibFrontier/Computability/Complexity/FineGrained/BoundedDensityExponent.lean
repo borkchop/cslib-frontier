@@ -67,4 +67,13 @@ theorem boundedDensityExponent_mul_sqrt_eq (n : ℕ) :
     Real.sqrt_pos.mpr (log_add_sixteen_pos n)
   field_simp
 
+/-- The arbitrary-density exponent is the bounded-density exponent times one further logarithm. -/
+theorem sharpCountingExponent_eq_boundedDensityExponent_mul (n : ℕ) :
+    sharpCountingExponent n =
+      boundedDensityExponent n * Real.log (Real.log ((n : ℝ) + 16)) := by
+  unfold sharpCountingExponent boundedDensityExponent
+  have hsqrt : Real.sqrt (Real.log ((n : ℝ) + 16)) ≠ 0 :=
+    (Real.sqrt_pos.mpr (log_add_sixteen_pos n)).ne'
+  field_simp
+
 end Cslib.Complexity.SubexponentialSAT
