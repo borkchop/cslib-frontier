@@ -9,158 +9,253 @@ module
 
 public import CslibFrontier.Init
 public import CslibFrontier.Foundations.Data.BitString.Sign
-public import Mathlib.Algebra.MvPolynomial.Basic
 public import Mathlib.Algebra.MvPolynomial.Eval
+public import Mathlib.Data.Finsupp.Basic
+public import Mathlib.Data.Set.Card
 public import Mathlib.LinearAlgebra.Matrix.Rank
-import CslibFrontier.Foundations.LinearAlgebra.Matrix.HadamardRank
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-import Mathlib.Data.Fintype.Sum
-import Mathlib.Data.Set.Card
-import Mathlib.LinearAlgebra.Dimension.Constructions
 
 /-!
 # Rank of a polynomial across a split of its variables
 
-Alice's variables are the summand `α` and Bob's are `β`. The *communication matrix* of a
-polynomial `p` over a field sends a pair of Boolean assignments to the value of `p` there, reading
-`false` as `0` and `true` as `1` (`polynomialMatrix`).
+The matrix with entry `p.eval (Sum.elim (x a) (y b))` factors as a product whose middle index is
+the set of exponent vectors of `p` on the variables `α`. Over a commutative semiring with the
+strong rank condition, its rank is therefore at most the number of those vectors
+(`rank_eval_le_ncard_comapDomain_inl`). Evaluation multiplies only over the finite support of each
+monomial (`MvPolynomial.eval_eq`), so `α` and `β` need not be finite, and the row index need not
+be finite.
 
-Grouping the terms of `p` by the exponent vector on `α` writes this matrix as a sum of outer
-products, one for each vector that occurs in the support. Each outer product has rank at most
-one, so the rank is at most the number of such vectors
-(`rank_polynomialMatrix_le_ncard_monomialPart`).
-The same matrix, like every finite matrix, has rank at most its number of distinct rows
-(`Matrix.rank_le_ncard_range_row`).
+When every entry is read from a bit, `bitVal b ^ k = bitVal b` for `k ≥ 1`, so vectors with the
+same support on `α` give the same row factor. The rank is then at most the number of distinct
+supports (`rank_bitVal_eval_le_ncard_aliceSupport`). That count is at most the number of exponent
+vectors, and it can be strictly smaller.
 
-The monomial bound does not assume that `p` is multilinear. It therefore applies to every
-multilinear polynomial, and also to polynomials with higher powers: a power `X i ^ k` is a
-different part from `X i`, even though the two agree as functions on `{0,1}`. Cancellation on
-the Boolean cube can make the inequality strict.
-
-## Main definitions
-
-* `Cslib.Communication.monomialPart`: the exponent vector of a monomial on the variables `α`.
-* `Cslib.Communication.polynomialMatrix`: the communication matrix of a polynomial.
+To our knowledge these bounds are not a numbered theorem of a cited source. They are the
+factorization above together with `Matrix.rank_mul_le_left` and `Matrix.rank_le_card_width`.
+Neither bound assumes a degree restriction, so both apply in particular to multilinear
+polynomials. Neither claims that the rank equals the count: grouped coefficients can cancel.
+The communication matrix of a Boolean function is `Cslib.Communication.communicationMatrix`.
+This file makes no running-time claim.
 
 ## Main results
 
-* `Matrix.rank_le_ncard_range_row`: the rank is at most the number of distinct rows.
-* `Cslib.Communication.rank_polynomialMatrix_le_ncard_monomialPart`: the rank is at most the
-  number of distinct exponent vectors on `α` in the support.
-
-These are linear-algebra bounds on the Boolean evaluation matrix, not a numbered theorem of a
-cited source. The communication matrix of a Boolean function is
-`Cslib.Communication.communicationMatrix`.
+* `Cslib.Communication.rank_eval_le_ncard_comapDomain_inl`: the rank is at most the number of
+  distinct exponent vectors on `α`.
+* `Cslib.Communication.rank_bitVal_eval_le_ncard_aliceSupport`: on bits read as `0` and `1`, the
+  rank is at most the number of distinct supports of those vectors.
 -/
 
 public section
 
-namespace Matrix
-
-variable {m n K : Type*}
-
-/-- Over a field, a matrix with finitely many rows and columns has rank at most the number of
-distinct rows. The row index is finite, so `Set.ncard` is the cardinality of that set. -/
-theorem rank_le_ncard_range_row [Field K] [Finite m] [Finite n] (A : Matrix m n K) :
-    A.rank ≤ (Set.range A.row).ncard := by
-  rw [← finrank_span_range_row]
-  exact finrank_span_le_ncard _ (Set.finite_range _)
-
-end Matrix
-
 namespace Cslib.Communication
 
-open Finset Matrix MvPolynomial
-open Cslib.BitString
+open Finset Finsupp Matrix MvPolynomial Cslib.BitString
 
 variable {α β F : Type*}
 
-/-- The exponent vector of a monomial on the variables `α` in a split `α ⊕ β`. -/
-@[expose] noncomputable def monomialPart (m : (α ⊕ β) →₀ ℕ) : α →₀ ℕ :=
+/-- Exponent vector of a monomial on the `α` summand. -/
+private noncomputable abbrev aliceExponent (m : (α ⊕ β) →₀ ℕ) : α →₀ ℕ :=
   m.comapDomain Sum.inl Sum.inl_injective.injOn
 
-@[simp] theorem monomialPart_apply (m : (α ⊕ β) →₀ ℕ) (i : α) :
-    monomialPart m i = m (Sum.inl i) :=
-  rfl
+/-- Exponent vector of a monomial on the `β` summand. -/
+private noncomputable abbrev bobExponent (m : (α ⊕ β) →₀ ℕ) : β →₀ ℕ :=
+  m.comapDomain Sum.inr Sum.inr_injective.injOn
 
-/-- The communication matrix of a polynomial `p` in the variables `α ⊕ β`. The entry at Alice's
-assignment `a` and Bob's assignment `b` is `p` evaluated there, with `false` read as `0` and
-`true` read as `1`. -/
-@[expose] def polynomialMatrix [CommSemiring F] (p : MvPolynomial (α ⊕ β) F) :
-    Matrix (α → Bool) (β → Bool) F :=
-  of fun a b =>
-    p.eval (Sum.elim (fun i => bitVal F (a i)) (fun j => bitVal F (b j)))
+variable [CommSemiring F]
 
-@[simp] theorem polynomialMatrix_apply [CommSemiring F] (p : MvPolynomial (α ⊕ β) F)
-    (a : α → Bool) (b : β → Bool) :
-    polynomialMatrix p a b =
-      p.eval (Sum.elim (fun i => bitVal F (a i)) (fun j => bitVal F (b j))) :=
-  rfl
+private theorem prod_eval_eq_alice_mul_bob (x : α → F) (y : β → F) (m : (α ⊕ β) →₀ ℕ) :
+    (∏ i ∈ m.support, Sum.elim x y i ^ m i) =
+      (∏ a ∈ (aliceExponent m).support, x a ^ aliceExponent m a) *
+        ∏ b ∈ (bobExponent m).support, y b ^ bobExponent m b := by
+  simpa [Finsupp.prod, Sum.elim_inl, Sum.elim_inr] using
+    prod_sumElim (aliceExponent m) (bobExponent m) fun i k => Sum.elim x y i ^ k
 
-/-- The rank of the communication matrix of `p` is at most the number of distinct exponent
-vectors on the variables `α` that occur in the support of `p`.
-
-The matrix is the sum, over those vectors `μ`, of the outer product of the monomial function of
-`μ` on Alice's input with the function of Bob's input obtained by grouping the terms whose
-`α`-part is `μ`. Each outer product has rank at most one (`Matrix.rank_vecMulVec_le`), and rank
-is subadditive over finite sums (`Matrix.rank_finset_sum_le`).
-
-No bound on the degree is required, so the result applies in particular to multilinear
-polynomials. It does not claim that the rank equals the number of parts: distinct powers can
-agree on `{0,1}`, and the grouped coefficients can cancel there. -/
-theorem rank_polynomialMatrix_le_ncard_monomialPart [Finite α] [Finite β] [Field F]
-    (p : MvPolynomial (α ⊕ β) F) :
-    (polynomialMatrix p).rank ≤
-      (monomialPart '' (p.support : Set ((α ⊕ β) →₀ ℕ))).ncard := by
+open Classical in
+/-- Evaluation at `Sum.elim x y` groups by the exponent vector on `α`. -/
+private theorem eval_sum_elim_eq_sum_alice (p : MvPolynomial (α ⊕ β) F) (x : α → F) (y : β → F) :
+    p.eval (Sum.elim x y) =
+      ∑ μ ∈ p.support.image aliceExponent,
+        (∏ a ∈ μ.support, x a ^ μ a) *
+          ∑ m ∈ p.support with aliceExponent m = μ,
+            p.coeff m * ∏ b ∈ (bobExponent m).support, y b ^ bobExponent m b := by
   classical
-  have := Fintype.ofFinite α
-  have := Fintype.ofFinite β
-  let parts := p.support.image monomialPart
-  let env (a : α → Bool) (b : β → Bool) : (α ⊕ β) → F :=
-    Sum.elim (fun i => bitVal F (a i)) (fun j => bitVal F (b j))
-  let left (μ : α →₀ ℕ) (a : α → Bool) : F := ∏ i, bitVal F (a i) ^ μ i
-  let right (m : (α ⊕ β) →₀ ℕ) (b : β → Bool) : F :=
-    ∏ j, bitVal F (b j) ^ m (Sum.inr j)
-  let grouped (μ : α →₀ ℕ) (b : β → Bool) : F :=
-    ∑ m ∈ p.support with monomialPart m = μ, p.coeff m * right m b
-  have hprod (a : α → Bool) (b : β → Bool) (m : (α ⊕ β) →₀ ℕ) :
-      (∏ i, env a b i ^ m i) = left (monomialPart m) a * right m b := by
-    rw [← univ_disjSum_univ]
-    rw [prod_disjSum]
-    refine congr_arg₂ (· * ·) ?_ ?_
-    · refine prod_congr rfl fun i _ => ?_
-      simp [env, monomialPart_apply]
-    · refine prod_congr rfl fun j _ => ?_
-      simp [env]
-  have hentry (a : α → Bool) (b : β → Bool) :
-      (∑ μ ∈ parts, vecMulVec (left μ) (grouped μ)) a b =
-        ∑ μ ∈ parts, left μ a * grouped μ b := by
-    simp [vecMulVec_apply]
-  have hM : polynomialMatrix p = ∑ μ ∈ parts, vecMulVec (left μ) (grouped μ) := by
+  rw [eval_eq]
+  have hrewrite :
+      ∑ m ∈ p.support, p.coeff m * ∏ i ∈ m.support, Sum.elim x y i ^ m i =
+        ∑ m ∈ p.support,
+          (∏ a ∈ (aliceExponent m).support, x a ^ aliceExponent m a) *
+            (p.coeff m * ∏ b ∈ (bobExponent m).support, y b ^ bobExponent m b) := by
+    refine sum_congr rfl fun m _ => ?_
+    rw [prod_eval_eq_alice_mul_bob, mul_left_comm]
+  rw [hrewrite, ← sum_fiberwise_of_maps_to (fun m hm => mem_image_of_mem aliceExponent hm)]
+  refine sum_congr rfl fun μ _ => ?_
+  have hpull :
+      ∑ m ∈ p.support with aliceExponent m = μ,
+          (∏ a ∈ (aliceExponent m).support, x a ^ aliceExponent m a) *
+            (p.coeff m * ∏ b ∈ (bobExponent m).support, y b ^ bobExponent m b) =
+        ∑ m ∈ p.support with aliceExponent m = μ,
+          (∏ a ∈ μ.support, x a ^ μ a) *
+            (p.coeff m * ∏ b ∈ (bobExponent m).support, y b ^ bobExponent m b) := by
+    refine sum_congr rfl fun m hm => ?_
+    rw [(mem_filter.mp hm).2]
+  rw [hpull, ← Finset.mul_sum]
+
+/-- On bits, `v ^ k = v` for `k ≠ 0`. -/
+private theorem bitVal_pow_ne_zero (b : Bool) {k : ℕ} (hk : k ≠ 0) :
+    bitVal F b ^ k = bitVal F b := by
+  cases b with
+  | false =>
+    simp only [bitVal_false]
+    exact zero_pow hk
+  | true => simp [bitVal_true]
+
+private theorem prod_bitVal_pow_eq (x : α → Bool) (μ : α →₀ ℕ) :
+    (∏ a ∈ μ.support, bitVal F (x a) ^ μ a) = ∏ a ∈ μ.support, bitVal F (x a) := by
+  refine prod_congr rfl fun a ha => ?_
+  exact bitVal_pow_ne_zero (x a) (mem_support_iff.mp ha)
+
+open Classical in
+/-- On `0`/`1` inputs the same sum groups by the support of the `α` exponent vector. -/
+private theorem eval_bitVal_eq_sum_support (p : MvPolynomial (α ⊕ β) F) (x : α → Bool)
+    (y : β → Bool) :
+    p.eval (Sum.elim (fun i => bitVal F (x i)) (fun j => bitVal F (y j))) =
+      ∑ S ∈ p.support.image fun m => (aliceExponent m).support,
+        (∏ a ∈ S, bitVal F (x a)) *
+          ∑ m ∈ p.support with (aliceExponent m).support = S,
+            p.coeff m * ∏ b ∈ (bobExponent m).support,
+              bitVal F (y b) ^ bobExponent m b := by
+  rw [eval_sum_elim_eq_sum_alice]
+  simp_rw [prod_bitVal_pow_eq]
+  have hmaps : ∀ μ ∈ p.support.image aliceExponent,
+      μ.support ∈ p.support.image fun m => (aliceExponent m).support := by
+    intro μ hμ
+    obtain ⟨m, hm, rfl⟩ := mem_image.mp hμ
+    exact mem_image_of_mem (fun n => (aliceExponent n).support) hm
+  rw [← sum_fiberwise_of_maps_to hmaps]
+  refine sum_congr rfl fun S _ => ?_
+  have hpow :
+      ∑ μ ∈ p.support.image aliceExponent with μ.support = S,
+          (∏ a ∈ μ.support, bitVal F (x a)) *
+            ∑ m ∈ p.support with aliceExponent m = μ,
+              p.coeff m * ∏ b ∈ (bobExponent m).support, bitVal F (y b) =
+        ∑ μ ∈ p.support.image aliceExponent with μ.support = S,
+          (∏ a ∈ S, bitVal F (x a)) *
+            ∑ m ∈ p.support with aliceExponent m = μ,
+              p.coeff m * ∏ b ∈ (bobExponent m).support, bitVal F (y b) := by
+    refine sum_congr rfl fun μ hμ => ?_
+    rw [(mem_filter.mp hμ).2]
+  rw [hpow, ← Finset.mul_sum]
+  refine congrArg (fun z => (∏ a ∈ S, bitVal F (x a)) * z) ?_
+  have hmem : ∀ m ∈ p.support.filter fun m => (aliceExponent m).support = S,
+      aliceExponent m ∈ (p.support.image aliceExponent).filter fun μ => μ.support = S := by
+    intro m hm
+    obtain ⟨hm, hS⟩ := mem_filter.mp hm
+    exact mem_filter.mpr ⟨mem_image_of_mem aliceExponent hm, hS⟩
+  have hslice : ∀ μ ∈ (p.support.image aliceExponent).filter fun ν => ν.support = S,
+      ∑ m ∈ p.support with aliceExponent m = μ,
+          p.coeff m * ∏ b ∈ (bobExponent m).support, bitVal F (y b) =
+        ∑ m ∈ p.support.filter fun m => (aliceExponent m).support = S with aliceExponent m = μ,
+          p.coeff m * ∏ b ∈ (bobExponent m).support, bitVal F (y b) := by
+    intro μ hμ
+    refine sum_congr ?_ fun _ _ => rfl
+    ext m
+    simp only [mem_filter] at hμ ⊢
+    constructor
+    · intro ⟨hm, hμeq⟩
+      exact ⟨⟨hm, by rw [hμeq]; exact hμ.2⟩, hμeq⟩
+    · intro ⟨⟨hm, _⟩, hμeq⟩
+      exact ⟨hm, hμeq⟩
+  rw [show ∑ μ ∈ (p.support.image aliceExponent).filter fun ν => ν.support = S,
+        ∑ m ∈ p.support with aliceExponent m = μ,
+          p.coeff m * ∏ b ∈ (bobExponent m).support, bitVal F (y b) =
+      ∑ μ ∈ (p.support.image aliceExponent).filter fun ν => ν.support = S,
+        ∑ m ∈ p.support.filter fun m => (aliceExponent m).support = S with aliceExponent m = μ,
+          p.coeff m * ∏ b ∈ (bobExponent m).support, bitVal F (y b) from
+    sum_congr rfl hslice]
+  exact sum_fiberwise_of_maps_to hmem fun m =>
+    p.coeff m * ∏ b ∈ (bobExponent m).support, bitVal F (y b)
+
+variable {X Y : Type*} [StrongRankCondition F] [Finite Y]
+
+private theorem rank_le_card_of_eq_mul {ι : Type*} {parts : Finset ι} {A : Matrix X Y F}
+    {U : Matrix X parts F} {V : Matrix parts Y F} (hAV : A = U * V) : A.rank ≤ parts.card := by
+  rw [hAV]
+  exact (Matrix.rank_mul_le_left U V).trans
+    ((Matrix.rank_le_card_width U).trans_eq (Fintype.card_coe parts))
+
+/-- The rank of `(a, b) ↦ p.eval (Sum.elim (x a) (y b))` is at most the number of distinct
+exponent vectors of `p` on `α`.
+
+The matrix equals `U * V`, with columns of `U` indexed by those vectors, so the bound is
+`Matrix.rank_mul_le_left` followed by `Matrix.rank_le_card_width`. The row index `X` and the
+variable types `α` and `β` need not be finite. -/
+theorem rank_eval_le_ncard_comapDomain_inl (p : MvPolynomial (α ⊕ β) F) (x : X → α → F)
+    (y : Y → β → F) :
+    (of fun a b => p.eval (Sum.elim (x a) (y b))).rank ≤
+      ((fun m => m.comapDomain Sum.inl Sum.inl_injective.injOn) ''
+        (p.support : Set ((α ⊕ β) →₀ ℕ))).ncard := by
+  classical
+  let parts := p.support.image aliceExponent
+  let U : Matrix X parts F :=
+    of fun a μ => ∏ i ∈ μ.val.support, x a i ^ μ.val i
+  let V : Matrix parts Y F :=
+    of fun μ b =>
+      ∑ m ∈ p.support with aliceExponent m = μ.val,
+        p.coeff m * ∏ j ∈ (bobExponent m).support, y b j ^ bobExponent m j
+  have hUV : of (fun a b => p.eval (Sum.elim (x a) (y b))) = U * V := by
     ext a b
-    rw [polynomialMatrix_apply, hentry]
-    change p.eval (env a b) = ∑ μ ∈ parts, left μ a * grouped μ b
-    rw [eval_eq']
-    simp_rw [hprod]
-    rw [← sum_fiberwise_of_maps_to (fun m hm => mem_image_of_mem monomialPart hm)
-        (fun m => p.coeff m * (left (monomialPart m) a * right m b))]
-    refine sum_congr rfl fun μ _ => ?_
-    have hfactor :
-        ∑ i ∈ p.support with monomialPart i = μ,
-            p.coeff i * (left (monomialPart i) a * right i b) =
-          ∑ i ∈ p.support with monomialPart i = μ,
-            left μ a * (p.coeff i * right i b) := by
-      refine sum_congr rfl fun i hi => ?_
-      rw [(mem_filter.mp hi).2, mul_left_comm]
-    rw [hfactor, ← Finset.mul_sum]
-  have hncard : (monomialPart '' (↑p.support : Set ((α ⊕ β) →₀ ℕ))).ncard = parts.card := by
-    rw [← Finset.coe_image]
-    exact Set.ncard_coe_finset parts
-  calc (polynomialMatrix p).rank
-      ≤ ∑ μ ∈ parts, (vecMulVec (left μ) (grouped μ)).rank := by
-        rw [hM]; exact rank_finset_sum_le parts _
-    _ ≤ ∑ μ ∈ parts, 1 := sum_le_sum fun _ _ => rank_vecMulVec_le _ _
-    _ = parts.card := by simp
-    _ = (monomialPart '' (↑p.support : Set ((α ⊕ β) →₀ ℕ))).ncard := hncard.symm
+    rw [Matrix.of_apply, Matrix.mul_apply]
+    simp only [U, V, Matrix.of_apply]
+    rw [eval_sum_elim_eq_sum_alice]
+    exact (sum_coe_sort parts fun μ =>
+      (∏ i ∈ μ.support, x a i ^ μ i) *
+        ∑ m ∈ p.support with aliceExponent m = μ,
+          p.coeff m * ∏ j ∈ (bobExponent m).support, y b j ^ bobExponent m j).symm
+  calc (of fun a b => p.eval (Sum.elim (x a) (y b))).rank
+      ≤ parts.card := rank_le_card_of_eq_mul hUV
+    _ = (↑parts : Set (α →₀ ℕ)).ncard := by rw [Set.ncard_coe_finset]
+    _ = ((fun m => m.comapDomain Sum.inl Sum.inl_injective.injOn) ''
+          (p.support : Set ((α ⊕ β) →₀ ℕ))).ncard := by
+        rw [coe_image]
+
+/-- On inputs read as `0` and `1`, the same rank is at most the number of distinct supports of
+the exponent vectors on `α`.
+
+Positive powers do not change a bit (`bitVal b ^ k = bitVal b` for `k ≥ 1`), so the row factor
+of a vector depends only on its support. The resulting count is at most the exponent-vector
+count of `rank_eval_le_ncard_comapDomain_inl`. -/
+theorem rank_bitVal_eval_le_ncard_aliceSupport (p : MvPolynomial (α ⊕ β) F) (x : X → α → Bool)
+    (y : Y → β → Bool) :
+    (of fun a b =>
+        p.eval (Sum.elim (fun i => bitVal F (x a i)) (fun j => bitVal F (y b j)))).rank ≤
+      ((fun m => (m.comapDomain Sum.inl Sum.inl_injective.injOn).support) ''
+        (p.support : Set ((α ⊕ β) →₀ ℕ))).ncard := by
+  classical
+  let supports := p.support.image fun m => (aliceExponent m).support
+  let U : Matrix X supports F :=
+    of fun a S => ∏ i ∈ S.val, bitVal F (x a i)
+  let V : Matrix supports Y F :=
+    of fun S b =>
+      ∑ m ∈ p.support with (aliceExponent m).support = S.val,
+        p.coeff m * ∏ j ∈ (bobExponent m).support, bitVal F (y b j) ^ bobExponent m j
+  have hUV :
+      of (fun a b =>
+          p.eval (Sum.elim (fun i => bitVal F (x a i)) (fun j => bitVal F (y b j)))) =
+        U * V := by
+    ext a b
+    rw [Matrix.of_apply, Matrix.mul_apply]
+    simp only [U, V, Matrix.of_apply]
+    rw [eval_bitVal_eq_sum_support]
+    exact (sum_coe_sort supports fun S =>
+      (∏ i ∈ S, bitVal F (x a i)) *
+        ∑ m ∈ p.support with (aliceExponent m).support = S,
+          p.coeff m * ∏ j ∈ (bobExponent m).support,
+            bitVal F (y b j) ^ bobExponent m j).symm
+  calc (of fun a b =>
+        p.eval (Sum.elim (fun i => bitVal F (x a i)) (fun j => bitVal F (y b j)))).rank
+      ≤ supports.card := rank_le_card_of_eq_mul hUV
+    _ = (↑supports : Set (Finset α)).ncard := by rw [Set.ncard_coe_finset]
+    _ = ((fun m => (m.comapDomain Sum.inl Sum.inl_injective.injOn).support) ''
+          (p.support : Set ((α ⊕ β) →₀ ℕ))).ncard := by
+        rw [coe_image]
 
 end Cslib.Communication
