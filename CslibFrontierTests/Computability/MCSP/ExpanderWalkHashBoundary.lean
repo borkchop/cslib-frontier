@@ -9,12 +9,7 @@ module
 
 import CslibFrontier.Computability.Circuit.Pi
 import CslibFrontier.Computability.MCSP.SharpMagnification.ExpanderWalkHash
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Positivity
-
--- `log_pow` at `2 ^ 8192`, `Nat.pow_lt_pow_right` at `128 < 3980`, and the term `2 ^ 4157`
--- evaluate those powers, past the default `exponentiation.threshold` of 256.
-set_option exponentiation.threshold 9000
+import Mathlib.Analysis.Complex.ExponentialBounds
 
 -- The witnesses use the hash API without re-exporting it, so the imports stay private.
 set_option linter.privateModule false
@@ -22,113 +17,206 @@ set_option linter.privateModule false
 /-!
 # Boundary of the CLY22 log-squared collision factor
 
-Regression for issue #12127. The one-sided allowance in the deleted
-`mcspSquare_sharp_magnification` headline exceeded `1`. The same allowance is still above `1`
-wherever `3 * exp(-ℓ / 20480) > 1`, with `ℓ = clyLogSqOutputLength n`: on
-`2 ^ 128 ≤ n < 2 ^ 3980` and again on `2 ^ 4096 ≤ n < 2 ^ 4157`. A one-gate constant-`true`
+Regression for issue #12127. The one-sided allowance exceeds `1` wherever the base collision
+factor `3 * exp(-ℓ / 20480)` exceeds `1`, with `ℓ = clyLogSqOutputLength n`: on
+`4 ≤ n < 2 ^ 3980` and again on `2 ^ 4096 ≤ n < 2 ^ 4157`. A one-gate constant-`true`
 circuit meets that allowance for every `S ≥ 1` on both bands.
 
-`2 ^ 4157` is the least length from which the factor stays strictly below `1`. At
-`n = 2 ^ 4157` itself the sharp image statement is still vacuous for every `S`. For `S = 0`
-the constant-`false` circuit has error `0`. For `S = 1` a `≤ 1`-sparse function has an exact
-`B₂` circuit of size at most `n - 1` with error `0`. For every `S ≥ 2` the allowance exceeds
-`1` and is met by the constant-`true` circuit. The statement becomes non-vacuous only for
-larger `n`. `|S| = 2` is not an obstruction of this circuit size: any target on two points has
-a `B₂` circuit of size at most `1`.
+`2 ^ 4157` is where the base factor drops and stays below `1`. The magnification premises
+stay vacuous on longer bands. For every `S ≥ 2` the image allowance exceeds `1` on
+`2 ^ 4157 ≤ n < 2 ^ 5309`, and for every `S ≥ 3` on `2 ^ 4157 ≤ n < 2 ^ 5879`. For every
+`|S| ≥ 3` the obstruction product exceeds `1` on `2 ^ 4157 ≤ n < 2 ^ 6743`. At
+`n = 2 ^ 8192`, where `ℓ = 80659`, both `17` and `12` times the factor are strictly below `1`.
 
-These checks do not prove a circuit lower bound. `one_lt_clyCollisionFactor_iff` records the
-bands on which the factor exceeds `1`.
+These checks do not prove a circuit lower bound.
 -/
 
 namespace CslibFrontierTests.Computability.MCSP.ExpanderWalkHashBoundary
 
 open Cslib Cslib.Circuits Cslib.Circuits.Boolean Cslib.BitString
 open Cslib.MCSP.SharpMagnification
+open Real
+
+-- Comparing `2 ^ 8192` evaluates that power, past the default `exponentiation.threshold` of 256.
+-- The option ends with this section.
+set_option exponentiation.threshold 9000
+
+section
 
 private theorem log_eq_pow (k : ℕ) : Nat.log 2 (2 ^ k) = k :=
   Nat.log_pow (by decide : 1 < 2) k
 
-private theorem clyLogSqOutputLength_eq_div {n L LL ℓ : ℕ} (hL : Nat.log 2 n = L)
-    (hLL : Nat.log 2 L = LL) (hℓ : L ^ 2 / (64 * LL) = ℓ) : clyLogSqOutputLength n = ℓ := by
-  simp [clyLogSqOutputLength, hL, hLL, hℓ]
+private theorem clyLogSqOutputLength_two_pow_8192 : clyLogSqOutputLength (2 ^ 8192) = 80659 := by
+  have hL : Nat.log 2 (2 ^ 8192) = 8192 := log_eq_pow 8192
+  have hLL : Nat.log 2 8192 = 13 := log_eq_pow 13
+  simp [clyLogSqOutputLength, hL, hLL]
+  decide
 
-/-- At the old minimum length, the log-squared output length is `36`. -/
-theorem clyLogSqOutputLength_two_pow_128 : clyLogSqOutputLength (2 ^ 128) = 36 :=
-  clyLogSqOutputLength_eq_div (log_eq_pow 128) (log_eq_pow 7) (by decide)
-
-/-- At `Nat.log 2 n = 8192`, the log-squared output length is `80659`. -/
-theorem clyLogSqOutputLength_two_pow_8192 : clyLogSqOutputLength (2 ^ 8192) = 80659 :=
-  clyLogSqOutputLength_eq_div (log_eq_pow 8192) (log_eq_pow 13) (by decide)
+example : clyLogSqOutputLength (2 ^ 128) = 36 := by
+  have hL : Nat.log 2 (2 ^ 128) = 128 := log_eq_pow 128
+  have hLL : Nat.log 2 128 = 7 := log_eq_pow 7
+  simp [clyLogSqOutputLength, hL, hLL]
+  decide
 
 private def constTrueCircuit (n : ℕ) : Circuit (fullSignature 2 Bool) n 1 :=
   Circuit.oneGate (FullOp.con true) Fin.elim0
 
-private theorem eval_constTrueCircuit (n : ℕ) (x : BitString n) :
-    (constTrueCircuit n).eval fullInterpretation x 0 = true := by
-  rw [constTrueCircuit]
-  rfl
-
 private def constTrueProb (n s : ℕ) (hs : 1 ≤ s) : ProbabilisticB2Circuit n s where
   seed := Unit
   circuit := fun _ => constTrueCircuit n
-  size_le := fun _ => by
-    rw [constTrueCircuit]
-    change 1 ≤ s
-    exact hs
-
-private theorem constTrueProb_oneSided {n s : ℕ} (hs : 1 ≤ s) (f : BitString n → Bool) {ε : ℝ}
-    (hε : 1 ≤ ε) : ComputesWithOneSidedError (constTrueProb n s hs) f ε := by
-  rw [computesWithOneSidedError_iff]
-  refine ⟨fun x _ _ => by simpa [constTrueProb] using eval_constTrueCircuit n x,
-    fun x _ => (errorProb_le_one _ f x).trans hε⟩
-
-private theorem errorProb_constTrue_false {n s : ℕ} (hs : 1 ≤ s) (x : BitString n) :
-    errorProb (constTrueProb n s hs) (fun _ => false) x = 1 :=
-  errorProb_eq_one_of_forall_ne _ _ x fun _ => by
-    simp [constTrueProb, eval_constTrueCircuit]
-
-private theorem one_le_sharpCircuitSize (n sizeD : ℕ) :
-    1 ≤ 2 * n + n / (32 * Nat.log 2 (Nat.log 2 n)) + 1 + sizeD :=
-  Nat.le_add_right_of_le (Nat.le_add_left 1 _)
+  size_le := fun _ => by simpa [constTrueCircuit, size_oneGate] using hs
 
 /-- On both bands where the collision factor exceeds `1`, `hHard` is false for every `S ≥ 1`. -/
-theorem exists_constTrue_oneSided_of_clyVacuousLength {n sizeD S : ℕ} (hn : 2 ^ 128 ≤ n)
+private theorem exists_constTrue_oneSided_of_clyVacuousLength {n sizeD S : ℕ} (hn : 2 ^ 128 ≤ n)
     (hS : 1 ≤ S) (hband : n < 2 ^ 3980 ∨ 2 ^ 4096 ≤ n ∧ n < 2 ^ 4157)
     (f : BitString n → Bool) :
     ∃ P : ProbabilisticB2Circuit n
         (2 * n + n / (32 * Nat.log 2 (Nat.log 2 n)) + 1 + sizeD),
       ComputesWithOneSidedError P f
-        ((S : ℝ) * (3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480))) := by
+        ((S : ℝ) * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480))) := by
   have hsize : 1 ≤ 2 * n + n / (32 * Nat.log 2 (Nat.log 2 n)) + 1 + sizeD :=
-    one_le_sharpCircuitSize n sizeD
+    Nat.le_add_right_of_le (Nat.le_add_left 1 _)
   have h4 : 4 ≤ n := (by decide : 4 ≤ 2 ^ 128).trans hn
-  have hfac : 1 < 3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480) :=
+  have hfac : 1 < 3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) :=
     (one_lt_clyCollisionFactor_iff h4).mpr hband
-  have hε : 1 ≤ (S : ℝ) * (3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by
-    have hS1 : (1 : ℝ) ≤ S := by exact_mod_cast hS
-    have hpos : 0 < 3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480) := by positivity
-    nlinarith
-  exact ⟨constTrueProb n _ hsize, constTrueProb_oneSided hsize f hε⟩
+  have hS1 : (1 : ℝ) ≤ S := by exact_mod_cast hS
+  have hε : 1 ≤ (S : ℝ) * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by
+    calc
+      (1 : ℝ) ≤ 3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) := le_of_lt hfac
+      _ = 1 * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by ring
+      _ ≤ (S : ℝ) * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) :=
+        mul_le_mul_of_nonneg_right hS1 (mul_nonneg (by norm_num) (exp_nonneg _))
+  refine ⟨constTrueProb n _ hsize, ?_⟩
+  rw [computesWithOneSidedError_iff]
+  refine ⟨fun x _ _ => ?_, fun x _ => (errorProb_le_one _ f x).trans hε⟩
+  simp [constTrueProb, constTrueCircuit, eval_oneGate, fullInterpretation]
 
-/-- At `n = 2 ^ 128`, a one-gate constant-`true` circuit meets the one-sided allowance for every
-`S ≥ 1`. This length is outside the domain of
-`exists_hard_hashedImage_of_hard_probabilisticB2_sharp`. -/
-theorem sharp_hHard_false_at_two_pow_128 (S sizeD : ℕ) (hS : 1 ≤ S)
-    (f : BitString (2 ^ 128) → Bool) :
+example (S sizeD : ℕ) (hS : 1 ≤ S) (f : BitString (2 ^ 128) → Bool) :
     ∃ P : ProbabilisticB2Circuit (2 ^ 128)
         (2 * 2 ^ 128 + 2 ^ 128 / (32 * Nat.log 2 (Nat.log 2 (2 ^ 128))) + 1 + sizeD),
       ComputesWithOneSidedError P f
-        ((S : ℝ) * (3 * Real.exp (-(clyLogSqOutputLength (2 ^ 128) : ℝ) / 20480))) :=
+        ((S : ℝ) * (3 * exp (-(clyLogSqOutputLength (2 ^ 128) : ℝ) / 20480))) :=
   exists_constTrue_oneSided_of_clyVacuousLength (Nat.le_refl _) hS
     (Or.inl (Nat.pow_lt_pow_right (by decide : 1 < 2) (by decide : 128 < 3980))) f
 
-/-- At `n = 2 ^ 4157` the constant-`true` circuit's error probability `1` is not at most the
-collision factor. The factor being less than `1` does not make the sharp magnification
-hypothesis satisfiable at this length. -/
-theorem not_constTrue_le_factor_at_two_pow_4157 (x : BitString (2 ^ 4157)) :
+example (S sizeD : ℕ) (hS : 1 ≤ S) (f : BitString (2 ^ 4096) → Bool) :
+    ∃ P : ProbabilisticB2Circuit (2 ^ 4096)
+        (2 * 2 ^ 4096 + 2 ^ 4096 / (32 * Nat.log 2 (Nat.log 2 (2 ^ 4096))) + 1 + sizeD),
+      ComputesWithOneSidedError P f
+        ((S : ℝ) * (3 * exp (-(clyLogSqOutputLength (2 ^ 4096) : ℝ) / 20480))) :=
+  exists_constTrue_oneSided_of_clyVacuousLength
+    (Nat.pow_le_pow_right (by decide : 0 < 2) (by decide : 128 ≤ 4096)) hS
+    (Or.inr ⟨le_rfl, Nat.pow_lt_pow_right (by decide : 1 < 2) (by decide : 4096 < 4157)⟩) f
+
+example (x : BitString (2 ^ 4157)) :
     ¬ errorProb (constTrueProb (2 ^ 4157) 1 (by decide)) (fun _ => false) x ≤
-        3 * Real.exp (-(clyLogSqOutputLength (2 ^ 4157) : ℝ) / 20480) := by
-  rw [errorProb_constTrue_false]
+        3 * exp (-(clyLogSqOutputLength (2 ^ 4157) : ℝ) / 20480) := by
+  rw [errorProb_eq_one_of_forall_ne _ _ x fun _ => by
+    simp [constTrueProb, constTrueCircuit, eval_oneGate, fullInterpretation]]
   exact not_le_of_gt (clyCollisionFactor_lt_one (Nat.le_refl _))
+
+private theorem clyLogSq_eq_div12 {n : ℕ}
+    (hge : 2 ^ 12 ≤ Nat.log 2 n) (hlt : Nat.log 2 n < 2 ^ 13) :
+    clyLogSqOutputLength n = (Nat.log 2 n) ^ 2 / (64 * 12) := by
+  simp [clyLogSqOutputLength, Nat.log_eq_of_pow_le_of_lt_pow hge hlt]
+
+private theorem clyLogSq_le_of_lt_pow {n a K : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi : n < 2 ^ a)
+    (haLo : 4157 < a) (haHi : a ≤ 2 ^ 13) (hdiv : (a - 1) ^ 2 / (64 * 12) ≤ K) :
+    clyLogSqOutputLength n ≤ K := by
+  have hge : 2 ^ 12 ≤ Nat.log 2 n :=
+    (by decide : 2 ^ 12 ≤ 4157).trans (Nat.le_log_of_pow_le (by decide) hlo)
+  have hlog : Nat.log 2 n ≤ a - 1 := by
+    have hlt : Nat.log 2 n < a := Nat.log_lt_of_lt_pow' (by omega) hhi
+    omega
+  have hlt : Nat.log 2 n < 2 ^ 13 := by omega
+  rw [clyLogSq_eq_div12 hge hlt]
+  exact (Nat.div_le_div_right (Nat.pow_le_pow_left hlog)).trans hdiv
+
+private theorem one_lt_mul_exp_neg_of_le {c K ℓ : ℕ} (hc : 0 < c) (hℓ : ℓ ≤ K)
+    (hlog : (K : ℝ) / 20480 < log c) : 1 < (c : ℝ) * exp (-(ℓ : ℝ) / 20480) := by
+  have hdiv : (ℓ : ℝ) / 20480 ≤ (K : ℝ) / 20480 :=
+    div_le_div_of_nonneg_right (Nat.cast_le.mpr hℓ) (by norm_num)
+  rw [neg_div, exp_neg, ← div_eq_mul_inv, lt_div_iff₀ (exp_pos _)]
+  exact (lt_log_iff_exp_lt (by exact_mod_cast hc)).mp (hdiv.trans_lt hlog)
+
+example {n : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi : n < 2 ^ 5309) :
+    1 < 2 * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by
+  have hℓ : clyLogSqOutputLength n ≤ 36686 :=
+    clyLogSq_le_of_lt_pow hlo hhi (by decide) (by decide)
+      (by decide : (5309 - 1) ^ 2 / (64 * 12) ≤ 36686)
+  have hlog : (36686 : ℝ) / 20480 < log 6 := by
+    rw [show (6 : ℝ) = 2 * 3 by norm_num, log_mul (by norm_num) (by norm_num)]
+    exact (by norm_num : (36686 : ℝ) / 20480 < 0.6931471803 + 1.0986122885).trans
+      (add_lt_add log_two_gt_d9 log_three_gt_d9)
+  have h6 : 1 < 6 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) :=
+    one_lt_mul_exp_neg_of_le (by decide) hℓ hlog
+  calc
+    1 < 6 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) := h6
+    _ = 2 * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by ring
+
+example {n : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi : n < 2 ^ 5879) :
+    1 < 3 * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by
+  have hℓ : clyLogSqOutputLength n ≤ 44988 :=
+    clyLogSq_le_of_lt_pow hlo hhi (by decide) (by decide)
+      (by decide : (5879 - 1) ^ 2 / (64 * 12) ≤ 44988)
+  have hlog : (44988 : ℝ) / 20480 < log 9 := by
+    rw [show (9 : ℝ) = 3 ^ 2 by norm_num, log_pow]
+    exact (by norm_num : (44988 : ℝ) / 20480 < 2 * 1.0986122885).trans
+      (mul_lt_mul_of_pos_left log_three_gt_d9 (by norm_num))
+  have h9 : 1 < 9 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) :=
+    one_lt_mul_exp_neg_of_le (by decide) hℓ hlog
+  calc
+    1 < 9 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) := h9
+    _ = 3 * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by ring
+
+example {n : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi : n < 2 ^ 6743) :
+    1 < 6 * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by
+  have hℓ : clyLogSqOutputLength n ≤ 59185 :=
+    clyLogSq_le_of_lt_pow hlo hhi (by decide) (by decide)
+      (by decide : (6743 - 1) ^ 2 / (64 * 12) ≤ 59185)
+  have hlog : (59185 : ℝ) / 20480 < log 18 := by
+    rw [show (18 : ℝ) = 2 * 3 ^ 2 by norm_num, log_mul (by norm_num) (by norm_num), log_pow]
+    exact (by norm_num : (59185 : ℝ) / 20480 < 0.6931471803 + 2 * 1.0986122885).trans
+      (add_lt_add log_two_gt_d9 (mul_lt_mul_of_pos_left log_three_gt_d9 (by norm_num)))
+  have h18 : 1 < 18 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) :=
+    one_lt_mul_exp_neg_of_le (by decide) hℓ hlog
+  calc
+    1 < 18 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) := h18
+    _ = 6 * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by ring
+
+example :
+    17 * (3 * exp (-(clyLogSqOutputLength (2 ^ 8192) : ℝ) / 20480)) < 1 ∧
+      12 * (3 * exp (-(clyLogSqOutputLength (2 ^ 8192) : ℝ) / 20480)) < 1 := by
+  rw [clyLogSqOutputLength_two_pow_8192]
+  have h17 : log 17 ≤ 4 * log 2 + 1 / 16 := by
+    have harg : (17 : ℝ) = 2 ^ 4 * (17 / 16) := by norm_num
+    calc
+      log 17 = log (2 ^ 4 * (17 / 16)) := by rw [harg]
+      _ = log (2 ^ 4) + log (17 / 16) := log_mul (by norm_num) (by norm_num)
+      _ = 4 * log 2 + log (17 / 16) := by rw [log_pow]
+      _ ≤ 4 * log 2 + (17 / 16 - 1) :=
+        add_le_add_left (log_le_sub_one_of_pos (by norm_num)) _
+      _ = 4 * log 2 + 1 / 16 := by norm_num
+  have h51 : log 51 < (80659 : ℝ) / 20480 := by
+    have harg : (51 : ℝ) = 3 * 17 := by norm_num
+    calc
+      log 51 = log (3 * 17) := by rw [harg]
+      _ = log 3 + log 17 := log_mul (by norm_num) (by norm_num)
+      _ ≤ log 3 + (4 * log 2 + 1 / 16) := add_le_add_left h17 _
+      _ < 1.0986122888 + (4 * 0.6931471808 + 1 / 16) := by
+        refine add_lt_add log_three_lt_d9 ?_
+        exact add_lt_add_right (mul_lt_mul_of_pos_left log_two_lt_d9 (by norm_num)) _
+      _ < (80659 : ℝ) / 20480 := by norm_num
+  have hlt : 51 * exp (-(80659 : ℝ) / 20480) < 1 := by
+    rw [neg_div, exp_neg, ← div_eq_mul_inv, div_lt_one (exp_pos _)]
+    exact (log_lt_iff_lt_exp (by norm_num)).mp h51
+  have h17lt : 17 * (3 * exp (-(80659 : ℝ) / 20480)) < 1 := by
+    calc
+      17 * (3 * exp (-(80659 : ℝ) / 20480)) = 51 * exp (-(80659 : ℝ) / 20480) := by ring
+      _ < 1 := hlt
+  exact ⟨h17lt, (mul_le_mul_of_nonneg_right (by norm_num : (12 : ℝ) ≤ 17)
+    (mul_nonneg (by norm_num) (exp_nonneg _))).trans_lt h17lt⟩
+
+end
 
 end CslibFrontierTests.Computability.MCSP.ExpanderWalkHashBoundary
