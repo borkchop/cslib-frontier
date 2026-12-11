@@ -10,15 +10,12 @@ module
 public import CslibFrontier.Computability.Complexity.FineGrained.CountingTreeBound
 import CslibFrontier.Computability.Complexity.FineGrained.CountingSparsifyContext
 import CslibFrontier.Computability.Complexity.FineGrained.SearchStep
-import CslibFrontier.Computability.Complexity.Problems.SAT.PolyTime
 import CslibFrontier.Computability.PolyTime.CNF.DeclaredInput
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.OCombinators
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Binary
 import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
 import CslibFrontier.Tactic.EncLen
 import CslibFrontier.Tactic.LinarithCast
 import CslibFrontier.Tactic.PolyTime
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.NatPower
 
 /-!
 # Uniform resources for counting sparsification
@@ -533,7 +530,7 @@ private theorem schedule_prefix_bounds {k K : ℕ} {MOf BOf : (Unit × ℕ) → 
 /-- Absorb a polynomial prepare cost, a polynomial per-round cost and a leaf envelope
 `2 ^ (Aₜ · scale n)` into `2 ^ ((Aₜ + Aq) · scale n)`, using a caller-supplied round bound
 `Cq · 2 ^ ((Aq : ℝ) · scale n)`. -/
-theorem declaredScheduleTimeEnvelope (k : ℕ) (scale : ℕ → ℝ)
+private theorem declaredScheduleTimeEnvelope (k : ℕ) (scale : ℕ → ℝ)
     (BOf : (Unit × ℕ) → ℕ) (K : ℕ) (D : (Unit × ℕ) → ℕ) (hscale : ∀ n, 0 ≤ scale n)
     (hD : PolyBounded (fun x : (Unit × ℕ × CNF ℕ) =>
         (encProd encUnit (encProd encUnary encCNF) x).length)
@@ -554,13 +551,7 @@ theorem declaredScheduleTimeEnvelope (k : ℕ) (scale : ℕ → ℝ)
           (rounds (BOf ((), x.1)) x.2 + 1) * (W x + R x) else 0) : ℕ) : ℝ) ≤
         (C : ℝ) * ((2 : ℝ) ^ (((Aₜ + Aq : ℕ) : ℝ) * scale x.1) *
           (((encProd encUnary encCNF x).length : ℝ) + 1) ^ E) + C := by
-  dsimp only
-  let U : ℕ × CNF ℕ → ℕ := fun (n, φ) =>
-    Cₜ * (2 * n + 3 + nodeBound K (D ((), n)) φ + 1) ^ dₜ
-  let R : ℕ × CNF ℕ → ℕ := fun (n, φ) =>
-    ⌈((U (n, φ) : ℕ) : ℝ) * (2 : ℝ) ^ ((Aₜ : ℝ) * scale n)⌉₊
-  let W : ℕ × CNF ℕ → ℕ := fun x =>
-    c * ((encProd encUnit (encProd encUnary encCNF) ((), x)).length + 1) ^ e
+  extract_lets U R W
   let size (x : (ℕ × CNF ℕ)) := (encProd encUnary encCNF x).length
   let P (x : (ℕ × CNF ℕ)) := (size x + 1) ^ d + W x + U x + 1
   have hP : PolyBounded size P := by
@@ -610,8 +601,7 @@ theorem declaredScheduleTimeEnvelope (k : ℕ) (scale : ℕ → ℝ)
       have hWU : ((W x + U x + 1 : ℕ) : ℝ) ≤ p := by
         dsimp only [P] at hPr
         cast_linarith [show (0 : ℝ) ≤ ((size x : ℝ) + 1) ^ d by positivity]
-      have _ := mul_le_mul_of_nonneg_right hWU (by positivity : 0 ≤ X)
-      cast_nlinarith [hX]
+      cast_nlinarith [hX, mul_le_mul_of_nonneg_right hWU (by positivity : 0 ≤ X)]
     have hprod := mul_le_mul hround hinside (by positivity) (by positivity)
     rw [ite_eq_left hx]
     calc
@@ -630,9 +620,21 @@ theorem declaredScheduleTimeEnvelope (k : ℕ) (scale : ℕ → ℝ)
         le_mul_of_one_le_left (by positivity) (le_add_of_nonneg_left (Nat.cast_nonneg Cq))
       _ = _ := by ring
 
+/-- `P + T ≤ (C' + 1) · L ^ d · Y` when `P ≤ L ^ d · Y` and `T ≤ C' · L ^ e · Y` for `e ≤ d`. -/
+theorem poly_add_rpow_le {P T L Y C' : ℝ} {d e : ℕ}
+    (hL : 1 ≤ L) (hY : 0 ≤ Y) (hC : 0 ≤ C') (hd : e ≤ d)
+    (hP : P ≤ L ^ d * Y) (hT : T ≤ C' * L ^ e * Y) :
+    P + T ≤ (C' + 1) * (L ^ d * Y) := by
+  have hpow : C' * (L ^ e * Y) ≤ C' * (L ^ d * Y) :=
+    mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right (pow_le_pow_right₀ hL hd) hY) hC
+  calc
+    P + T ≤ L ^ d * Y + C' * (L ^ e * Y) := by simpa [mul_assoc] using add_le_add hP hT
+    _ ≤ L ^ d * Y + C' * (L ^ d * Y) := add_le_add_right hpow _
+    _ = (C' + 1) * (L ^ d * Y) := by ring
+
 /-- The leaf counter's time, plus the polynomial cost of reading its tagged encoding, fits in the
 schedule's ceiling once the tagged encoding and the declared encoding are at most `L`. -/
-theorem declaredLeafTime_le {L leaf inner dProj dₜ denv Cₜ Cenv Aₜ t : ℕ} {s : ℝ}
+private theorem declaredLeafTime_le {L leaf inner dProj dₜ denv Cₜ Cenv Aₜ t : ℕ} {s : ℝ}
     (hdenvL : dProj ≤ denv) (hdenvT : dₜ ≤ denv) (hCenv : Cenv = Cₜ + 1) (hs : 0 ≤ s)
     (hleaf : leaf + 1 ≤ L) (hinner : inner + 1 ≤ L)
     (ht : (t : ℝ) ≤ (Cₜ : ℝ) * ((inner : ℝ) + 1) ^ dₜ * (2 : ℝ) ^ ((Aₜ : ℝ) * s)) :
@@ -656,14 +658,13 @@ theorem declaredLeafTime_le {L leaf inner dProj dₜ denv Cₜ Cenv Aₜ t : ℕ
       ((Cenv * L ^ denv : ℕ) : ℝ) * (2 : ℝ) ^ ((Aₜ : ℝ) * s) from
     Nat.cast_le.mp (hcast.trans (Nat.le_ceil _))
   rw [Nat.cast_add]
-  refine (add_le_add hpolyR hreal).trans ?_
-  have hprod : (L : ℝ) ^ denv * (2 : ℝ) ^ ((Aₜ : ℝ) * s) +
-      (Cₜ : ℝ) * (L : ℝ) ^ denv * (2 : ℝ) ^ ((Aₜ : ℝ) * s) =
-      ((Cenv * L ^ denv : ℕ) : ℝ) * (2 : ℝ) ^ ((Aₜ : ℝ) * s) := by
-    rw [← add_mul, Nat.cast_mul, Nat.cast_pow, hCenv]
-    simp only [Nat.cast_add, Nat.cast_one]
-    ring
-  rw [hprod]
+  refine (poly_add_rpow_le (L := (L : ℝ)) (Y := (2 : ℝ) ^ ((Aₜ : ℝ) * s))
+      (C' := (Cₜ : ℝ)) (d := denv) (e := denv)
+      (by exact_mod_cast (show 1 ≤ L by omega)) (by positivity)
+      (Nat.cast_nonneg _) le_rfl hpolyR hreal).trans ?_
+  refine le_of_eq ?_
+  rw [hCenv, Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_one]
+  ring
 
 /-- **Declared counter for a caller-supplied schedule and real exponent.**
 `MOf`, `BOf` and `D` are functions of the declared size. On every sparse prefix whose clause
@@ -678,8 +679,9 @@ theorem exists_declaredCounterOfSchedule (k : ℕ) (BOf MOf D : ℕ → ℕ) (K 
     (hθ : ComputableInPolyTime
       (fun (n, j, count) => decide (countingThreshold (MOf n) j ≤ count))
       (encProd encUnary (encProd encUnary encUnary)) encBool)
-    (hM1 : ∀ n, 1 ≤ MOf n) (hK : 1 ≤ K) (hM2 : ∀ n, 2 ≤ MOf n) (hkK : k ≤ K)
-    (hTB : ∀ n, CountingTreeBound (MOf n) K (BOf n) (D n) (hM1 n) hK)
+    (hK : 1 ≤ K) (hM2 : ∀ n, 2 ≤ MOf n) (hkK : k ≤ K)
+    (hTB : ∀ n, CountingTreeBound (MOf n) K (BOf n) (D n)
+      ((by decide : 1 ≤ 2).trans (hM2 n)) hK)
     (hD : PolyBounded (fun x : (ℕ × CNF ℕ) =>
       ((encProd encUnary encCNF) x).length) (fun x => D x.1))
     (hscale : ∀ n, 0 ≤ scale n)
@@ -704,6 +706,7 @@ theorem exists_declaredCounterOfSchedule (k : ℕ) (BOf MOf D : ℕ → ℕ) (K 
       (∀ x, (T x : ℝ) ≤ c * ((2 : ℝ) ^ ((A : ℝ) * scale x.1) *
         ((((encProd encUnary encCNF) x).length : ℝ) + 1) ^ e) + c) ∧
       (∀ x, S x ≤ a * (((encProd encUnary encCNF) x).length + 1) ^ b) := by
+  have hM1 : ∀ n, 1 ≤ MOf n := fun n => (by decide : 1 ≤ 2).trans (hM2 n)
   let BCtx : (Unit × ℕ) → ℕ := fun p => BOf p.2
   let MCtx : (Unit × ℕ) → ℕ := fun p => MOf p.2
   let DCtx : (Unit × ℕ) → ℕ := fun p => D p.2

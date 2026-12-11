@@ -12,7 +12,6 @@ import CslibFrontier.Computability.Complexity.FineGrained.CountingSparsification
 import CslibFrontier.Computability.Complexity.FineGrained.CountingParameterBounds
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.BinaryOrder
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Max
 import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
 public import CslibFrontier.Computability.Complexity.FineGrained.CountingEndpoint
 import CslibFrontier.Computability.PolyTime.BooleanAnalysis.BoundedIncidenceCounter
@@ -82,8 +81,11 @@ private theorem two_le_thresholdBase (k n : ℕ) : 2 ≤ thresholdBase k n :=
 
 private theorem computableInPolyTime_divisor :
     ComputableInPolyTime divisor encUnary encNat := by
+  have hid : ComputableInPolyTime id encUnary encUnary := by
+    polytime
   have hgroups : ComputableInPolyTime numGroups encUnary encNat :=
-    ParameterCheck.computableInPolyTime_numGroups.comp ComputableInPolyTime.unary_to_binary
+    ParameterCheck.computableInPolyTime_numGroups.comp
+      (ComputableInPolyTime.unary_to_binary.comp hid)
   unfold divisor BranchedSparseCNFCounter.leafSearchDivisor
   exact ComputableInPolyTime.binary_max' (by fun_prop) hgroups
 
@@ -283,7 +285,7 @@ open BranchedSparseCNFCounter
 open Sparsify (rounds)
 
 /-- Generic declared join; its leaf premises are discharged by the frozen #1337 interface below. -/
-theorem exists_declared_contract_of_leaf (k : ℕ) (g : (ℕ × CNF ℕ) → ℕ)
+private theorem exists_declared_contract_of_leaf (k : ℕ) (g : (ℕ × CNF ℕ) → ℕ)
     {t s : (ℕ × CNF ℕ) → ℕ} (hg : ComputableInO g (encProd encUnary encCNF) encNat t s)
     (hcorrect : ∀ n ψ, (∀ cl ∈ ψ, cl.length ≤ k) →
       ψ.vars.toFinset ⊆ Finset.range n → g (n, ψ) = ψ.modelCount)
@@ -303,7 +305,6 @@ theorem exists_declared_contract_of_leaf (k : ℕ) (g : (ℕ × CNF ℕ) → ℕ
   obtain ⟨Cq, _, hq⟩ := exists_clamped_rounds_le_interpolationScale
   refine exists_declaredCounterOfSchedule k divisor (thresholdBase k) (depthCoeff k) (width k)
     interpolationScale computableInPolyTime_divisor (computableInPolyTime_thresholdCompare k)
-    (fun n => (by decide : 1 ≤ 2).trans (two_le_thresholdBase k n))
     ((by decide : 1 ≤ 2).trans (two_le_width k)) (two_le_thresholdBase k) (le_width k)
     (treeBound k) (polyBounded_depthCoeff_full k) (fun n => interpolationScale_nonneg n)
     hg (fun n ψ hw hsub _ => hcorrect n ψ hw hsub) hcap hspace Cₜ dₜ Aₜ 16 Cq
@@ -319,7 +320,7 @@ theorem exists_declared_contract_of_leaf (k : ℕ) (g : (ℕ × CNF ℕ) → ℕ
 
 /-- The accepted full declared-count telescope, conditional privately only on the remaining
 concrete branch evaluator obligations. No leaf, prefix, clock or final-guard premise remains. -/
-theorem exists_declared_contract (k N₀_branch : ℕ) {branchEval : BranchEvalInput → ℕ}
+private theorem exists_declared_contract (k N₀_branch : ℕ) {branchEval : BranchEvalInput → ℕ}
     (cBranch : NativeCertificate branchEval encBranchEvalInput encNat)
     (hbranch : ∀ n' eqs', checkBranchFeasible N₀_branch (n', eqs') = true →
       branchEval (prepareBranchEvalInput (n', eqs')) = HeavyBranchFold.rootCount n' eqs')
@@ -394,19 +395,16 @@ theorem exists_declared_contract (k N₀_branch : ℕ) {branchEval : BranchEvalI
       exact (pow_le_pow_right₀ hL1 (Nat.le_max_left _ _)).trans
         (le_mul_of_one_le_right (pow_nonneg (by linarith : (0 : ℝ) ≤ L) _) hY)
     rw [Nat.cast_add]
-    refine (add_le_add hpadR hreal).trans ?_
+    refine (poly_add_rpow_le (L := L) (Y := Y)
+        (C' := (Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ) (d := dBig) (e := ePad * dₜ)
+        hL1 (by positivity) (by positivity)
+        (Nat.le_max_right _ _) hpadR hreal).trans ?_
     have hC : (Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ + 1 = (Cbig : ℝ) := by
       dsimp [Cbig]
       rw [Nat.cast_add (Cₜ * (cOut + 1) ^ dₜ) 1, Nat.cast_mul Cₜ ((cOut + 1) ^ dₜ),
         Nat.cast_pow (cOut + 1) dₜ, Nat.cast_one]
-    calc L ^ dBig * Y + (Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ * L ^ (ePad * dₜ) * Y
-        ≤ L ^ dBig * Y + (Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ * L ^ dBig * Y := by
-          gcongr
-          exact Nat.le_max_right _ _
-        _ = ((Cₜ : ℝ) * ((cOut + 1 : ℕ) : ℝ) ^ dₜ + 1) * (L ^ dBig * Y) := by ring
-        _ = (Cbig : ℝ) * L ^ dBig * Y := by rw [hC]; ring
-        _ = (Cbig : ℝ) * L ^ dBig * (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.1) := by
-            simp [Y]
+    rw [hC]
+    simp [Y, mul_assoc]
   exact exists_declared_contract_of_leaf k (fun x => leaf (pad x)) hg
     (fun n ψ hw hsub => branchedSparseCNFLeafCounter_eq_modelCount hbranch () n ψ hw hsub)
     (fun x => branchedSparseCNFLeafCounter_le_two_pow_numVars k N₀_leaf N₀_top N₀_branch
