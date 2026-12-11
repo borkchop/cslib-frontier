@@ -7,7 +7,6 @@ Authors: Samuel Schlesinger, Dan Borkhus
 module
 -- upstream: local-only (tests)
 
-import CslibFrontier.Computability.Circuit.Pi
 import CslibFrontier.Computability.MCSP.SharpMagnification.ExpanderWalkHash
 import Mathlib.Analysis.Complex.ExponentialBounds
 
@@ -33,7 +32,7 @@ These checks do not prove a circuit lower bound.
 
 namespace CslibFrontierTests.Computability.MCSP.ExpanderWalkHashBoundary
 
-open Cslib Cslib.Circuits Cslib.Circuits.Boolean Cslib.BitString
+open Cslib.Circuits Cslib.BitString
 open Cslib.MCSP.SharpMagnification
 open Real
 
