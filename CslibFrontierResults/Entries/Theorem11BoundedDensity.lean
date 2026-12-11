@@ -16,18 +16,16 @@ register_result "theorem11-bounded-density" where
   topic := "fine-grained complexity"
   sources := [
     { paper := OpenAI2026ETH, theorem := "Theorem 1.1",
-      locator := "main_full_version.tex lines 73–84, and quantitative-reduction.tex lines \
+      locator := "main_full_version.tex lines 73–85, and quantitative-reduction.tex lines \
         363–369, openai/math at 7ef5c0cc5ca4b0e072b7a050fca09ab24bc6fa3a" }
   ]
   theorems := [Cslib.Complexity.Theorem11BoundedDensity.exists_theorem11Counter_boundedDensity]
-  review := agentReviewed
-  reviewNote := "Samuel Schlesinger's scan (comment 7609239294) checked this statement \
-    against openai/math main_full_version.tex Theorem 1.1 and quantitative-reduction.tex \
-    lines 363–369 at 7ef5c0cc5c."
-  scope := "One deterministic multitape machine, for each fixed k ≥ 2, on declared inputs \
+  review := recorded
+  scope := "One deterministic multitape machine, for each k : ℕ, on declared inputs \
     encoded by encProd encUnary encCNF. On a valid declared k-CNF it returns the model count \
     over Finset.range n; otherwise it returns 0. For n ≥ 20 the time is \
-    (n + m + 1)^O_k(1) · 2^O_k(sharpCountingExponent n). For each D, on m ≤ D n the same time \
+    (n + m + 1)^O_k(1) · 2^O_k(sharpCountingExponent n). For each D : ℕ (equivalent to a real \
+    D > 0 via ⌈D⌉₊), on m ≤ D n the same time \
     is (n + m + 1)^O_k(1) · 2^O_{k,D}(boundedDensityExponent n), and the polynomial degree does \
     not depend on D. Workspace is polynomial in n + m. Logarithms are natural and shifted by \
     sixteen. The clause-network arm is the library contraction at truncation ℓ = 1 and modulus \
