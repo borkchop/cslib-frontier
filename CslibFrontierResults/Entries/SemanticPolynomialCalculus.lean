@@ -10,7 +10,6 @@ import CslibFrontier.Logics.Propositional.Algebraic.BitPigeonhole
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.NDivisionApproximation
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.PseudoReduction
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Semantic
-import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaBitPigeonhole
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaPiSize
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaRestriction
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.SigmaPiSigmaSize
@@ -48,36 +47,6 @@ register_result "semantic-polynomial-calculus-bit-pigeonhole-degree" where
     say d ≠ 0 at ℓ = 1, 2, and is not settled here at ℓ = 3, 4. The clauses of an unordered pair \
     of pigeons occur once, while the source lists both orders. The proof substitutes into the \
     formal polynomial calculus instead of using the source's pigeon degree."
-
-register_result "semantic-sigma-pi-sigma-bit-pigeonhole-size" where
-  title := "Alekseev et al.: semantic ΣΠΣ polynomial calculus size lower bound for the bit \
-    pigeonhole principle"
-  topic := "proof complexity"
-  sources := [
-    { paper := AlekseevGryaznovItsyksonPitassiRobereTzameret2026,
-      theorem := "Theorem 3.2",
-      locator := "ECCC TR26-316, Theorem 3.2 and its proof (pp. 20–23)" }
-  ]
-  theorems := [
-    Cslib.Logic.PL.SemanticPC.exp_div_four_lt_ncard_productTerms_bitPigeonhole
-  ]
-  review := .recorded
-  reviewNote := "Statement compared with the 10 November 2026 release of ECCC TR26-316 by its \
-    author only; independent statement-to-source check pending. The source is a preprint that is \
-    not peer reviewed."
-  scope := "Over ZMod 2. A line is a ΣΠΣ circuit (SigmaPiSigma (Fin m × Fin ℓ)), read through the \
-    set of points where it vanishes. A refutation is IsSemanticRefutation of the zero sets of the \
-    clause polynomials of CNF.bitPigeonhole m ℓ: every line is the zero set of an axiom, the whole \
-    cube, or contains the intersection of two earlier lines, and some line is empty. The size is \
-    the number of distinct non-zero functions computed by product terms of the lines \
-    (SemanticPC.productTerms). For ℓ ≥ 12 and k = ⌊2^ℓ / (192 ℓ)⌋, that size is greater than \
-    exp(k^2 / m) / 4. ℓ ≥ 12 is exactly the range in which k ≥ 1, that is 192 ℓ ≤ 2^ℓ. The source \
-    also writes the bound as 2^Ω(n^2 / (m ℓ^2)) and, once k ≥ n / (384 ℓ), as \
-    (1/4) exp(n^2 / (384^2 m ℓ^2)); this entry states the explicit bound the proof gives. There is \
-    no separate hypothesis m > 2^ℓ: for m ≤ 2^ℓ the formula is satisfiable, so a refutation \
-    already forces m > 2^ℓ. The clauses of an unordered pair of pigeons occur once, while the \
-    source lists both orders. Not claimed: that a semantic Res(⊕) development imports this \
-    statement, and the applications in later sections of the report."
 
 register_result "semantic-polynomial-calculus-simulation" where
   title := "Polynomial calculus simulates semantic polynomial calculus over F₂ with three times \
