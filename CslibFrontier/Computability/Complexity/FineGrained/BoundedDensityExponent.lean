@@ -84,4 +84,21 @@ theorem boundedDensityExponent_nonneg (n : ℕ) : 0 ≤ boundedDensityExponent n
 theorem boundedDensityExponent_zero : boundedDensityExponent 0 = 0 := by
   simp [boundedDensityExponent]
 
+/-- For `n ≥ 20`, `log (n + 16) ≤ n`. -/
+theorem log_add_sixteen_le_self {n : ℕ} (hn : 20 ≤ n) :
+    Real.log ((n : ℝ) + 16) ≤ n := by
+  have h2n : n + 16 ≤ 2 ^ n := by
+    refine Nat.le_induction (by decide : 20 + 16 ≤ 2 ^ 20) (fun k hk ih => ?_) n hn
+    calc k + 1 + 16 = k + 16 + 1 := by omega
+      _ ≤ 2 ^ k + 2 ^ k := Nat.add_le_add ih Nat.one_le_two_pow
+      _ = 2 ^ (k + 1) := by rw [← Nat.two_mul, mul_comm, ← Nat.pow_succ]
+  have hexp : ((2 ^ n : ℕ) : ℝ) ≤ Real.exp n := by
+    calc ((2 ^ n : ℕ) : ℝ) = (2 : ℝ) ^ n := by norm_cast
+      _ ≤ (Real.exp 1) ^ n := by
+          gcongr
+          exact (by linarith [Real.exp_one_gt_d9] : (2 : ℝ) ≤ Real.exp 1)
+      _ = Real.exp n := by rw [← Real.exp_natCast_mul]; simp
+  have hcast : (n : ℝ) + 16 ≤ ((2 ^ n : ℕ) : ℝ) := by exact_mod_cast h2n
+  exact (Real.log_le_iff_le_exp (by positivity)).mpr (hcast.trans hexp)
+
 end Cslib.Complexity.SubexponentialSAT
