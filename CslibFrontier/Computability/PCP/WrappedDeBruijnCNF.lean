@@ -192,44 +192,36 @@ private theorem payload_bit {k : ℕ} (w : Fin (k + 1) → ZMod 2) (j : Fin (k +
   rw [List.getD_eq_getElem?_getD, List.getElem?_ofFn, dite_eq_left j.isLt]
   simp
 
-private theorem bitClause_eq_anchor {k m : ℕ} (v : WrappedDeBruijnVertex k m)
+/-- On a real vertex the bit clause holds when the anchor differs or color index `1` meets a
+polarity. -/
+private theorem bitClause_eq_true_iff {k m : ℕ} (v : WrappedDeBruijnVertex k m)
     (colors : Fin 3 → ℕ) (cl : WrappedDeBruijnClause k m) :
     wrappedDeBruijnBitClause v.2.val (List.ofFn fun j => BitString.bitEquiv (v.1 j)) colors
         (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)) cl.anchor.2.val cl.polarity =
-      (decide (cl.anchor ≠ v) ||
+      true ↔
+      cl.anchor ≠ v ∨
         ((decide (colors 0 = 1) == cl.polarity 0) ||
           (decide (colors 1 = 1) == cl.polarity 1) ||
-          (decide (colors 2 = 1) == cl.polarity 2))) := by
-  let wordEq := (List.range (k + 1)).all fun i =>
+          (decide (colors 2 = 1) == cl.polarity 2)) = true := by
+  set wordEq := (List.range (k + 1)).all fun i =>
     (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)).getD i false ==
       (List.ofFn fun j => BitString.bitEquiv (v.1 j)).getD i false
+    with hword
   have hwords : wordEq = true ↔ cl.anchor.1 = v.1 := by
-    unfold wordEq
-    rw [List.all_eq_true]
+    rw [hword, List.all_eq_true]
     constructor
     · intro hall
       funext j
       have hbit := hall j.val (List.mem_range.mpr j.isLt)
-      rw [payload_bit, payload_bit] at hbit
-      exact BitString.bitEquiv.injective (beq_iff_eq.mp hbit)
+      rw [payload_bit, payload_bit, beq_iff_eq] at hbit
+      exact BitString.bitEquiv.injective hbit
     · intro heq i hi
       have hlt := List.mem_range.mp hi
       rw [payload_bit cl.anchor.1 ⟨i, hlt⟩, payload_bit v.1 ⟨i, hlt⟩, beq_iff_eq, heq]
-  have hlay : cl.anchor.2 = v.2 ↔ cl.anchor.2.val = v.2.val := by rw [Fin.ext_iff]
-  have hprop : cl.anchor ≠ v ↔ cl.anchor.2.val ≠ v.2.val ∨ wordEq ≠ true := by
-    rw [Ne, Prod.ext_iff, not_and_or, or_comm, hlay, ← hwords]
-  have hnot (b : Bool) : decide (b ≠ true) = !b := by cases b <;> decide
-  have hdec : decide (cl.anchor ≠ v) =
-      (decide (cl.anchor.2.val ≠ v.2.val) || !wordEq) := by
-    rw [decide_eq_decide.mpr hprop, Bool.decide_or, hnot]
-  let hit := (decide (colors 0 = 1) == cl.polarity 0) ||
-    (decide (colors 1 = 1) == cl.polarity 1) || (decide (colors 2 = 1) == cl.polarity 2)
-  calc
-    wrappedDeBruijnBitClause v.2.val (List.ofFn fun j => BitString.bitEquiv (v.1 j)) colors
-        (List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j)) cl.anchor.2.val cl.polarity
-      = ((decide (cl.anchor.2.val ≠ v.2.val) || !wordEq) || hit) := by
-        simp [wrappedDeBruijnBitClause, List.length_ofFn, hit, wordEq]
-    _ = (decide (cl.anchor ≠ v) || hit) := congr_arg (fun b => b || hit) hdec.symm
+  have hneq : cl.anchor.2.val ≠ v.2.val ∨ wordEq ≠ true ↔ cl.anchor ≠ v := by
+    simp only [ne_eq, Prod.ext_iff, not_and_or, Fin.ext_iff, hwords, or_comm]
+  simp only [wrappedDeBruijnBitClause, List.length_ofFn, Bool.or_eq_true_iff, decide_eq_true_eq]
+  rw [← hword, Bool.not_eq, hneq]
 
 /-- On a real vertex, with the payload read least-significant bit first, the callback accepts
 exactly when the coloring instance does. Index `1` is true and every other index is false. -/
@@ -244,13 +236,11 @@ theorem wrappedDeBruijnCNFAccepts_iff {k m : ℕ} (cls : List (WrappedDeBruijnCl
   simp only [List.all_eq_true]
   constructor
   · intro h cl hcl hanchor
-    have hbit := h cl hcl
-    rw [bitClause_eq_anchor v colors cl] at hbit
-    rcases Bool.or_eq_true_iff.mp hbit with hne | hok
-    · exact absurd hanchor (of_decide_eq_true hne)
+    rcases (bitClause_eq_true_iff v colors cl).mp (h cl hcl) with hne | hok
+    · exact absurd hanchor hne
     · exact clauseOk_eq_exists.mp hok
   · intro h cl hcl
-    rw [bitClause_eq_anchor v colors cl, Bool.or_eq_true, decide_eq_true_eq]
+    apply (bitClause_eq_true_iff v colors cl).mpr
     by_cases hanchor : cl.anchor = v
     · exact Or.inr (clauseOk_eq_exists.mpr (h cl hcl hanchor))
     · exact Or.inl hanchor
