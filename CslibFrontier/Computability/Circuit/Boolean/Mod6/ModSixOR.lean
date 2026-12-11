@@ -15,16 +15,10 @@ public import Mathlib.Data.ZMod.Basic
 import CslibFrontier.Foundations.BooleanAnalysis.OrDegree
 import CslibFrontier.Foundations.Data.BitString.Support.Equiv
 import CslibFrontier.Foundations.Data.Finsupp.SumLeTwo
-import CslibFrontier.Foundations.Data.MvPolynomial.Degrees
 import CslibFrontier.Foundations.Data.MvPolynomial.Shift
 import CslibFrontier.Foundations.Data.MvPolynomial.Substitution
 import CslibFrontier.Foundations.Data.ZMod.Two
 import CslibFrontier.Tactic.TotalDegree
-import Mathlib.Algebra.BigOperators.Fin
-import Mathlib.Algebra.MvPolynomial.CommRing
-import Mathlib.Data.Fin.SuccPred
-import Mathlib.Data.Fin.Tuple.Basic
-import Mathlib.Data.Finset.Union
 import Mathlib.FieldTheory.Finite.Basic
 
 /-!
