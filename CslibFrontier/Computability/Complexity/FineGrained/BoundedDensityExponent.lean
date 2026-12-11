@@ -310,4 +310,76 @@ theorem add_two_div_sqrt_log_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n)
         simp only [boundedDensityExponent, L]
         exact mul_div_assoc (8 : ℝ) (n : ℝ) _
 
+/-- A linear number of literal occurrences has quotient `O_B(boundedDensityExponent n)`. -/
+theorem occurrences_div_le_boundedDensityExponent {B n N : ℕ} (hn : 20 ≤ n)
+    (hN : N ≤ B * n) :
+    ((N + 1 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2))) ≤
+      ((128 * (B + 1) : ℕ) : ℝ) * boundedDensityExponent n := by
+  have hm2 : 2 ≤ N + 2 := by omega
+  have hM : N + 2 ≤ (B + 1) * n + 2 :=
+    (Nat.add_le_add_right hN 2).trans
+      (Nat.add_le_add_right (Nat.mul_le_mul_right n (Nat.le_succ B)) 2)
+  have hdiv := div_sqrt_log_le_of_le hm2 hM
+  have hdouble : (B + 1) * n + 2 ≤ 2 * ((B + 1) * n) := by
+    have ha : 2 ≤ (B + 1) * n :=
+      (show 2 ≤ n by omega).trans (Nat.le_mul_of_pos_left n (by omega : 0 < B + 1))
+    exact (Nat.add_le_add_left ha ((B + 1) * n)).trans_eq (Nat.two_mul _).symm
+  have hlogmono : Nat.sqrt (Nat.log 2 (n + 2)) ≤
+      Nat.sqrt (Nat.log 2 ((B + 1) * n + 2)) :=
+    Nat.sqrt_le_sqrt (Nat.log_mono_right
+      (Nat.add_le_add_right (Nat.le_mul_of_pos_left n (by omega : 0 < B + 1)) 2))
+  have hqpos : (0 : ℝ) < Nat.sqrt (Nat.log 2 ((B + 1) * n + 2)) :=
+    Nat.cast_pos.mpr (Nat.sqrt_pos.mpr (Nat.log_pos one_lt_two (by omega : 2 ≤ (B + 1) * n + 2)))
+  have hspos : (0 : ℝ) < Nat.sqrt (Nat.log 2 (n + 2)) :=
+    Nat.cast_pos.mpr (Nat.sqrt_pos.mpr (Nat.log_pos one_lt_two (by omega)))
+  have hbase := add_two_div_sqrt_log_le_boundedDensityExponent hn
+  have hnum : (((B + 1) * n + 2 : ℕ) : ℝ) ≤
+      2 * ((B + 1 : ℕ) : ℝ) * ((n + 2 : ℕ) : ℝ) := by
+    have hcast : (((B + 1) * n + 2 : ℕ) : ℝ) ≤ 2 * (((B + 1) * n : ℕ) : ℝ) := by
+      exact_mod_cast hdouble
+    calc (((B + 1) * n + 2 : ℕ) : ℝ)
+        ≤ 2 * (((B + 1) * n : ℕ) : ℝ) := hcast
+      _ = 2 * ((B + 1 : ℕ) : ℝ) * (n : ℝ) := by simp [Nat.cast_mul]; ring
+      _ ≤ 2 * ((B + 1 : ℕ) : ℝ) * ((n + 2 : ℕ) : ℝ) := by
+          gcongr
+          omega
+  have hMquot : (((B + 1) * n + 2 : ℕ) : ℝ) /
+      ↑(Nat.sqrt (Nat.log 2 ((B + 1) * n + 2))) ≤
+      (2 * ((B + 1 : ℕ) : ℝ) * ((n + 2 : ℕ) : ℝ)) /
+        ↑(Nat.sqrt (Nat.log 2 (n + 2))) := by
+    rw [div_le_div_iff₀ hqpos hspos]
+    calc (((B + 1) * n + 2 : ℕ) : ℝ) * ↑(Nat.sqrt (Nat.log 2 (n + 2)))
+        ≤ (2 * ((B + 1 : ℕ) : ℝ) * ((n + 2 : ℕ) : ℝ)) *
+            ↑(Nat.sqrt (Nat.log 2 (n + 2))) := by gcongr
+      _ ≤ (2 * ((B + 1 : ℕ) : ℝ) * ((n + 2 : ℕ) : ℝ)) *
+            ↑(Nat.sqrt (Nat.log 2 ((B + 1) * n + 2))) := by
+          gcongr
+  have hsqrtN : 0 < Nat.sqrt (Nat.log 2 (N + 2)) := by
+    have h1 : 1 ≤ Nat.sqrt (Nat.log 2 (N + 2)) := by
+      rw [Nat.le_sqrt]
+      simpa using Nat.le_log_of_pow_le one_lt_two (by omega : 2 ≤ N + 2)
+    omega
+  have hNle : ((N + 1 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2))) ≤
+      ((N + 2 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2))) := by
+    rw [div_le_div_iff_of_pos_right (by exact_mod_cast hsqrtN : (0 : ℝ) < _)]
+    exact_mod_cast (show N + 1 ≤ N + 2 by omega)
+  have hscale : (2 * ((B + 1 : ℕ) : ℝ) * ((n + 2 : ℕ) : ℝ)) /
+      ↑(Nat.sqrt (Nat.log 2 (n + 2))) ≤
+      2 * ((B + 1 : ℕ) : ℝ) * (8 * boundedDensityExponent n) := by
+    rw [mul_div_assoc]
+    exact mul_le_mul_of_nonneg_left hbase (mul_nonneg (by norm_num) (Nat.cast_nonneg _))
+  calc ((N + 1 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2)))
+      ≤ (8 * (((B + 1) * n + 2 : ℕ) : ℝ)) /
+          ↑(Nat.sqrt (Nat.log 2 ((B + 1) * n + 2))) := hNle.trans hdiv
+    _ = 8 * ((((B + 1) * n + 2 : ℕ) : ℝ) /
+          ↑(Nat.sqrt (Nat.log 2 ((B + 1) * n + 2)))) := by ring
+    _ ≤ 8 * ((2 * ((B + 1 : ℕ) : ℝ) * ((n + 2 : ℕ) : ℝ)) /
+          ↑(Nat.sqrt (Nat.log 2 (n + 2)))) :=
+        mul_le_mul_of_nonneg_left hMquot (by norm_num)
+    _ ≤ 8 * (2 * ((B + 1 : ℕ) : ℝ) * (8 * boundedDensityExponent n)) :=
+        mul_le_mul_of_nonneg_left hscale (by norm_num)
+    _ = ((128 * (B + 1) : ℕ) : ℝ) * boundedDensityExponent n := by
+        simp only [Nat.cast_mul, Nat.cast_ofNat]
+        ring
+
 end Cslib.Complexity.SubexponentialSAT
