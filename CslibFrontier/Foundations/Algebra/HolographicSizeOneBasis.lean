@@ -8,14 +8,11 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Init
-public import Mathlib.Data.ZMod.Basic
+public import Mathlib.Algebra.Field.ZMod
 public import Mathlib.LinearAlgebra.Matrix.Adjugate
 public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 
-import Mathlib.Algebra.Field.ZMod
-import Mathlib.RingTheory.Localization.FractionRing
 import Mathlib.Tactic.LinearCombination
-import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
 /-!
@@ -131,29 +128,6 @@ This is the algebraic condition Cai–Lu use for a common size-one basis; see th
 @[expose] def IsCommonSizeOneMatchgateBasis (B : Matrix (Fin 2) (Fin 2) F) : Prop :=
   B.det ≠ 0 ∧ (EvenGenParity B ∨ OddGenParity B) ∧ (EvenRecParity B ∨ OddRecParity B)
 
-/-- `ω² = 2` and `ω³ = ±1` force `8 = 1`, hence `7 = 0`.
-
-For `k = 3` this is the equational step of [CaiLu2011, Section 5.1]: `(ω²)³ = 2³` and
-`(ω³)² = 1`. -/
-private lemma seven_eq_zero_of_omega_sq_eq_two {ω : F} (hsq : ω ^ 2 = 2)
-    (hcu : ω ^ 3 = 1 ∨ ω ^ 3 = -1) : (7 : F) = 0 := by
-  have h6 : ω ^ 6 = 8 := by
-    calc
-      ω ^ 6 = (ω ^ 2) ^ 3 := by ring
-      _ = 2 ^ 3 := by rw [hsq]
-      _ = 8 := by norm_num
-  have h1 : ω ^ 6 = 1 := by
-    rcases hcu with h | h
-    · calc
-        ω ^ 6 = (ω ^ 3) ^ 2 := by ring
-        _ = 1 := by rw [h]; ring
-    · calc
-        ω ^ 6 = (ω ^ 3) ^ 2 := by ring
-        _ = (-1) ^ 2 := by rw [h]
-        _ = 1 := by ring
-  have h81 : (8 : F) = 1 := by rw [← h6, h1]
-  linear_combination h81
-
 private lemma genCross_eq {B : Matrix (Fin 2) (Fin 2) F} :
     equalityGenStd B 0 1 = B 0 0 * B 1 0 + B 0 1 * B 1 1 := rfl
 
@@ -262,41 +236,23 @@ private lemma sq_of_cross_even {a b c d : F}
     (mul_eq_zero.mp hcert).resolve_left (mul_ne_zero h3 (pow_ne_zero 2 hdet))
   exact ⟨by linear_combination hzero, hb⟩
 
+/-- `x² = 2 b²` and `x³ = -b³`, with `b ≠ 0`, force `7 = 0` in an integral domain.
+
+`(x²)³ = 8 b⁶` and `(x³)² = b⁶`, so `7 b⁶ = 0`. This is the equational step of
+[CaiLu2011, Section 5.1] without a fraction-field quotient. -/
+private lemma seven_eq_zero_of_sq_eq_two_mul {x b : F} (hsq : x ^ 2 = 2 * b ^ 2)
+    (hcu : x ^ 3 = -b ^ 3) (hb : b ≠ 0) : (7 : F) = 0 := by
+  have h7 : 7 * b ^ 6 = 0 := by
+    linear_combination (x ^ 3 - b ^ 3) * hcu -
+      (x ^ 4 + 2 * b ^ 2 * x ^ 2 + 4 * b ^ 4) * hsq
+  exact (mul_eq_zero.mp h7).resolve_right (pow_ne_zero 6 hb)
+
 private lemma seven_eq_zero_cross_even {a b c d : F}
     (hg : a * c + b * d = 0) (hr3 : (a - b) ^ 3 + b ^ 3 = 0)
     (hr1 : (d - c) ^ 2 * (a - b) + b * d ^ 2 = 0) (hdet : a * d - b * c ≠ 0) :
     (7 : F) = 0 := by
   obtain ⟨hsq, hb⟩ := sq_of_cross_even hg hr3 hr1 hdet
-  have hcu : (a - b) ^ 3 = -b ^ 3 := by linear_combination hr3
-  let K := FractionRing F
-  have hinj : Function.Injective (algebraMap F K) := IsFractionRing.injective F K
-  have hb0 : algebraMap F K b ≠ 0 := fun h => hb (hinj (h.trans (map_zero _).symm))
-  let ω : K := algebraMap F K (a - b) * (algebraMap F K b)⁻¹
-  have hwb : ω * algebraMap F K b = algebraMap F K (a - b) := by
-    rw [mul_assoc, inv_mul_cancel₀ hb0, mul_one]
-  have hsqω : ω ^ 2 = 2 := by
-    apply mul_right_cancel₀ (pow_ne_zero 2 hb0)
-    calc
-      ω ^ 2 * (algebraMap F K b) ^ 2 = (ω * algebraMap F K b) ^ 2 := by ring
-      _ = (algebraMap F K (a - b)) ^ 2 := by rw [hwb]
-      _ = algebraMap F K ((a - b) ^ 2) := by rw [map_pow]
-      _ = algebraMap F K (2 * b ^ 2) := by rw [hsq]
-      _ = algebraMap F K 2 * (algebraMap F K b) ^ 2 := by rw [map_mul, map_pow]
-      _ = 2 * (algebraMap F K b) ^ 2 := by rw [map_ofNat]
-  have hcuω : ω ^ 3 = -1 := by
-    apply mul_right_cancel₀ (pow_ne_zero 3 hb0)
-    calc
-      ω ^ 3 * (algebraMap F K b) ^ 3 = (ω * algebraMap F K b) ^ 3 := by ring
-      _ = (algebraMap F K (a - b)) ^ 3 := by rw [hwb]
-      _ = algebraMap F K ((a - b) ^ 3) := by rw [map_pow]
-      _ = algebraMap F K (-b ^ 3) := by rw [hcu]
-      _ = -(algebraMap F K b) ^ 3 := by rw [map_neg, map_pow]
-      _ = (-1) * (algebraMap F K b) ^ 3 := by ring
-  have h7K : (7 : K) = 0 := seven_eq_zero_of_omega_sq_eq_two hsqω (Or.inr hcuω)
-  have h70 : algebraMap F K (7 : F) = algebraMap F K 0 := by
-    rw [map_zero, map_ofNat (algebraMap F K) 7]
-    exact h7K
-  exact hinj h70
+  exact seven_eq_zero_of_sq_eq_two_mul hsq (by linear_combination hr3) hb
 
 private lemma seven_eq_zero_cross_odd {a b c d : F}
     (hg : a * c + b * d = 0) (he0 : (d - c) ^ 3 - d ^ 3 = 0)
@@ -338,10 +294,10 @@ private lemma false_of_sq_odd {a b c d : F}
 `[0, 1, 1, 1]` forces `7 = 0` in an integral domain.
 
 The even-recognizer branch produces `x = a - b` and `y = b ≠ 0` with `x² = 2 y²` and
-`x³ = -y³`. In the fraction field, `ω = x / y` satisfies `ω² = 2` and `ω³ = -1`, and
-[CaiLu2011, Section 5.1] then forces `7 = 0`. The odd-recognizer branch is the ideal membership
-`7 det³ = 0`. An odd generator, with both diagonal standard-signature entries zero, makes `B`
-singular. -/
+`x³ = -y³`, hence `x⁶ = 8 y⁶ = y⁶` and `7 y⁶ = 0`. Since `F` is a domain, `7 = 0`. This is
+the equational step of [CaiLu2011, Section 5.1]. The odd-recognizer branch is the ideal
+membership `7 det³ = 0`. An odd generator, with both diagonal standard-signature entries zero,
+makes `B` singular. -/
 theorem seven_eq_zero_of_isCommonSizeOneMatchgateBasis {B : Matrix (Fin 2) (Fin 2) F}
     (hB : IsCommonSizeOneMatchgateBasis B) : (7 : F) = 0 := by
   rcases hB with ⟨hdet, hgen, hrec⟩
@@ -381,12 +337,19 @@ Its determinant is `1`, so the cleared recognizer signature is the standard sign
 theorem isCommonSizeOneMatchgateBasis_zmod_seven :
     IsCommonSizeOneMatchgateBasis (!![1, 2; 1, 3] : Matrix (Fin 2) (Fin 2) (ZMod 7)) := by
   refine ⟨?_, Or.inl ⟨?_, ?_⟩, Or.inl ⟨?_, ?_, ?_, ?_⟩⟩
-  · rw [Matrix.det_fin_two]; decide
-  · rw [genCross_eq]; decide
-  · rw [genSymm, genCross_eq]; decide
-  · rw [orClear_001]; decide
-  · rw [orClear_010, orClear_001]; decide
-  · rw [orClear_100, orClear_001]; decide
-  · rw [orClear_111]; decide
+  · rw [Matrix.det_fin_two]
+    decide
+  · rw [genCross_eq]
+    decide
+  · rw [genSymm, genCross_eq]
+    decide
+  · rw [orClear_001]
+    decide
+  · rw [orClear_010, orClear_001]
+    decide
+  · rw [orClear_100, orClear_001]
+    decide
+  · rw [orClear_111]
+    decide
 
 end Cslib.Holographic
