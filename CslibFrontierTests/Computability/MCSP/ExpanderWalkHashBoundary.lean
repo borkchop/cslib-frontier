@@ -68,7 +68,7 @@ private def constTrueProb (n s : ℕ) (hs : 1 ≤ s) : ProbabilisticB2Circuit n 
       (op := FullOp.con true) Fin.elim0).trans_le hs
 
 /-- On both bands where the collision factor exceeds `1`, `hHard` is false for every `S ≥ 1`. -/
-private theorem exists_constTrue_oneSided_of_clyVacuousLength {n sizeD S : ℕ} (hn : 2 ^ 128 ≤ n)
+private theorem exists_constTrue_oneSided_of_clyVacuousLength {n sizeD S : ℕ} (hn : 4 ≤ n)
     (hS : 1 ≤ S) (hband : n < 2 ^ 3980 ∨ 2 ^ 4096 ≤ n ∧ n < 2 ^ 4157)
     (f : BitString n → Bool) :
     ∃ P : ProbabilisticB2Circuit n
@@ -77,9 +77,8 @@ private theorem exists_constTrue_oneSided_of_clyVacuousLength {n sizeD S : ℕ} 
         ((S : ℝ) * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480))) := by
   have hsize : 1 ≤ 2 * n + n / (32 * Nat.log 2 (Nat.log 2 n)) + 1 + sizeD :=
     Nat.le_add_right_of_le (Nat.le_add_left 1 _)
-  have h4 : 4 ≤ n := (by decide : 4 ≤ 2 ^ 128).trans hn
   have hfac : 1 < 3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480) :=
-    (one_lt_clyCollisionFactor_iff h4).mpr hband
+    (one_lt_clyCollisionFactor_iff hn).mpr hband
   have hS1 : (1 : ℝ) ≤ S := by exact_mod_cast hS
   have hε : 1 ≤ (S : ℝ) * (3 * exp (-(clyLogSqOutputLength n : ℝ) / 20480)) := by
     calc
@@ -100,7 +99,7 @@ example (S sizeD : ℕ) (hS : 1 ≤ S) (f : BitString (2 ^ 128) → Bool) :
         (2 * 2 ^ 128 + 2 ^ 128 / (32 * Nat.log 2 (Nat.log 2 (2 ^ 128))) + 1 + sizeD),
       ComputesWithOneSidedError P f
         ((S : ℝ) * (3 * exp (-(clyLogSqOutputLength (2 ^ 128) : ℝ) / 20480))) :=
-  exists_constTrue_oneSided_of_clyVacuousLength (Nat.le_refl _) hS
+  exists_constTrue_oneSided_of_clyVacuousLength (by decide : 4 ≤ 2 ^ 128) hS
     (Or.inl (Nat.pow_lt_pow_right (by decide : 1 < 2) (by decide : 128 < 3980))) f
 
 example (S sizeD : ℕ) (hS : 1 ≤ S) (f : BitString (2 ^ 4096) → Bool) :
@@ -108,8 +107,7 @@ example (S sizeD : ℕ) (hS : 1 ≤ S) (f : BitString (2 ^ 4096) → Bool) :
         (2 * 2 ^ 4096 + 2 ^ 4096 / (32 * Nat.log 2 (Nat.log 2 (2 ^ 4096))) + 1 + sizeD),
       ComputesWithOneSidedError P f
         ((S : ℝ) * (3 * exp (-(clyLogSqOutputLength (2 ^ 4096) : ℝ) / 20480))) :=
-  exists_constTrue_oneSided_of_clyVacuousLength
-    (Nat.pow_le_pow_right (by decide : 0 < 2) (by decide : 128 ≤ 4096)) hS
+  exists_constTrue_oneSided_of_clyVacuousLength (by decide : 4 ≤ 2 ^ 4096) hS
     (Or.inr ⟨le_rfl, Nat.pow_lt_pow_right (by decide : 1 < 2) (by decide : 4096 < 4157)⟩) f
 
 example (x : BitString (2 ^ 4157)) :
@@ -129,7 +127,7 @@ private theorem clyLogSq_eq_div12 {n : ℕ}
   rw [clyLogSqOutputLength, Nat.log_eq_of_pow_le_of_lt_pow hge hlt]
 
 private theorem clyLogSq_le_of_lt_pow {n a K : ℕ} (hlo : 2 ^ 4157 ≤ n) (hhi : n < 2 ^ a)
-    (haLo : 4157 < a) (haHi : a ≤ 2 ^ 13) (hdiv : (a - 1) ^ 2 / (64 * 12) ≤ K) :
+    (haLo : 0 < a) (haHi : a ≤ 2 ^ 13) (hdiv : (a - 1) ^ 2 / (64 * 12) ≤ K) :
     clyLogSqOutputLength n ≤ K := by
   have hge : 2 ^ 12 ≤ Nat.log 2 n :=
     (by decide : 2 ^ 12 ≤ 4157).trans (Nat.le_log_of_pow_le (by decide) hlo)
