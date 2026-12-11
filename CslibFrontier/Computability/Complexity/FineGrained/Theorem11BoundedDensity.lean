@@ -9,7 +9,7 @@ module
 
 public import CslibFrontier.Init
 public import CslibFrontier.Computability.Complexity.FineGrained.BoundedDensityExponent
-import CslibFrontier.Computability.Complexity.FineGrained.Theorem11Counter
+import CslibFrontier.Computability.Complexity.FineGrained.ArbitraryDensityCounter
 import CslibFrontier.Computability.Complexity.FineGrained.ContractionCounting
 import CslibFrontier.Computability.Complexity.Problems.SAT.PolyTime
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO.Bounds
@@ -51,13 +51,12 @@ parity-query exponent is at most a `D`-dependent multiple of `n / √log n`.
 `exists_theorem11Counter_boundedDensity` is that branch. The clause-network arm is
 `ContractionCounting.exists_modelCounter_occurrences`, multiplied by `2 ^ (n - numVars)` so the
 result counts declared variables. The other arm is
-`Theorem11Counter.exists_arbitraryDensityCounter`.
+`ArbitraryDensityCounter.exists_arbitraryDensityCounter`.
 `boundedDensityExponent` is the shifted `n / √log n`, with defining equation
 `boundedDensityExponent_mul_sqrt_eq`.
 
-To our knowledge this is a formalization of OpenAI's argument. Fabio Dias and Yvens Lima,
-arXiv:2611.00517, extract constants from the same bounded-density exponent; those constants are
-not claimed here.
+To our knowledge this is a formalization of OpenAI's argument. Together with that
+arbitrary-density counter it is the Appendix D.3 bound of Theorem 1.1.
 
 The statement differs from the paper in ways the `O_{k,D}` absorbs, and in the following ways it
 does not hide: `n ≥ 20`; an input that fails `validDeclaredInput` returns `0`; logarithms are
@@ -647,7 +646,7 @@ theorem exists_theorem11Counter_boundedDensity (k : ℕ) (hk : 2 ≤ k) :
       (∀ x, validDeclaredInput k x.1 x.2 = true →
         20 ≤ x.1 → S x ≤ a * (x.1 + x.2.length + 1) ^ b) := by
   obtain ⟨count11, T11, S11, C11, e11, a11, b11, h11, hval11, htime11, hspace11⟩ :=
-    Theorem11Counter.exists_arbitraryDensityCounter k hk
+    ArbitraryDensityCounter.exists_arbitraryDensityCounter k hk
   obtain ⟨countC, AC, eC, bC, hcountC, hC⟩ := exists_modelCounter_occurrences k
   obtain ⟨dG, _, hG⟩ := (computableInPolyTime_clauseNetworkBranch k).exists_degree
   obtain ⟨dS, _, hS⟩ := computableInPolyTime_declaredShift.exists_degree

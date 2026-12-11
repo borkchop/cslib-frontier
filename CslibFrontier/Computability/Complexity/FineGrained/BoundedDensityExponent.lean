@@ -27,8 +27,7 @@ The defining equation is `boundedDensityExponent_mul_sqrt_eq`: multiplying by
 arbitrary-density exponent is this quantity times one further logarithm.
 
 To our knowledge the comparison is a formalization of the exponent arithmetic in OpenAI's
-argument. Fabio Dias and Yvens Lima, arXiv:2611.00517, extract constants from the same
-bounded-density exponent; those constants are not claimed here.
+argument.
 
 ## Main definitions
 
