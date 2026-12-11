@@ -499,4 +499,14 @@ theorem log_log_add_sixteen_le_of_le_two_pow {D n : ℕ} (hn : n ≤ 2 ^ (2 ^ D)
     _ ≤ (D : ℝ) + 2 := houter
     _ ≤ (D : ℝ) + 4 := by linarith
 
+/-- If `⌈log₂ ⌈log₂ n⌉⌉ < D`, then `n ≤ 2 ^ (2 ^ (D - 1))`. -/
+theorem le_two_pow_of_clog_clog_lt {D n : ℕ} (hD : 0 < D)
+    (hν : Nat.clog 2 (Nat.clog 2 n) < D) :
+    n ≤ 2 ^ (2 ^ (D - 1)) := by
+  have hclog : Nat.clog 2 n ≤ 2 ^ (D - 1) := by
+    have hle : Nat.clog 2 (Nat.clog 2 n) ≤ D - 1 := by omega
+    exact (Nat.le_pow_clog one_lt_two (Nat.clog 2 n)).trans
+      (Nat.pow_le_pow_right (by decide) hle)
+  exact (Nat.le_pow_clog one_lt_two n).trans (Nat.pow_le_pow_right (by decide) hclog)
+
 end Cslib.Complexity.SubexponentialSAT
