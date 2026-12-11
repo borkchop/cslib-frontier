@@ -243,6 +243,8 @@ private def constTrueProb (n s : ℕ) (hs : 1 ≤ s) : ProbabilisticB2Circuit n 
     (Circuit.size_oneGate (σ := fullSignature 2 Bool) (n := n)
       (op := FullOp.con true) Fin.elim0).trans_le hs
 
+/-- `3 * exp(-ℓ / 20480) > 1` for every `ℓ ≤ 22499`. The constant-`true` examples use this
+at `n = 2 ^ 128` and `n = 2 ^ 4096`. -/
 private theorem one_lt_factor_of_ell_le {ℓ : ℕ} (hℓ : ℓ ≤ 22499) :
     1 < 3 * Real.exp (-(ℓ : ℝ) / 20480) := by
   have hlog : (ℓ : ℝ) / 20480 < Real.log 3 :=
@@ -261,6 +263,12 @@ private theorem clyLogSqOutputLength_le_22499 {n k : ℕ} (hn : n = 2 ^ k)
   · rw [Nat.log_pow (by decide : 1 < 2) 4096, show (4096 : ℕ) = 2 ^ 12 by norm_num,
       Nat.log_pow (by decide : 1 < 2) 12]
     norm_num
+
+private theorem constTrueCircuit_eval {n : ℕ} (x : BitString n) :
+    (constTrueCircuit n).eval fullInterpretation x 0 = true := by
+  rw [constTrueCircuit, Circuit.eval_oneGate (σ := fullSignature 2 Bool) (I := fullInterpretation)
+    (op := FullOp.con true) Fin.elim0 x 0]
+  rfl
 
 example (n k S sizeD : ℕ) (hn : n = 2 ^ k) (hk : k = 128 ∨ k = 4096) (hS : 1 ≤ S)
     (f : BitString n → Bool) :
@@ -281,20 +289,16 @@ example (n k S sizeD : ℕ) (hn : n = 2 ^ k) (hk : k = 128 ∨ k = 4096) (hS : 1
   refine ⟨constTrueProb n _ hsize, ?_⟩
   rw [computesWithOneSidedError_iff]
   refine ⟨fun x _ _ => ?_, fun x _ => (errorProb_le_one _ f x).trans hε⟩
-  dsimp [constTrueProb, constTrueCircuit]
-  rw [Circuit.eval_oneGate (σ := fullSignature 2 Bool) (I := fullInterpretation)
-    (op := FullOp.con true) Fin.elim0 x 0]
-  rfl
+  dsimp [constTrueProb]
+  exact constTrueCircuit_eval x
 
 set_option exponentiation.threshold 4160 in
 example (n : ℕ) (hn : n = 2 ^ 4157) (x : BitString n) :
     ¬ errorProb (constTrueProb n 1 (by decide)) (fun _ => false) x ≤
         3 * Real.exp (-(clyLogSqOutputLength n : ℝ) / 20480) := by
   rw [(errorProb_eq_one_iff _ _ x).mpr fun _ => by
-    dsimp [constTrueProb, constTrueCircuit]
-    rw [Circuit.eval_oneGate (σ := fullSignature 2 Bool) (I := fullInterpretation)
-      (op := FullOp.con true) Fin.elim0 x 0]
-    change ¬ (true = false)
+    dsimp [constTrueProb]
+    rw [constTrueCircuit_eval]
     decide]
   exact not_le_of_gt (clyCollisionFactor_lt_one (by rw [hn]))
 
