@@ -11749,6 +11749,7 @@ public import CslibFrontier.Computability.Pebbling.BlackWhiteBinaryTree
 public import CslibFrontier.Foundations.Algebra.FiniteMagnitude
 public import CslibFrontier.Computability.Circuit.Rational.Rectangular
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.InSpace.Proc
+public import CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR
 public import CslibFrontier.Computability.Communication.Lifting.ExponentLifting
 public import CslibFrontier.Logics.SecondOrder.Grounding
 public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.IncidenceNetwork
