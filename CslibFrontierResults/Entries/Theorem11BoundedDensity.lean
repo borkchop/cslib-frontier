@@ -20,7 +20,12 @@ register_result "theorem11-bounded-density" where
         363–369, openai/math at 7ef5c0cc5ca4b0e072b7a050fca09ab24bc6fa3a" }
   ]
   theorems := [Cslib.Complexity.Theorem11BoundedDensity.exists_theorem11Counter_boundedDensity]
-  review := recorded
+  review := .agentReviewed
+  reviewNote := "Independent primary-source check by coordinator-codex-edemaine at \
+    97fc1594ba8f06ed0f9b323ec49452a1b1b45052 against the pinned October 25, 2026 TeX at \
+    7ef5c0cc5ca4b0e072b7a050fca09ab24bc6fa3a, including Theorem 1.1 and Appendix D \
+    (https://github.com/cslib-community/cslib-frontier/pull/14029#issuecomment-7625313438). \
+    Automated agent source check, not human review."
   scope := "One deterministic multitape machine, for each k : ℕ, on declared inputs \
     encoded by encProd encUnary encCNF. On a valid declared k-CNF it returns the model count \
     over Finset.range n; otherwise it returns 0. For n ≥ 20 the time is \

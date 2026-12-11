@@ -41,8 +41,9 @@ longer than `k` are answered directly.
 
 This module is the contraction at truncation `ℓ = 1`, not Theorem 1.1. Appendix D.3 obtains
 the arbitrary-density bound from Theorem D.1 at truncation `ℓ = n + 1`. The declared-variable
-statement of Theorem 1.1 is `Theorem11BoundedDensity.exists_theorem11Counter_boundedDensity`.
-For dense formulas the exponent above exceeds `n`; the interpolation-scale counter
+statement of Theorem 1.1 (both the arbitrary- and bounded-density bounds) is
+`Theorem11BoundedDensity.exists_theorem11Counter_boundedDensity`. For dense formulas the
+exponent above exceeds `n`; the interpolation-scale counter
 `CountingNativeEndpoint.exists_modelCounter` remains a bound for occurring variables.
 
 ## Main results

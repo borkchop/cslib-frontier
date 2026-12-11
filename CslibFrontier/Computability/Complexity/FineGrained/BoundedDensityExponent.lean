@@ -9,7 +9,6 @@ module
 
 public import CslibFrontier.Init
 public import CslibFrontier.Computability.Complexity.FineGrained.SharpCountingExponent
-import CslibFrontier.Foundations.Data.Nat.Power
 import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-!
@@ -83,24 +82,17 @@ theorem boundedDensityExponent_nonneg (n : ℕ) : 0 ≤ boundedDensityExponent n
 /-- For `n ≥ 20`, the bounded-density exponent is at least `1`. -/
 theorem one_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n) :
     1 ≤ boundedDensityExponent n := by
-  set L : ℝ := Real.log ((n : ℝ) + 16)
-  have hL1 : 1 < L := one_lt_log_add_sixteen n
-  have hden : 0 < Real.sqrt L := Real.sqrt_pos.mpr (log_add_sixteen_pos n)
-  have hsqrt : Real.sqrt L ≤ L :=
-    (Real.sqrt_le_left (log_add_sixteen_pos n).le).mpr (by nlinarith [hL1])
-  have h2n : n + 16 ≤ 2 ^ n := by
-    have hmul : 2 * n ≤ 2 ^ n := (Nat.two_mul_lt_two_pow (by omega : 3 ≤ n)).le
-    exact (by omega : n + 16 ≤ 2 * n).trans hmul
-  have hexp : ((2 ^ n : ℕ) : ℝ) ≤ Real.exp n := by
-    have h2 : (2 : ℝ) ≤ Real.exp 1 := by linarith [Real.exp_one_gt_d9]
-    calc ((2 ^ n : ℕ) : ℝ) = (2 : ℝ) ^ n := by norm_cast
-      _ ≤ (Real.exp 1) ^ n := by gcongr
-      _ = Real.exp n := by rw [← Real.exp_natCast_mul]; simp
-  have hcast : (n : ℝ) + 16 ≤ ((2 ^ n : ℕ) : ℝ) := by exact_mod_cast h2n
-  have hLn : L ≤ n := (Real.log_le_iff_le_exp (by positivity)).mpr (hcast.trans hexp)
-  rw [boundedDensityExponent, le_div_iff₀ hden]
-  calc (1 : ℝ) * Real.sqrt L ≤ L := by simpa using hsqrt
-    _ ≤ (n : ℝ) := hLn
+  have hL0 : 0 < Real.log ((n : ℝ) + 16) := log_add_sixteen_pos n
+  have hden : 0 < Real.sqrt (Real.log ((n : ℝ) + 16)) := Real.sqrt_pos.mpr hL0
+  have hn20 : (20 : ℝ) ≤ n := by exact_mod_cast hn
+  have hlog : Real.log ((n : ℝ) + 16) ≤ (n : ℝ) + 15 := by
+    linarith [Real.log_le_sub_one_of_pos (show (0 : ℝ) < (n : ℝ) + 16 by positivity)]
+  have hprod : 0 ≤ ((n : ℝ) - 2) * ((n : ℝ) - 2) := mul_self_nonneg _
+  have hsqn : (n : ℝ) + 15 ≤ (n : ℝ) * n := by nlinarith
+  have hsq : Real.sqrt (Real.log ((n : ℝ) + 16)) ≤ n :=
+    (Real.sqrt_le_sqrt (hlog.trans hsqn)).trans_eq (Real.sqrt_mul_self (Nat.cast_nonneg n))
+  rw [boundedDensityExponent, le_div_iff₀ hden, one_mul]
+  exact hsq
 
 /-- For `n ≥ 20`, `n / √log n` is at most twice the shifted bounded-density exponent, and the
 shifted exponent is at most `n / √log n`. -/
@@ -344,7 +336,7 @@ private theorem log_log_add_sixteen_le_of_le_two_pow {D n : ℕ} (hn : n ≤ 2 ^
     _ ≤ (D : ℝ) + 4 := by linarith
 
 /-- If `⌈log₂ ⌈log₂ n⌉⌉ < D`, then `n ≤ 2 ^ (2 ^ (D - 1))`. -/
-theorem le_two_pow_of_clog_clog_lt {D n : ℕ} (hD : 0 < D)
+theorem le_two_pow_of_clog_clog_lt {D n : ℕ}
     (hν : Nat.clog 2 (Nat.clog 2 n) < D) :
     n ≤ 2 ^ (2 ^ (D - 1)) := by
   have hclog : Nat.clog 2 n ≤ 2 ^ (D - 1) := by
