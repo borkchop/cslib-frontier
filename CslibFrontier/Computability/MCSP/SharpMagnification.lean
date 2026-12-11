@@ -115,6 +115,50 @@ def ComputesWithOneSidedError {n s : ℕ} (P : ProbabilisticB2Circuit n s)
   (∀ x : BitString n, f x = true → ∀ r : P.seed, (P.circuit r).eval fullInterpretation x 0 = true) ∧
     (∀ x : BitString n, f x = false → errorProb P f x ≤ ε)
 
+/-- The error probability of any probabilistic `B₂` circuit is at most `1`. -/
+theorem errorProb_le_one {n s : ℕ} (P : ProbabilisticB2Circuit n s)
+    (f : BitString n → Bool) (x : BitString n) : errorProb P f x ≤ 1 := by
+  classical
+  rw [errorProb, div_le_one (by exact_mod_cast (Fintype.card_pos : 0 < Fintype.card P.seed))]
+  rw [errorCount]
+  exact_mod_cast
+    (Finset.card_filter_le Finset.univ
+      (fun r : P.seed => (P.circuit r).eval fullInterpretation x 0 ≠ f x)).trans_eq
+      Finset.card_univ
+
+/-- If every seed errs on `x`, the error probability on `x` is `1`. -/
+theorem errorProb_eq_one_of_forall_ne {n s : ℕ} (P : ProbabilisticB2Circuit n s)
+    (f : BitString n → Bool) (x : BitString n)
+    (h : ∀ r : P.seed, (P.circuit r).eval fullInterpretation x 0 ≠ f x) :
+    errorProb P f x = 1 := by
+  classical
+  have hcard : errorCount P f x = Fintype.card P.seed := by
+    rw [errorCount, Finset.filter_eq_self.mpr, Finset.card_univ]
+    intro r _
+    exact h r
+  rw [errorProb, hcard, div_self]
+  exact_mod_cast (Fintype.card_pos : 0 < Fintype.card P.seed).ne'
+
+/-- `ComputesWithOneSidedError` is perfect acceptance on `yes`-inputs together with an error bound
+on `no`-inputs. -/
+theorem computesWithOneSidedError_iff {n s : ℕ} (P : ProbabilisticB2Circuit n s)
+    (f : BitString n → Bool) (ε : ℝ) :
+    ComputesWithOneSidedError P f ε ↔
+      (∀ x : BitString n, f x = true → ∀ r : P.seed,
+        (P.circuit r).eval fullInterpretation x 0 = true) ∧
+        (∀ x : BitString n, f x = false → errorProb P f x ≤ ε) :=
+  Iff.rfl
+
+/-- A circuit that accepts every `yes`-input has one-sided error at most `ε` whenever `1 ≤ ε`,
+since every error probability is at most `1`. -/
+theorem computesWithOneSidedError_of_one_le {n s : ℕ} (P : ProbabilisticB2Circuit n s)
+    (f : BitString n → Bool)
+    (hyes : ∀ x : BitString n, f x = true → ∀ r : P.seed,
+      (P.circuit r).eval fullInterpretation x 0 = true)
+    {ε : ℝ} (hε : 1 ≤ ε) : ComputesWithOneSidedError P f ε := by
+  rw [computesWithOneSidedError_iff]
+  exact ⟨hyes, fun x _ => (errorProb_le_one P f x).trans hε⟩
+
 /-- **CLY22 Lemma 4.10 (averaging argument):** if `S` is a nonempty `B₂` obstruction against size
 `s` for `target`, and `f` agrees with `target` on `S`, then no `ProbabilisticB2Circuit` of size
 `s` computes `f` with error `< 1 / |S|`. -/
