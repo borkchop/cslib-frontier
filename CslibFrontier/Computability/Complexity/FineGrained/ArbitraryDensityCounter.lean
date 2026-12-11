@@ -25,8 +25,6 @@ import CslibFrontier.Logics.Propositional.ClauseSet.Sparsification.CountingParam
 import CslibFrontier.Foundations.Data.Nat.Power
 import CslibFrontier.Foundations.Data.Nat.Clog
 import CslibFrontier.Tactic.EncLen
-import CslibFrontier.Tactic.LinarithCast
-import CslibFrontier.Tactic.NatLog
 import CslibFrontier.Tactic.PolyTime
 
 /-!
