@@ -8,7 +8,7 @@ module
 -- upstream: candidate
 
 public import Cslib.Computability.Circuit.Boolean.Complexity
-public import CslibFrontier.Computability.Circuit.Complexity
+import CslibFrontier.Computability.Circuit.Complexity
 public import CslibFrontier.Foundations.Data.BitString.Basic
 public import Mathlib.Data.Finset.Sort
 import CslibFrontier.Computability.Circuit.Boolean.Comparison
@@ -200,85 +200,39 @@ private lemma bitVal_update_true {b : ℕ} {j : BitString b} {k : Fin b} (hj : j
 
 /-- A real string, with a leading `false` so that it precedes the all-`true` sentinel. -/
 def augment {n : ℕ} (x : BitString n) : BitString (n + 1) :=
-  fun i => if h : i.val = 0 then false else
-    x ⟨i.val - 1, by have hi := i.isLt; omega⟩
+  Fin.cons false x
 
 /-- The leading bit of an augmented string is `false`. -/
-lemma augment_zero {n : ℕ} (x : BitString n) : augment x 0 = false := by
-  simp [augment]
+lemma augment_zero {n : ℕ} (x : BitString n) : augment x 0 = false :=
+  Fin.cons_zero _ _
 
 /-- The remaining bits of an augmented string are the original string. -/
 lemma augment_succ {n : ℕ} (x : BitString n) (i : Fin n) :
-    augment x i.succ = x i := by
-  have hne : (i.succ : ℕ) ≠ 0 := by
-    rw [Fin.val_succ]
-    exact Nat.succ_ne_zero _
-  simp only [augment]
-  rw [dite_eq_right hne]
-  apply congrArg x
-  apply Fin.ext
-  simp [Fin.val_succ]
-
-private lemma init_reverse_augment {n : ℕ} (x : BitString n) :
-    Fin.init (reverse (augment x)) = reverse x := by
-  funext i
-  have hi : (i : ℕ) < n := i.isLt
-  have hL : ((Fin.rev (i.castSucc : Fin (n + 1))) : ℕ) = n - (i : ℕ) := by
-    simp [Fin.val_rev, Fin.val_castSucc]
-  have hpos : 0 < n - (i : ℕ) := Nat.sub_pos_of_lt hi
-  have hne : ((Fin.rev (i.castSucc : Fin (n + 1))) : ℕ) ≠ 0 := by
-    rw [hL]
-    omega
-  have hR : ((Fin.rev i) : ℕ) = n - ((i : ℕ) + 1) := by
-    simp [Fin.val_rev]
-  simp only [Fin.init, reverse, augment]
-  split_ifs with hcond
-  · exact absurd hcond hne
-  · apply congrArg x
-    apply Fin.ext
-    change (Fin.rev (i.castSucc : Fin (n + 1))).val - 1 = (Fin.rev i).val
-    rw [hL, hR]
-    omega
-
-private lemma reverse_augment_last {n : ℕ} (x : BitString n) :
-    reverse (augment x) (Fin.last n) = false := by
-  have hrev : Fin.rev (Fin.last n) = (0 : Fin (n + 1)) := by
-    apply Fin.ext
-    simp [Fin.rev, Fin.val_last]
-  simp [reverse, augment, hrev]
+    augment x i.succ = x i :=
+  Fin.cons_succ _ _ _
 
 private lemma lexKey_augment {n : ℕ} (x : BitString n) : lexKey (augment x) = lexKey x := by
-  unfold lexKey
-  rw [BitString.val_equivFin_succ, reverse_augment_last, Bool.toNat_false, zero_mul, add_zero,
-    init_reverse_augment]
+  simp [augment, lexKey_cons]
 
 private lemma lexLE_augment {n : ℕ} {x y : BitString n} :
     lexLE (augment x) (augment y) ↔ lexLE x y := by
   simp [lexLE, lexKey_augment]
 
-private lemma augment_injective {n : ℕ} : Function.Injective (augment (n := n)) := by
-  intro x y h
-  funext i
-  have := congrFun h i.succ
-  simpa [augment_succ] using this
+private lemma augment_injective {n : ℕ} : Function.Injective (augment (n := n)) :=
+  fun _ _ h => (Fin.cons_inj.mp h).2
 
 private lemma augment_ne_sentinel {n : ℕ} (x : BitString n) : augment x ≠ fun _ => true := by
   intro h
-  have := congrFun h 0
-  simp [augment_zero] at this
+  simpa [augment_zero] using congrFun h 0
 
 /-- The all-`true` sentinel is strictly above every augmented real string. -/
 private lemma lexLT_augment_sentinel {n : ℕ} (x : BitString n) :
     lexKey (augment x) < lexKey (fun _ : Fin (n + 1) => true) := by
-  have hreal : lexKey (augment x) < 2 ^ n := by
-    rw [lexKey_augment]
-    exact (BitString.equivFin n (reverse x)).isLt
-  have hsent : 2 ^ n ≤ lexKey (fun _ : Fin (n + 1) => true) := by
-    unfold lexKey
-    rw [BitString.val_equivFin_succ]
-    have hlast : reverse (fun _ : Fin (n + 1) => true) (Fin.last n) = true := by
-      simp [reverse]
-    simp [hlast]
+  have hsent : (fun _ : Fin (n + 1) => true) = Fin.cons true (fun _ : Fin n => true) :=
+    (Fin.cons_self_tail _).symm
+  have hreal := lexKey_lt x
+  rw [lexKey_augment, hsent, lexKey_cons]
+  simp only [Bool.toNat_true, one_mul]
   omega
 
 /-! ### Comparison circuits -/
