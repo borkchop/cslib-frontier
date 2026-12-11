@@ -58,4 +58,13 @@ by sixteen as `sharpCountingExponent`. -/
 noncomputable def boundedDensityExponent (n : ℕ) : ℝ :=
   (n : ℝ) / Real.sqrt (Real.log ((n : ℝ) + 16))
 
+/-- **Defining equation.** Multiplying the bounded-density exponent by `√(log (n + 16))`
+returns `n`. -/
+theorem boundedDensityExponent_mul_sqrt_eq (n : ℕ) :
+    boundedDensityExponent n * Real.sqrt (Real.log ((n : ℝ) + 16)) = (n : ℝ) := by
+  unfold boundedDensityExponent
+  have hsqrt : 0 < Real.sqrt (Real.log ((n : ℝ) + 16)) :=
+    Real.sqrt_pos.mpr (log_add_sixteen_pos n)
+  field_simp
+
 end Cslib.Complexity.SubexponentialSAT
