@@ -442,4 +442,61 @@ theorem occurrences_div_le_sharpCountingExponent {B n N : ℕ} (hn : 20 ≤ n)
         simp only [Nat.cast_mul, Nat.cast_ofNat]
         ring
 
+/-- Below `2 ^ (2 ^ D)` variables, one further logarithm is at most `D + 4`. -/
+theorem log_log_add_sixteen_le_of_le_two_pow {D n : ℕ} (hn : n ≤ 2 ^ (2 ^ D)) :
+    Real.log (Real.log ((n : ℝ) + 16)) ≤ (D : ℝ) + 4 := by
+  have hpos : (0 : ℝ) < (n : ℝ) + 16 := by positivity
+  have hlogpos : 0 < Real.log ((n : ℝ) + 16) := log_add_sixteen_pos n
+  have hbound : (n : ℝ) + 16 ≤ (2 : ℝ) ^ (2 ^ D + 4) := by
+    have hsum : n + 16 ≤ 2 ^ (2 ^ D) + 16 := Nat.add_le_add_right hn _
+    have hmul : 2 ^ (2 ^ D) + 16 ≤ 16 * 2 ^ (2 ^ D) := by
+      have h16 : 16 ≤ 15 * 2 ^ (2 ^ D) := by
+        have h2 : 2 ≤ 2 ^ (2 ^ D) := by
+          have hpow : 1 ≤ 2 ^ D := Nat.one_le_pow D 2 (by decide)
+          exact (by decide : 2 ≤ 2 ^ 1).trans (Nat.pow_le_pow_right (by decide) hpow)
+        calc 16 ≤ 15 * 2 := by decide
+          _ ≤ 15 * 2 ^ (2 ^ D) := Nat.mul_le_mul_left _ h2
+      omega
+    have hpow : 16 * 2 ^ (2 ^ D) = 2 ^ (2 ^ D + 4) := by
+      calc 16 * 2 ^ (2 ^ D) = 2 ^ 4 * 2 ^ (2 ^ D) := by rw [show (16 : ℕ) = 2 ^ 4 by decide]
+        _ = 2 ^ (2 ^ D) * 2 ^ 4 := Nat.mul_comm _ _
+        _ = 2 ^ (2 ^ D + 4) := (Nat.pow_add 2 (2 ^ D) 4).symm
+    exact_mod_cast hsum.trans (hmul.trans_eq hpow)
+  have hlog2 : Real.log 2 ≤ 1 := by
+    rw [← Real.log_exp 1]
+    exact (Real.log_lt_log (by positivity) (by linarith [Real.exp_one_gt_d9])).le
+  have hL : Real.log ((n : ℝ) + 16) ≤ (2 ^ D + 4 : ℝ) := by
+    calc Real.log ((n : ℝ) + 16)
+        ≤ Real.log ((2 : ℝ) ^ (2 ^ D + 4)) := Real.log_le_log hpos hbound
+      _ = ((2 ^ D + 4 : ℕ) : ℝ) * Real.log 2 := by
+          rw [Real.log_pow]
+      _ ≤ ((2 ^ D + 4 : ℕ) : ℝ) * 1 := mul_le_mul_of_nonneg_left hlog2 (by positivity)
+      _ = (2 ^ D + 4 : ℝ) := by simp
+  have hfive : (2 : ℝ) ^ D + 4 ≤ 5 * (2 : ℝ) ^ D := by
+    have hone : (1 : ℝ) ≤ (2 : ℝ) ^ D := one_le_pow₀ (by norm_num)
+    linarith
+  have hlog5 : Real.log 5 ≤ 2 := by
+    have h5 : (5 : ℝ) ≤ Real.exp 2 := by
+      have h27 : (27 / 10 : ℝ) ≤ Real.exp 1 := by linarith [Real.exp_one_gt_d9]
+      have hsq : (27 / 10 : ℝ) ^ 2 ≤ (Real.exp 1) ^ 2 := by gcongr
+      have : (5 : ℝ) ≤ (27 / 10) ^ 2 := by norm_num
+      have hexp : (Real.exp 1) ^ 2 = Real.exp 2 := by
+        rw [← Real.exp_natCast_mul]
+        simp
+      linarith
+    exact (Real.log_le_iff_le_exp (by norm_num)).mpr h5
+  have houter : Real.log ((2 : ℝ) ^ D + 4) ≤ (D : ℝ) + 2 := by
+    calc Real.log ((2 : ℝ) ^ D + 4)
+        ≤ Real.log (5 * (2 : ℝ) ^ D) := Real.log_le_log (by positivity) hfive
+      _ = Real.log 5 + Real.log ((2 : ℝ) ^ D) := by
+          rw [Real.log_mul (by norm_num) (by positivity)]
+      _ = Real.log 5 + (D : ℝ) * Real.log 2 := by rw [Real.log_pow]
+      _ ≤ 2 + (D : ℝ) * 1 := by
+          refine add_le_add hlog5 (mul_le_mul_of_nonneg_left hlog2 (Nat.cast_nonneg _))
+      _ = (D : ℝ) + 2 := by ring
+  calc Real.log (Real.log ((n : ℝ) + 16))
+      ≤ Real.log ((2 : ℝ) ^ D + 4) := Real.log_le_log hlogpos hL
+    _ ≤ (D : ℝ) + 2 := houter
+    _ ≤ (D : ℝ) + 4 := by linarith
+
 end Cslib.Complexity.SubexponentialSAT
