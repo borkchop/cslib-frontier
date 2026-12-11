@@ -32,7 +32,6 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBoun
 public import CslibFrontier.Logics.Propositional.CNF
 public import CslibFrontier.Logics.Propositional.CNF.ModelCount.Declared
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.List.Size
-import CslibFrontier.Foundations.Data.Nat.Power
 import CslibFrontier.Tactic.PolyTime
 
 /-!
@@ -109,7 +108,9 @@ private def declaredShift (x : ℕ × CNF ℕ) : ℕ :=
 
 private theorem computableInPolyTime_declaredShift :
     ComputableInPolyTime declaredShift (encProd encUnary encCNF) encNat := by
-  have hfst := ComputableInPolyTime.fst (α := ℕ) (β := CNF ℕ) encUnary encCNF
+  have hfst : ComputableInPolyTime (Prod.fst : ℕ × CNF ℕ → ℕ)
+      (encProd encUnary encCNF) encUnary := by
+    polytime
   have hnum := SAT.computableInPolyTime_numVars.comp
     (ComputableInPolyTime.snd (α := ℕ) (β := CNF ℕ) encUnary encCNF)
   unfold declaredShift

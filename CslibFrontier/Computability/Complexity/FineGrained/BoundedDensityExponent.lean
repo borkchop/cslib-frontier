@@ -10,6 +10,7 @@ module
 public import CslibFrontier.Init
 public import CslibFrontier.Computability.Complexity.FineGrained.SharpCountingExponent
 import CslibFrontier.Foundations.Data.Nat.Power
+import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-!
@@ -273,8 +274,7 @@ private theorem add_two_div_sqrt_log_le_boundedDensityExponent {n : ℕ} (hn : 2
         exact_mod_cast (show Nat.log 2 (n + 2) + 2 ≤ s ^ 2 + 2 * s + 2 by omega)
       linarith
     have hquad : (s : ℝ) ^ 2 + 2 * s + 2 ≤ 4 * (s : ℝ) ^ 2 := by
-      have hs : (2 : ℝ) ≤ s := by exact_mod_cast hs2
-      nlinarith
+      cast_nlinarith [hs2]
     have : (2 * (s : ℝ)) ^ 2 = 4 * (s : ℝ) ^ 2 := by ring
     linarith
   have hsqrt : Real.sqrt L ≤ 2 * s :=
