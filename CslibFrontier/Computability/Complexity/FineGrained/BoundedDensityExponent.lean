@@ -409,7 +409,7 @@ theorem occurrences_div_le_sharpCountingExponent {B n N : ℕ} (hn : 20 ≤ n)
     rw [hsplit, hMeq, div_le_div_iff₀ hqpos hspos]
     exact mul_le_mul_of_nonneg_left (by exact_mod_cast hlogmono)
       (mul_nonneg (Nat.cast_nonneg _) (Nat.cast_nonneg _))
-  have hsharp := div_mul_clog_le_sharpCountingExponent hn
+  have hsharp := div_mul_clog_le_sharpCountingExponent (n := n) (by omega)
   have hNle : ((N + 1 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2))) ≤
       ((N + 2 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (N + 2))) := by
     have hsqrtN : 0 < Nat.sqrt (Nat.log 2 (N + 2)) :=

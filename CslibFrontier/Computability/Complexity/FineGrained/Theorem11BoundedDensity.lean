@@ -9,8 +9,8 @@ module
 
 public import CslibFrontier.Init
 public import CslibFrontier.Computability.Complexity.FineGrained.BoundedDensityExponent
--- `import all`: `enc_declared_le` is private there, and the length bound below calls it.
-import all CslibFrontier.Computability.Complexity.FineGrained.ArbitraryDensityCounter
+import CslibFrontier.Computability.Complexity.FineGrained.ArbitraryDensityCounter
+import CslibFrontier.Foundations.Data.Nat.Power
 import CslibFrontier.Computability.Complexity.FineGrained.ContractionCounting
 import CslibFrontier.Computability.Complexity.Problems.SAT.PolyTime
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO.Bounds
@@ -457,9 +457,9 @@ private theorem sharpBranchTime_le {k AC eC dG dS dM bC E0 E C C11 e11 a11 b11 :
         (Nat.mul_le_mul_left k (by simpa [clauseNetworkBranch, hv] using hbr))
     exact clauseBranchTime_le hn hv (by rw [hraw x, hcountC x.2 hw]) (hTtrue x hbr)
       hG hS h1 hCe hP h5 (occurrences_div_le_sharpCountingExponent (B := k) hn hN)
-      (one_le_sharpCountingExponent hn) (sharpCountingExponent_nonneg _) hCclause
+      (one_le_sharpCountingExponent (n := x.1) (by omega)) (sharpCountingExponent_nonneg _) hCclause
   · exact parityBranchTime_le hn hv (hTfalse x (Bool.eq_false_iff.mpr hbr)) (htime11 x hn hv)
-      hG hEle (he0.trans hEle) (sharpParityExp (one_le_sharpCountingExponent hn)
+      hG hEle (he0.trans hEle) (sharpParityExp (one_le_sharpCountingExponent (n := x.1) (by omega))
       (sharpCountingExponent_nonneg _) hCpar) (sharpCountingExponent_nonneg _)
 
 private theorem boundedBranchTime_le {k AC eC dG dS dM bC E0 E C11 e11 a11 b11 : ℕ}
@@ -562,7 +562,7 @@ valid declared `k`-CNF and `0` otherwise. For `n ≥ 20` its time is
 `(n + m) ^ O_k(1) · 2 ^ O_k(sharpCountingExponent n)` and its space is `(n + m) ^ O_k(1)`.
 For each `D`, on `m ≤ D n` the same time is
 `(n + m) ^ O_k(1) · 2 ^ O_{k,D}(boundedDensityExponent n)`. The degree does not depend on `D`. -/
-theorem exists_theorem11Counter_boundedDensity (k : ℕ) (hk : 2 ≤ k) :
+theorem exists_theorem11Counter_boundedDensity (k : ℕ) :
     ∃ (count : ℕ × CNF ℕ → ℕ) (T S : ℕ × CNF ℕ → ℕ) (C e a b : ℕ),
       ComputableInO count (encProd encUnary encCNF) encNat T S ∧
       (∀ x, count x = if validDeclaredInput k x.1 x.2 then
@@ -577,7 +577,7 @@ theorem exists_theorem11Counter_boundedDensity (k : ℕ) (hk : 2 ≤ k) :
       (∀ x, validDeclaredInput k x.1 x.2 = true →
         S x ≤ a * (x.1 + x.2.length + 1) ^ b) := by
   obtain ⟨count11, T11, S11, C11, e11, a11, b11, h11, hval11, htime11, hspace11⟩ :=
-    ArbitraryDensityCounter.exists_arbitraryDensityCounter k hk
+    ArbitraryDensityCounter.exists_arbitraryDensityCounter k
   obtain ⟨countC, AC, eC, bC, hcountC, hC⟩ := exists_modelCounter_occurrences k
   obtain ⟨dG, _, hG⟩ := (computableInPolyTime_clauseNetworkBranch k).exists_degree
   obtain ⟨dS, _, hS⟩ := computableInPolyTime_declaredShift.exists_degree
@@ -657,7 +657,7 @@ private example :
         ∃ e C', (T (20, [[(0, true)]]) : ℝ) ≤ ((20 + 1 + 1 : ℕ) : ℝ) ^ e *
           (2 : ℝ) ^ ((C' : ℝ) * ((20 : ℝ) / Real.sqrt (Real.log (20 : ℝ)))) := by
   obtain ⟨count, T, S, _, e, _, _, hcomp, hcount, _, hdense, _⟩ :=
-    exists_theorem11Counter_boundedDensity 2 (by decide)
+    exists_theorem11Counter_boundedDensity 2
   obtain ⟨C', hC'⟩ := hdense 1
   refine ⟨count, T, S, hcomp, ?_, ?_, ?_, e, C', ?_⟩
   · have hv : validDeclaredInput 2 20 ([] : CNF ℕ) = true := by decide
