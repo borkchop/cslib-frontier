@@ -237,4 +237,77 @@ theorem div_sqrt_log_le_of_le {m M : ℕ} (hm2 : 2 ≤ m) (hmM : m ≤ M) :
             (Nat.cast_nonneg _)
       _ = 8 * (M : ℝ) * s := by ring
 
+/-- For `n ≥ 20`, `(n + 2) / √⌊log₂ (n + 2)⌋` is at most eight times the bounded-density
+exponent. -/
+theorem add_two_div_sqrt_log_le_boundedDensityExponent {n : ℕ} (hn : 20 ≤ n) :
+    ((n + 2 : ℕ) : ℝ) / ↑(Nat.sqrt (Nat.log 2 (n + 2))) ≤
+      8 * boundedDensityExponent n := by
+  set s := Nat.sqrt (Nat.log 2 (n + 2))
+  have hs2 : 2 ≤ s := by
+    rw [Nat.le_sqrt]
+    have h4 : 4 ≤ Nat.log 2 (n + 2) :=
+      Nat.le_log_of_pow_le one_lt_two (by omega : 2 ^ 4 ≤ n + 2)
+    omega
+  set L := Real.log ((n : ℝ) + 16)
+  have hLpos : 0 < L := log_add_sixteen_pos n
+  have hlog2_lt : Real.log 2 < 1 := by
+    rw [← Real.log_exp 1]
+    exact Real.log_lt_log (by positivity) (by linarith [Real.exp_one_gt_d9])
+  have hlog : L ≤ (Nat.log 2 (n + 2) : ℝ) + 2 := by
+    have htwo : (n : ℝ) + 16 ≤ 2 * ((n : ℝ) + 2) := by
+      exact_mod_cast (show n + 16 ≤ 2 * (n + 2) by omega)
+    have h1 : L ≤ Real.log (2 * ((n : ℝ) + 2)) := Real.log_le_log (by positivity) htwo
+    have hsplit : Real.log (2 * ((n : ℝ) + 2)) =
+        Real.log 2 + Real.log ((n : ℝ) + 2) := by
+      rw [Real.log_mul (by norm_num) (by positivity)]
+    have hlt : (n : ℝ) + 2 ≤ (2 : ℝ) ^ (Nat.log 2 (n + 2) + 1) := by
+      exact_mod_cast (Nat.lt_pow_succ_log_self one_lt_two (n + 2)).le
+    have h2 : Real.log ((n : ℝ) + 2) ≤
+        ((Nat.log 2 (n + 2) + 1 : ℕ) : ℝ) * Real.log 2 := by
+      calc Real.log ((n : ℝ) + 2)
+          ≤ Real.log ((2 : ℝ) ^ (Nat.log 2 (n + 2) + 1)) :=
+            Real.log_le_log (by positivity) hlt
+        _ = ((Nat.log 2 (n + 2) + 1 : ℕ) : ℝ) * Real.log 2 := by
+            rw [Real.log_pow]
+    calc L ≤ Real.log 2 + Real.log ((n : ℝ) + 2) := by rwa [hsplit] at h1
+      _ ≤ Real.log 2 + ((Nat.log 2 (n + 2) + 1 : ℕ) : ℝ) * Real.log 2 := by gcongr
+      _ = ((Nat.log 2 (n + 2) : ℝ) + 2) * Real.log 2 := by
+          rw [Nat.cast_add, Nat.cast_one]
+          ring
+      _ ≤ (Nat.log 2 (n + 2) : ℝ) + 2 := by nlinarith [hlog2_lt]
+  have hfloor : Nat.log 2 (n + 2) ≤ s ^ 2 + 2 * s := by
+    have hlt : Nat.log 2 (n + 2) < (s + 1) ^ 2 := by
+      simpa [Nat.succ_eq_add_one] using Nat.lt_succ_sqrt' (Nat.log 2 (n + 2))
+    have hsq : (s + 1) ^ 2 = s ^ 2 + 2 * s + 1 := by ring
+    omega
+  have hLsq : L ≤ (2 * (s : ℝ)) ^ 2 := by
+    have hcast : L ≤ (s : ℝ) ^ 2 + 2 * s + 2 := by
+      have : (Nat.log 2 (n + 2) : ℝ) + 2 ≤ (s : ℝ) ^ 2 + 2 * (s : ℝ) + 2 := by
+        exact_mod_cast (show Nat.log 2 (n + 2) + 2 ≤ s ^ 2 + 2 * s + 2 by omega)
+      linarith
+    have hquad : (s : ℝ) ^ 2 + 2 * s + 2 ≤ 4 * (s : ℝ) ^ 2 := by
+      have hs : (2 : ℝ) ≤ s := by exact_mod_cast hs2
+      nlinarith
+    have : (2 * (s : ℝ)) ^ 2 = 4 * (s : ℝ) ^ 2 := by ring
+    linarith
+  have hsqrt : Real.sqrt L ≤ 2 * s :=
+    (Real.sqrt_le_iff).2 ⟨by positivity, by simpa [mul_pow] using hLsq⟩
+  have hspos : (0 : ℝ) < s := by exact_mod_cast (show 0 < s by omega)
+  have hsqrtpos : 0 < Real.sqrt L := Real.sqrt_pos.mpr hLpos
+  have hmul : ((n + 2 : ℕ) : ℝ) * Real.sqrt L ≤ 8 * (n : ℝ) * s := by
+    have hfour : ((n + 2 : ℕ) : ℝ) ≤ 4 * (n : ℝ) := by
+      exact_mod_cast (show n + 2 ≤ 4 * n by omega)
+    calc ((n + 2 : ℕ) : ℝ) * Real.sqrt L
+        ≤ ((n + 2 : ℕ) : ℝ) * (2 * s) :=
+          mul_le_mul_of_nonneg_left hsqrt (Nat.cast_nonneg _)
+      _ ≤ (4 * (n : ℝ)) * (2 * s) := by gcongr
+      _ = 8 * (n : ℝ) * s := by ring
+  calc ((n + 2 : ℕ) : ℝ) / s
+      ≤ 8 * (n : ℝ) / Real.sqrt L := by
+        rw [div_le_div_iff₀ hspos hsqrtpos]
+        simpa [mul_comm, mul_left_comm, mul_assoc] using hmul
+    _ = 8 * boundedDensityExponent n := by
+        simp only [boundedDensityExponent, L]
+        exact mul_div_assoc (8 : ℝ) (n : ℝ) _
+
 end Cslib.Complexity.SubexponentialSAT
