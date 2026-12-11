@@ -8,7 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Init
-public import Mathlib.Algebra.Field.ZMod
+public import Mathlib.Data.ZMod.Basic
 public import Mathlib.LinearAlgebra.Matrix.Adjugate
 public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 
@@ -16,50 +16,43 @@ import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
 
 /-!
-# Size-one matchgate bases for equality and `OR₃`
+# Size-one matchgate bases for `=₂` and `OR₃`
 
 In the Journal of Computer and System Sciences 77 (2011) 41–61 text of [CaiLu2011], Theorem 5.1
 gives a polynomial-time algorithm for `#_{2^k-1}Pl-Rtw-Mon-kCNF` and states that any modulus
 admitting a size-one basis for the generator `[1, 0, 1]` and the recognizer `[0, 1, …, 1]`
 (`k` ones) divides `2^k - 1`. For `k = 3` the recognizer is `OR₃ = [0, 1, 1, 1]` and that divisor
-is `7`. Section 5.1 of the same text derives the restriction from `ω² = 2` and `ω^k = ±1`.
-Valiant [Valiant2006] uses this signature pair for the count modulo `7`.
+is `7`. Section 5.1, p. 51, exhibits the size-one basis `!![5, 1; 4, 1]` over `ZMod 7`.
 
-The theorem proved here is that restriction for `k = 3`, over an integral domain: a common
-size-one basis forces `7 = 0`. The counting algorithm of [CaiLu2011, Theorem 5.1] is a separate
-statement.
+The theorem proved here is that modulus restriction, over an arbitrary commutative ring: if `B`
+is a size-one basis for this signature pair, then `7 = 0`. Over `ZMod m` this is `m ∣ 7`.
+The counting algorithm of [CaiLu2011, Theorem 5.1] is not proved here; it is tracked in #13912.
 
-A size-one basis is an invertible `2 × 2` matrix `B`, with columns the basis vectors. The
-standard signatures are those of [CaiLu2011, Section 5.1]:
+A size-one basis is a `2 × 2` matrix `B` with `IsUnit B.det`. `B.det ≠ 0` is not enough: over
+`ZMod 4`, `!![0, 1; 2, 0]` has determinant `2 ≠ 0`, and `2` is a zero-divisor. The standard
+signatures are those of [CaiLu2011, Section 5.1]:
 
-* the generator `[1, 0, 1]` has standard signature `B^{⊗2}` applied to `e₀⊗e₀ + e₁⊗e₁`, whose
+* the generator `=₂ [1, 0, 1]` has standard signature `B^{⊗2}` applied to `e₀⊗e₀ + e₁⊗e₁`, whose
   value at `(i, j)` is `B i 0 * B j 0 + B i 1 * B j 1`;
-* the recognizer `[0, 1, 1, 1]` has standard signature `(B⁻ᵀ)^{⊗3}` applied to
-  `(e₀ + e₁)^{⊗3} - e₀^{⊗3}`. The predicate below uses the polynomial
-  `det(B)^3 •` that signature, namely `A^{⊗3}` applied to the same tensor, where `A` is the
-  adjugate of `Bᵀ` (`basisAdjTranspose B = (Bᵀ).adjugate`, so
-  `Bᵀ * basisAdjTranspose B = det(B) • 1`). Vanishing is unaffected by the nonzero scalar
-  `det(B)^3`.
+* the recognizer `OR₃ [0, 1, 1, 1]` has standard signature `(B⁻ᵀ)^{⊗3}` applied to
+  `(e₀ + e₁)^{⊗3} - e₀^{⊗3}`. The predicate uses `det(B)^3 •` that signature, namely `A^{⊗3}`
+  applied to the same tensor, where `A = (Bᵀ).adjugate`, so `Bᵀ * A = det(B) • 1`. Vanishing is
+  unaffected by the unit scalar `det(B)^3`.
 
-For arity `2` and `3`, Cai–Lu use the parity constraint alone (even support or odd support). An
-even-support signature vanishes on odd-weight inputs; an odd-support signature vanishes on
-even-weight inputs. `IsCommonSizeOneMatchgateBasis` is exactly those two parity conditions together
-with `B.det ≠ 0`.
-
-The eight definitions are `@[expose]`d so a `module` client can unfold them.
+For arity `2` and `3`, Cai–Lu use the parity constraint alone (even support or odd support).
+`IsEq2Or3SizeOneMatchgateBasis` is those two parity conditions together with `IsUnit B.det`.
 
 ## Main results
 
-* `seven_eq_zero_of_isCommonSizeOneMatchgateBasis`: a common size-one basis over an integral domain
-  forces `7 = 0`.
-* `eq_seven_of_isCommonSizeOneMatchgateBasis`: over `ZMod p` with `p` prime, such a basis exists
-  only for `p = 7`.
-* `isCommonSizeOneMatchgateBasis_zmod_seven`: `!![1, 2; 1, 3]` over `ZMod 7` is such a basis.
+* `seven_eq_zero_of_isEq2Or3SizeOneMatchgateBasis`: such a basis over a commutative ring forces
+  `7 = 0`.
+* `dvd_seven_of_isEq2Or3SizeOneMatchgateBasis_zmod`: over `ZMod m`, such a basis exists only when
+  `m ∣ 7`.
+* `isEq2Or3SizeOneMatchgateBasis_zmod_seven`: `!![5, 1; 4, 1]` over `ZMod 7` is such a basis.
 
 ## References
 
-* [CaiLu2011], Theorem 5.1 and Section 5.1 of J. Comput. System Sci. 77 (2011) 41–61.
-* [Valiant2006], cited as a whole.
+* [CaiLu2011], Theorem 5.1 and Section 5.1, p. 51, of J. Comput. System Sci. 77 (2011) 41–61.
 -/
 
 public section
@@ -74,33 +67,15 @@ section CommRing
 
 variable [CommRing F]
 
-/-- Standard signature of the equality generator `[1, 0, 1]` on the size-one basis `B`. -/
+/-- Standard signature of the equality generator `=₂ [1, 0, 1]` on the size-one basis `B`. -/
 @[expose] def equalityGenStd (B : Matrix (Fin 2) (Fin 2) F) (i j : Fin 2) : F :=
   B i 0 * B j 0 + B i 1 * B j 1
 
-/-- Adjugate of `Bᵀ`. The entries are the `2 × 2` cofactors; `basisAdjTranspose_eq_adjugate`
-identifies this matrix with `(Bᵀ).adjugate`. -/
-@[expose] def basisAdjTranspose (B : Matrix (Fin 2) (Fin 2) F) : Matrix (Fin 2) (Fin 2) F
-  | 0, 0 => B 1 1
-  | 0, 1 => -B 1 0
-  | 1, 0 => -B 0 1
-  | 1, 1 => B 0 0
+/-- `det(B)^3` times the standard signature of the recognizer `OR₃ [0, 1, 1, 1]` on `B`.
 
-/-- `basisAdjTranspose B` is `Matrix.adjugate` of `Bᵀ`. -/
-lemma basisAdjTranspose_eq_adjugate (B : Matrix (Fin 2) (Fin 2) F) :
-    basisAdjTranspose B = (Bᵀ).adjugate := by
-  ext i j
-  rw [Matrix.adjugate_fin_two]
-  fin_cases i <;> fin_cases j <;> simp [basisAdjTranspose, Matrix.transpose_apply]
-
-/-- `Bᵀ * basisAdjTranspose B = det(B) • 1`, the adjugate form of `det(B) • (Bᵀ)⁻¹`. -/
-lemma transpose_mul_basisAdjTranspose (B : Matrix (Fin 2) (Fin 2) F) :
-    Bᵀ * basisAdjTranspose B = B.det • (1 : Matrix (Fin 2) (Fin 2) F) := by
-  rw [basisAdjTranspose_eq_adjugate, Matrix.mul_adjugate, Matrix.det_transpose]
-
-/-- `det(B)^3` times the standard signature of the recognizer `[0, 1, 1, 1]` on `B`. -/
+The cofactor matrix is `(Bᵀ).adjugate`. -/
 @[expose] def orRecognizerClear (B : Matrix (Fin 2) (Fin 2) F) (i j k : Fin 2) : F :=
-  let A := basisAdjTranspose B
+  let A := (Bᵀ).adjugate
   let s (x : Fin 2) := A x 0 + A x 1
   s i * s j * s k - A i 0 * A j 0 * A k 0
 
@@ -122,11 +97,13 @@ lemma transpose_mul_basisAdjTranspose (B : Matrix (Fin 2) (Fin 2) F) :
   orRecognizerClear B 0 0 0 = 0 ∧ orRecognizerClear B 0 1 1 = 0 ∧
     orRecognizerClear B 1 0 1 = 0 ∧ orRecognizerClear B 1 1 0 = 0
 
-/-- `B` realizes both `[1, 0, 1]` as a generator and `[0, 1, 1, 1]` as a recognizer by arity-`2`
-and arity-`3` matchgate signatures, in the sense that the standard signatures above have parity.
-This is the algebraic condition Cai–Lu use for a common size-one basis; see the module docstring. -/
-@[expose] def IsCommonSizeOneMatchgateBasis (B : Matrix (Fin 2) (Fin 2) F) : Prop :=
-  B.det ≠ 0 ∧ (EvenGenParity B ∨ OddGenParity B) ∧ (EvenRecParity B ∨ OddRecParity B)
+/-- `B` is a size-one matchgate basis for the generator `=₂ [1, 0, 1]` and the recognizer
+`OR₃ [0, 1, 1, 1]`.
+
+`IsUnit B.det` is the invertibility hypothesis of [CaiLu2011, Section 5.1]. The two disjunctions
+are the arity-`2` and arity-`3` parity constraints. -/
+@[expose] def IsEq2Or3SizeOneMatchgateBasis (B : Matrix (Fin 2) (Fin 2) F) : Prop :=
+  IsUnit B.det ∧ (EvenGenParity B ∨ OddGenParity B) ∧ (EvenRecParity B ∨ OddRecParity B)
 
 private lemma genCross_eq {B : Matrix (Fin 2) (Fin 2) F} :
     equalityGenStd B 0 1 = B 0 0 * B 1 0 + B 0 1 * B 1 1 := rfl
@@ -137,13 +114,13 @@ private lemma genSymm {B : Matrix (Fin 2) (Fin 2) F} :
 
 private lemma orClear_111 {B : Matrix (Fin 2) (Fin 2) F} :
     orRecognizerClear B 1 1 1 = (B 0 0 - B 0 1) ^ 3 + B 0 1 ^ 3 := by
-  simp only [orRecognizerClear, basisAdjTranspose]
+  simp [orRecognizerClear, Matrix.adjugate_fin_two, Matrix.transpose_apply]
   ring
 
 private lemma orClear_001 {B : Matrix (Fin 2) (Fin 2) F} :
     orRecognizerClear B 0 0 1 =
       (B 1 1 - B 1 0) ^ 2 * (B 0 0 - B 0 1) + B 0 1 * B 1 1 ^ 2 := by
-  simp only [orRecognizerClear, basisAdjTranspose]
+  simp [orRecognizerClear, Matrix.adjugate_fin_two, Matrix.transpose_apply]
   ring
 
 /-- The recognizer polynomial is symmetric in its three bit positions. -/
@@ -167,13 +144,13 @@ private lemma orClear_100 {B : Matrix (Fin 2) (Fin 2) F} :
 
 private lemma orClear_000 {B : Matrix (Fin 2) (Fin 2) F} :
     orRecognizerClear B 0 0 0 = (B 1 1 - B 1 0) ^ 3 - B 1 1 ^ 3 := by
-  simp only [orRecognizerClear, basisAdjTranspose]
+  simp [orRecognizerClear, Matrix.adjugate_fin_two, Matrix.transpose_apply]
   ring
 
 private lemma orClear_011 {B : Matrix (Fin 2) (Fin 2) F} :
     orRecognizerClear B 0 1 1 =
       (B 1 1 - B 1 0) * (B 0 0 - B 0 1) ^ 2 - B 1 1 * B 0 1 ^ 2 := by
-  simp only [orRecognizerClear, basisAdjTranspose]
+  simp [orRecognizerClear, Matrix.adjugate_fin_two, Matrix.transpose_apply]
   ring
 
 private lemma gen00_eq {B : Matrix (Fin 2) (Fin 2) F} :
@@ -186,170 +163,130 @@ private lemma gen11_eq {B : Matrix (Fin 2) (Fin 2) F} :
   simp only [equalityGenStd]
   ring
 
-end CommRing
+private lemma eq_zero_of_isUnit_mul_eq_zero {u x : F} (hu : IsUnit u) (hux : u * x = 0) :
+    x = 0 := by
+  obtain ⟨v, hv⟩ := hu.exists_left_inv
+  calc
+    x = 1 * x := by rw [one_mul]
+    _ = (v * u) * x := by rw [hv]
+    _ = v * (u * x) := by rw [mul_assoc]
+    _ = v * 0 := by rw [hux]
+    _ = 0 := by rw [mul_zero]
 
-section Domain
-
-variable [CommRing F] [IsDomain F]
-
-/-- In characteristic `3`, the cross-term generator together with an even recognizer forces the
-basis to be singular. -/
-private lemma three_ne_zero_of_cross_even {a b c d : F}
+/-- Even generator and even recognizer: `7 det³ = 0`, so a unit determinant forces `7 = 0`. -/
+private lemma seven_eq_zero_even {a b c d : F}
     (hg : a * c + b * d = 0) (hr3 : (a - b) ^ 3 + b ^ 3 = 0)
-    (hr1 : (d - c) ^ 2 * (a - b) + b * d ^ 2 = 0) (hdet : a * d - b * c ≠ 0) :
-    (3 : F) ≠ 0 := by
-  intro h3
-  have ha3 : a ^ 3 = 0 := by
-    calc
-      a ^ 3 = (a - b) ^ 3 + b ^ 3 - 3 * a * b * (b - a) := by ring
-      _ = 0 - 3 * a * b * (b - a) := by rw [hr3]
-      _ = 0 := by rw [h3]; ring
-  have ha : a = 0 := eq_zero_of_pow_eq_zero ha3
-  have hbd : b * d = 0 := by simpa [ha] using hg
-  rcases mul_eq_zero.mp hbd with hb | hd
-  · exact hdet (by simp [ha, hb])
-  · have hbc : -(b * c ^ 2) = 0 := by
-      have hr1' := hr1
-      rw [hd, ha] at hr1'
-      linear_combination hr1'
-    rcases mul_eq_zero.mp (neg_eq_zero.mp hbc) with hb | hc
-    · exact hdet (by simp [ha, hb, hd])
-    · exact hdet (by simp [ha, hd, eq_zero_of_pow_eq_zero hc])
-
-private lemma sq_of_cross_even {a b c d : F}
-    (hg : a * c + b * d = 0) (hr3 : (a - b) ^ 3 + b ^ 3 = 0)
-    (hr1 : (d - c) ^ 2 * (a - b) + b * d ^ 2 = 0) (hdet : a * d - b * c ≠ 0) :
-    (a - b) ^ 2 = 2 * b ^ 2 ∧ b ≠ 0 := by
-  have h3 : (3 : F) ≠ 0 := three_ne_zero_of_cross_even hg hr3 hr1 hdet
-  have hb : b ≠ 0 := by
-    intro hb
-    have ha3 : a ^ 3 = 0 := by simpa [hb] using hr3
-    exact hdet (by simp [eq_zero_of_pow_eq_zero ha3, hb])
-  have hcert :
-      3 * (a * d - b * c) ^ 2 * ((a - b) ^ 2 - 2 * b ^ 2) = 0 := by
-    linear_combination
-      (-2 * a ^ 3 * c - 3 * a ^ 3 * d + 6 * a ^ 2 * b * c + 3 * a ^ 2 * b * d
-        - 3 * a * b ^ 2 * d - 6 * b ^ 3 * c) * hg +
-      (7 * a * c * d + a * d ^ 2 - 4 * b * c ^ 2 + 10 * b * c * d) * hr3 +
-      (2 * a ^ 3 - 9 * a * b ^ 2 + 3 * b ^ 3) * hr1
-  have hzero : (a - b) ^ 2 - 2 * b ^ 2 = 0 :=
-    (mul_eq_zero.mp hcert).resolve_left (mul_ne_zero h3 (pow_ne_zero 2 hdet))
-  exact ⟨by linear_combination hzero, hb⟩
-
-/-- `x² = 2 b²` and `x³ = -b³`, with `b ≠ 0`, force `7 = 0` in an integral domain.
-
-`(x²)³ = 8 b⁶` and `(x³)² = b⁶`, so `7 b⁶ = 0`. This is the equational step of
-[CaiLu2011, Section 5.1] without a fraction-field quotient. -/
-private lemma seven_eq_zero_of_sq_eq_two_mul {x b : F} (hsq : x ^ 2 = 2 * b ^ 2)
-    (hcu : x ^ 3 = -b ^ 3) (hb : b ≠ 0) : (7 : F) = 0 := by
-  have h7 : 7 * b ^ 6 = 0 := by
-    linear_combination (x ^ 3 - b ^ 3) * hcu -
-      (x ^ 4 + 2 * b ^ 2 * x ^ 2 + 4 * b ^ 4) * hsq
-  exact (mul_eq_zero.mp h7).resolve_right (pow_ne_zero 6 hb)
-
-private lemma seven_eq_zero_cross_even {a b c d : F}
-    (hg : a * c + b * d = 0) (hr3 : (a - b) ^ 3 + b ^ 3 = 0)
-    (hr1 : (d - c) ^ 2 * (a - b) + b * d ^ 2 = 0) (hdet : a * d - b * c ≠ 0) :
+    (hr1 : (d - c) ^ 2 * (a - b) + b * d ^ 2 = 0) (hdet : IsUnit (a * d - b * c)) :
     (7 : F) = 0 := by
-  obtain ⟨hsq, hb⟩ := sq_of_cross_even hg hr3 hr1 hdet
-  exact seven_eq_zero_of_sq_eq_two_mul hsq (by linear_combination hr3) hb
+  have h7 : 7 * (a * d - b * c) ^ 3 = 0 := by
+    linear_combination
+      (2 * (9 * a ^ 2 * c ^ 2 - 26 * a ^ 2 * c * d + 18 * a ^ 2 * d ^ 2
+        - 7 * a * b * c ^ 2 + 34 * a * b * c * d - 18 * a * b * d ^ 2 - 7 * b ^ 2 * c ^ 2)) * hg +
+      (3 * c ^ 3 + 15 * c ^ 2 * d - 25 * c * d ^ 2 + 12 * d ^ 3) * hr3 +
+      (-21 * a ^ 2 * c - 5 * a ^ 2 * d + 2 * a * b * c + 7 * b ^ 2 * c) * hr1
+  exact eq_zero_of_isUnit_mul_eq_zero (hdet.pow 3) (by simpa [mul_comm] using h7)
 
+/-- Even generator and odd recognizer: the same ideal membership `7 det³ = 0`. -/
 private lemma seven_eq_zero_cross_odd {a b c d : F}
     (hg : a * c + b * d = 0) (he0 : (d - c) ^ 3 - d ^ 3 = 0)
-    (he2 : (d - c) * (a - b) ^ 2 - d * b ^ 2 = 0) (hdet : a * d - b * c ≠ 0) :
+    (he2 : (d - c) * (a - b) ^ 2 - d * b ^ 2 = 0) (hdet : IsUnit (a * d - b * c)) :
     (7 : F) = 0 := by
-  have hcert : 7 * (a * d - b * c) ^ 3 = 0 := by
+  have h7 : 7 * (a * d - b * c) ^ 3 = 0 := by
     linear_combination
       (-4 * a ^ 2 * c ^ 2 + 12 * a ^ 2 * c * d - 5 * a ^ 2 * d ^ 2 + 24 * a * b * c ^ 2
         - 64 * a * b * c * d + 38 * a * b * d ^ 2 - 15 * b ^ 2 * c ^ 2 + 34 * b ^ 2 * c * d) * hg +
       (-4 * a ^ 3 + 22 * a ^ 2 * b - 11 * a * b ^ 2 + 5 * b ^ 3) * he0 +
       (7 * a * d ^ 2 + 2 * b * c ^ 2 + 19 * b * d ^ 2) * he2
-  rcases mul_eq_zero.mp hcert with h7 | hd
-  · exact h7
-  · exact absurd (eq_zero_of_pow_eq_zero hd) hdet
+  exact eq_zero_of_isUnit_mul_eq_zero (hdet.pow 3) (by simpa [mul_comm] using h7)
 
-private lemma false_of_sq_even {a b c d : F}
+/-- Odd generator and even recognizer: `det³ = 0`, which a unit determinant turns into `7 = 0`. -/
+private lemma seven_eq_zero_of_sq_even {a b c d : F}
     (hs0 : a ^ 2 + b ^ 2 = 0) (hs1 : c ^ 2 + d ^ 2 = 0)
     (hr3 : (a - b) ^ 3 + b ^ 3 = 0)
-    (hr1 : (d - c) ^ 2 * (a - b) + b * d ^ 2 = 0) (hdet : a * d - b * c ≠ 0) : False := by
+    (hr1 : (d - c) ^ 2 * (a - b) + b * d ^ 2 = 0) (hdet : IsUnit (a * d - b * c)) :
+    (7 : F) = 0 := by
   have hcert : (a * d - b * c) ^ 3 = 0 := by
     linear_combination
       (4 * a * c ^ 3 - 5 * a * c ^ 2 * d - 6 * a * d ^ 3 - 4 * b * c ^ 3 - 3 * b * c * d ^ 2) * hs0
         + (-4 * a ^ 3 * c + 7 * a ^ 3 * d + 6 * a ^ 2 * b * d + 3 * b ^ 3 * c) * hs1 +
         (2 * d ^ 3) * hr3 + (-2 * a * (a * d - 2 * b * c)) * hr1
-  exact hdet (eq_zero_of_pow_eq_zero hcert)
+  exact eq_zero_of_isUnit_mul_eq_zero (hdet.pow 3) (by simp [hcert])
 
-private lemma false_of_sq_odd {a b c d : F}
+/-- Odd generator and odd recognizer: again `det³ = 0`. -/
+private lemma seven_eq_zero_of_sq_odd {a b c d : F}
     (hs0 : a ^ 2 + b ^ 2 = 0) (hs1 : c ^ 2 + d ^ 2 = 0)
     (he0 : (d - c) ^ 3 - d ^ 3 = 0)
-    (he2 : (d - c) * (a - b) ^ 2 - d * b ^ 2 = 0) (hdet : a * d - b * c ≠ 0) : False := by
+    (he2 : (d - c) * (a - b) ^ 2 - d * b ^ 2 = 0) (hdet : IsUnit (a * d - b * c)) :
+    (7 : F) = 0 := by
   have hcert : (a * d - b * c) ^ 3 = 0 := by
     linear_combination
       (c * d * (11 * a * c - 8 * a * d - 4 * b * c + b * d)) * hs0 +
         (-4 * a ^ 3 * c + a ^ 3 * d - b ^ 3 * c) * hs1 +
         (-4 * a ^ 3) * he0 + (-4 * b * c * d) * he2
-  exact hdet (eq_zero_of_pow_eq_zero hcert)
+  exact eq_zero_of_isUnit_mul_eq_zero (hdet.pow 3) (by simp [hcert])
 
-/-- A common size-one matchgate basis for the generator `[1, 0, 1]` and the recognizer
-`[0, 1, 1, 1]` forces `7 = 0` in an integral domain.
+/-- A size-one matchgate basis for `=₂ [1, 0, 1]` and `OR₃ [0, 1, 1, 1]` forces `7 = 0` in any
+commutative ring.
 
-The even-recognizer branch produces `x = a - b` and `y = b ≠ 0` with `x² = 2 y²` and
-`x³ = -y³`, hence `x⁶ = 8 y⁶ = y⁶` and `7 y⁶ = 0`. Since `F` is a domain, `7 = 0`. This is
-the equational step of [CaiLu2011, Section 5.1]. The odd-recognizer branch is the ideal
-membership `7 det³ = 0`. An odd generator, with both diagonal standard-signature entries zero,
-makes `B` singular. -/
-theorem seven_eq_zero_of_isCommonSizeOneMatchgateBasis {B : Matrix (Fin 2) (Fin 2) F}
-    (hB : IsCommonSizeOneMatchgateBasis B) : (7 : F) = 0 := by
+Each parity branch is an ideal membership `7 det³ = 0` or `det³ = 0`. A unit determinant cancels
+the power of `det`. This is the equational step of [CaiLu2011, Section 5.1]. -/
+theorem seven_eq_zero_of_isEq2Or3SizeOneMatchgateBasis {B : Matrix (Fin 2) (Fin 2) F}
+    (hB : IsEq2Or3SizeOneMatchgateBasis B) : (7 : F) = 0 := by
   rcases hB with ⟨hdet, hgen, hrec⟩
-  have hdet' : B 0 0 * B 1 1 - B 0 1 * B 1 0 ≠ 0 := by
+  have hdet' : IsUnit (B 0 0 * B 1 1 - B 0 1 * B 1 0) := by
     simpa [Matrix.det_fin_two] using hdet
   rcases hgen with hge | hgo
   · have hg : B 0 0 * B 1 0 + B 0 1 * B 1 1 = 0 := by
       simpa [genCross_eq] using hge.1
     rcases hrec with hre | hro
-    · exact seven_eq_zero_cross_even hg (by simpa [orClear_111] using hre.2.2.2)
+    · exact seven_eq_zero_even hg (by simpa [orClear_111] using hre.2.2.2)
         (by simpa [orClear_001] using hre.1) hdet'
     · exact seven_eq_zero_cross_odd hg (by simpa [orClear_000] using hro.1)
         (by simpa [orClear_011] using hro.2.1) hdet'
   · have hs0 : B 0 0 ^ 2 + B 0 1 ^ 2 = 0 := by simpa [gen00_eq] using hgo.1
     have hs1 : B 1 0 ^ 2 + B 1 1 ^ 2 = 0 := by simpa [gen11_eq] using hgo.2
     rcases hrec with hre | hro
-    · exact False.elim (false_of_sq_even hs0 hs1 (by simpa [orClear_111] using hre.2.2.2)
-        (by simpa [orClear_001] using hre.1) hdet')
-    · exact False.elim (false_of_sq_odd hs0 hs1 (by simpa [orClear_000] using hro.1)
-        (by simpa [orClear_011] using hro.2.1) hdet')
+    · exact seven_eq_zero_of_sq_even hs0 hs1 (by simpa [orClear_111] using hre.2.2.2)
+        (by simpa [orClear_001] using hre.1) hdet'
+    · exact seven_eq_zero_of_sq_odd hs0 hs1 (by simpa [orClear_000] using hro.1)
+        (by simpa [orClear_011] using hro.2.1) hdet'
 
-end Domain
+/-- The basis `[[5, 1], [4, 1]]` over `ZMod 7` from [CaiLu2011, Section 5.1, p. 51].
 
-/-- Over the prime field `ZMod p`, a common size-one basis exists only for `p = 7`. -/
-theorem eq_seven_of_isCommonSizeOneMatchgateBasis {p : ℕ} [Fact p.Prime]
-    {B : Matrix (Fin 2) (Fin 2) (ZMod p)} (hB : IsCommonSizeOneMatchgateBasis B) : p = 7 := by
-  have h7 : (7 : ZMod p) = 0 := seven_eq_zero_of_isCommonSizeOneMatchgateBasis hB
-  have hp : p ∣ 7 := (ZMod.natCast_eq_zero_iff 7 p).mp h7
-  rcases Nat.prime_seven.eq_one_or_self_of_dvd p hp with h1 | h7p
-  · exact absurd h1 (Nat.Prime.ne_one (Fact.out : Nat.Prime p))
-  · exact h7p
-
-/-- The basis `[[1, 2], [1, 3]]` over `ZMod 7` realizes both signatures with parity.
-
-Its determinant is `1`, so the cleared recognizer signature is the standard signature
-`(B⁻ᵀ)^{⊗3}` applied to `OR₃`. The generator has even parity and the recognizer has even parity. -/
-theorem isCommonSizeOneMatchgateBasis_zmod_seven :
-    IsCommonSizeOneMatchgateBasis (!![1, 2; 1, 3] : Matrix (Fin 2) (Fin 2) (ZMod 7)) := by
-  refine ⟨?_, Or.inl ⟨?_, ?_⟩, Or.inl ⟨?_, ?_, ?_, ?_⟩⟩
-  · rw [Matrix.det_fin_two]
-    decide
+Its determinant is `1`. The generator `=₂ [1, 0, 1]` has even parity and the recognizer
+`OR₃ [0, 1, 1, 1]` has odd parity. -/
+theorem isEq2Or3SizeOneMatchgateBasis_zmod_seven :
+    IsEq2Or3SizeOneMatchgateBasis
+      (!![5, 1; 4, 1] : Matrix (Fin 2) (Fin 2) (ZMod 7)) := by
+  refine ⟨?_, Or.inl ⟨?_, ?_⟩, Or.inr ⟨?_, ?_, ?_, ?_⟩⟩
+  · have hdet : Matrix.det (!![5, 1; 4, 1] : Matrix (Fin 2) (Fin 2) (ZMod 7)) = 1 := by
+      rw [Matrix.det_fin_two]
+      decide
+    exact hdet ▸ isUnit_one
   · rw [genCross_eq]
     decide
   · rw [genSymm, genCross_eq]
     decide
-  · rw [orClear_001]
+  · rw [orClear_000]
     decide
-  · rw [orClear_010, orClear_001]
+  · rw [orClear_011]
     decide
-  · rw [orClear_100, orClear_001]
+  · rw [orRecognizerClear_swap01, orClear_011]
     decide
-  · rw [orClear_111]
+  · rw [← orRecognizerClear_swap12 (!![5, 1; 4, 1] : Matrix (Fin 2) (Fin 2) (ZMod 7)) 1 0 1,
+      orRecognizerClear_swap01, orClear_011]
     decide
+
+end CommRing
+
+/-- Over `ZMod m`, a size-one basis for `=₂ [1, 0, 1]` and `OR₃ [0, 1, 1, 1]` exists only when
+`m ∣ 7`.
+
+This is the modulus restriction in [CaiLu2011, Theorem 5.1] for `k = 3` (`2^3 - 1 = 7`). The
+counting algorithm of that theorem is not proved here; it is tracked in #13912. -/
+theorem dvd_seven_of_isEq2Or3SizeOneMatchgateBasis_zmod {m : ℕ}
+    {B : Matrix (Fin 2) (Fin 2) (ZMod m)} (hB : IsEq2Or3SizeOneMatchgateBasis B) : m ∣ 7 := by
+  have h7 : (7 : ZMod m) = 0 := seven_eq_zero_of_isEq2Or3SizeOneMatchgateBasis hB
+  exact (ZMod.natCast_eq_zero_iff 7 m).mp h7
 
 end Cslib.Holographic
