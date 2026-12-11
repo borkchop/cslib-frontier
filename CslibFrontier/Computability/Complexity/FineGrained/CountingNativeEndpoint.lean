@@ -308,124 +308,6 @@ open Sparsify (rounds)
 private abbrev LeafInput := Context × CNF ℕ
 private abbrev encLeafInput := encProd encContext encCNF
 
-/-- The prefix-size charge includes the original declared unary size and retained Unit context. -/
-private def leafSize (k : ℕ) (x : FullInput) : ℕ :=
-  2 * x.2.1 + 3 + nodeBound (width k) (depthCoeff k (x.1, x.2.1)) x.2.2
-
-private theorem polyBounded_leafSize (k : ℕ) :
-    PolyBounded (fun x : FullInput => (encFullInput x).length) (leafSize k) := by
-  have hnode := nodeBound_polyBounded (width k) (φ := fun x : FullInput => x.2.2)
-    (by growth_poly) (polyBounded_depthCoeff_full k)
-  unfold leafSize
-  growth_poly
-
-/-- Every active prefix, including the terminal prefix, meets the exact supplier clause cap. -/
-private theorem prefix_leaf_bounds (k : ℕ) (g : LeafInput → ℕ) (x : FullInput)
-    (hx : validDeclaredInput k x.2.1 x.2.2 = true) (i : ℕ)
-    (hactive : let p := (x.1, x.2.1)
-      let st := (step (thresholdBase k p) (width k) (fun ψ => g (p, ψ)))^[i] (init k x.2.2)
-      st.stack.isEmpty = false ∧ isSparse (countingThreshold (thresholdBase k p)) (width k)
-        (st.stack.headD []) = true) :
-    let p := (x.1, x.2.1)
-    let ψ := ((step (thresholdBase k p) (width k) (fun ψ => g (p, ψ)))^[i]
-      (init k x.2.2)).stack.headD []
-    ψ.length ≤ leafOccBound k x.2.1 * x.2.1 + 1 ∧
-      (encLeafInput (p, ψ)).length ≤ leafSize k x := by
-  have hb := (iterate_step_prefix_bounds
-    ((by decide : 1 ≤ 2).trans (two_le_thresholdBase k (x.1, x.2.1)))
-    ((by decide : 1 ≤ 2).trans (two_le_width k))
-    (two_le_thresholdBase k (x.1, x.2.1)) (le_width k) (treeBound k (x.1, x.2.1))
-    (fun ψ => g ((x.1, x.2.1), ψ)) x.2.2 i).2.2.2 hactive
-  have hn := numVars_le_of_valid (x := x.2) hx
-  refine ⟨?_, ?_⟩
-  · rw [leafOccBound_eq_occBound]
-    exact hb.2.2.2.1.trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ hn) 1)
-  · have := hb.2.2.2.2
-    enc_len [encLeafInput, encContext, encUnit_apply, leafSize]
-
-/-- The polynomial part of the declared search cost and the ceiled leaf envelope combine with
-one fixed all-input round estimate. Small declared sizes are already absorbed in that estimate. -/
-private theorem declared_time_envelope (k d c e Cₜ dₜ Aₜ : ℕ) :
-    let U (x : FullInput) := Cₜ * (leafSize k x + 1) ^ dₜ
-    let R (x : FullInput) := ⌈(U x : ℝ) * (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.2.1)⌉₊
-    let W (x : FullInput) := c * ((encFullInput x).length + 1) ^ e
-    ∃ C E : ℕ, ∀ x : Input,
-      (((inputSize x + 1) ^ d + (W (prepare x) + if validDeclaredInput k x.1 x.2 then
-        (rounds (divisor ((), x.1)) x.2 + 1) * (W (prepare x) + R (prepare x)) else 0) : ℕ) : ℝ) ≤
-        C * ((2 : ℝ) ^ (((Aₜ + 16 : ℕ) : ℝ) * interpolationScale x.1) *
-          ((inputSize x : ℝ) + 1) ^ E) + C := by
-  dsimp only
-  let U (x : FullInput) := Cₜ * (leafSize k x + 1) ^ dₜ
-  let R (x : FullInput) := ⌈(U x : ℝ) * (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.2.1)⌉₊
-  let W (x : FullInput) := c * ((encFullInput x).length + 1) ^ e
-  let P (x : Input) := (inputSize x + 1) ^ d + W (prepare x) + U (prepare x) + 1
-  have hP : PolyBounded inputSize P := by
-    have hleaf := polyBounded_leafSize k
-    dsimp only [P, W, U]
-    unfold inputSize
-    growth_poly [computableInPolyTime_prepare]
-  obtain ⟨Cₚ, E, hP⟩ := hP.exists_le
-  obtain ⟨Cq, _, hq⟩ := exists_clamped_rounds_le_interpolationScale
-  refine ⟨(Cq + 1) * Cₚ, E, fun x => ?_⟩
-  let X : ℝ := (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.1)
-  let Y : ℝ := (2 : ℝ) ^ (16 * interpolationScale x.1)
-  let p : ℝ := Cₚ * ((inputSize x : ℝ) + 1) ^ E
-  have hX : 1 ≤ X := Real.one_le_rpow one_le_two
-    (mul_nonneg (Nat.cast_nonneg Aₜ) (interpolationScale_nonneg _))
-  have hY : 1 ≤ Y := Real.one_le_rpow one_le_two
-    (mul_nonneg (by norm_num) (interpolationScale_nonneg _))
-  have hp : 0 ≤ p := by dsimp [p]; positivity
-  have hPXY : p ≤ p * (X * Y) :=
-    le_mul_of_one_le_right hp (one_le_mul_of_one_le_of_one_le hX hY)
-  have hPr : (P x : ℝ) ≤ p := by
-    dsimp only [p]
-    exact_mod_cast hP x
-  have hceil : (R (prepare x) : ℝ) ≤ (U (prepare x) : ℝ) * X + 1 :=
-    (Nat.ceil_lt_add_one (by positivity : 0 ≤ (U (prepare x) : ℝ) * X)).le
-  have hjoin : X * Y = (2 : ℝ) ^ (((Aₜ + 16 : ℕ) : ℝ) * interpolationScale x.1) := by
-    rw [← Real.rpow_add (by norm_num : (0 : ℝ) < 2)]
-    congr 1
-    push_cast
-    ring
-  have htarget : (Cq + 1 : ℝ) * p * (X * Y) ≤
-      (((Cq + 1) * Cₚ : ℕ) : ℝ) *
-        ((2 : ℝ) ^ (((Aₜ + 16 : ℕ) : ℝ) * interpolationScale x.1) *
-          ((inputSize x : ℝ) + 1) ^ E) + ((Cq + 1) * Cₚ : ℕ) := by
-    rw [hjoin]
-    dsimp only [p]
-    cast_nlinarith
-  have hpol : (((inputSize x + 1) ^ d + W (prepare x) : ℕ) : ℝ) ≤ p := by
-    dsimp only [P] at hPr
-    cast_linarith
-  by_cases hx : validDeclaredInput k x.1 x.2 = true
-  · have hround : ((rounds (divisor ((), x.1)) x.2 + 1 : ℕ) : ℝ) ≤ Cq * Y := by
-      simpa only [rounds, CNF.length_distinctVars, divisor, leafSearchDivisor, Y] using
-        hq x.1 x.2.numVars (numVars_le_of_valid hx)
-    have hinside : ((W (prepare x) + R (prepare x) : ℕ) : ℝ) ≤ p * X := by
-      have hWU : ((W (prepare x) + U (prepare x) + 1 : ℕ) : ℝ) ≤ p := by
-        dsimp only [P] at hPr
-        cast_linarith [show (0 : ℝ) ≤ ((inputSize x : ℝ) + 1) ^ d by positivity]
-      have hscale := mul_le_mul_of_nonneg_right hWU (by positivity : 0 ≤ X)
-      cast_nlinarith [hX]
-    have hprod := mul_le_mul hround hinside (by positivity) (by positivity)
-    rw [ite_eq_left hx]
-    let q := rounds (divisor ((), x.1)) x.2 + 1
-    let overhead := (inputSize x + 1) ^ d + W (prepare x)
-    let leafCost := W (prepare x) + R (prepare x)
-    change (((inputSize x + 1) ^ d + (W (prepare x) + q * leafCost) : ℕ) : ℝ) ≤ _
-    rw [← Nat.add_assoc, Nat.cast_add overhead (q * leafCost), Nat.cast_mul q leafCost]
-    calc
-      _ ≤ p + (Cq : ℝ) * Y * (p * X) := add_le_add hpol hprod
-      _ ≤ p * (X * Y) + (Cq : ℝ) * Y * (p * X) := add_le_add hPXY le_rfl
-      _ = (Cq + 1 : ℝ) * p * (X * Y) := by ring
-      _ ≤ _ := htarget
-  · rw [ite_eq_right hx, Nat.add_zero]
-    apply hpol.trans (hPXY.trans (le_trans ?_ htarget))
-    calc
-      p * (X * Y) ≤ ((Cq : ℝ) + 1) * (p * (X * Y)) :=
-        le_mul_of_one_le_left (by positivity) (le_add_of_nonneg_left (Nat.cast_nonneg Cq))
-      _ = _ := by ring
-
 /-- Private generic join; its leaf premises are discharged by the frozen #1337 interface below. -/
 private theorem exists_declared_contract_of_leaf (k : ℕ) (g : LeafInput → ℕ)
     (cg : NativeCertificate g encLeafInput encNat)
@@ -444,53 +326,24 @@ private theorem exists_declared_contract_of_leaf (k : ℕ) (g : LeafInput → �
       (∀ x, (T x : ℝ) ≤ c * ((2 : ℝ) ^ ((A : ℝ) * interpolationScale x.1) *
         (((encInput x).length : ℝ) + 1) ^ e) + c) ∧
       (∀ x, S x ≤ a * ((encInput x).length + 1) ^ b) := by
-  let R (x : FullInput) := ⌈((Cₜ * (leafSize k x + 1) ^ dₜ : ℕ) : ℝ) *
-    (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.2.1)⌉₊
-  obtain ⟨Cₛ, dₛ, hspace⟩ := hspace.exists_le
-  let Q (x : FullInput) := Cₛ * (leafSize k x + 1) ^ dₛ
-  have hQ : PolyBounded (fun x : FullInput => (encFullInput x).length) Q := by
-    growth_poly [polyBounded_leafSize k]
-  obtain ⟨c, e, hsearch, hS⟩ := exists_computableInO_searchDeclaredWith
-    (computableInPolyTime_divisor) (computableInPolyTime_thresholdCompare k)
+  obtain ⟨Cq, _, hq⟩ := exists_clamped_rounds_le_interpolationScale
+  refine exists_declaredCounterOfSchedule k divisor (thresholdBase k) (depthCoeff k) (width k)
+    interpolationScale computableInPolyTime_divisor (computableInPolyTime_thresholdCompare k)
     (fun p => (by decide : 1 ≤ 2).trans (two_le_thresholdBase k p))
     ((by decide : 1 ≤ 2).trans (two_le_width k)) (two_le_thresholdBase k) (le_width k)
-    (treeBound k) (polyBounded_depthCoeff_full k) cg.computes
-    (fun x _ i _ _ => hcap _) (R := R) (Q := Q)
-    (fun x hx i _ ha => by
-      obtain ⟨hclause, hlen⟩ := prefix_leaf_bounds k g x hx i ha
-      let ψ := ((step (thresholdBase k (x.1, x.2.1)) (width k)
-        (fun ψ => g ((x.1, x.2.1), ψ)))^[i] (init k x.2.2)).stack.headD []
-      have ht := htime ((x.1, x.2.1), ψ) hclause
-      have hlenr : ((encLeafInput ((x.1, x.2.1), ψ)).length : ℝ) + 1 ≤
-          (leafSize k x : ℝ) + 1 := by
-        exact_mod_cast Nat.add_le_add_right hlen 1
-      have hpow := pow_le_pow_left₀ (by positivity : (0 : ℝ) ≤
-        ((encLeafInput ((x.1, x.2.1), ψ)).length : ℝ) + 1) hlenr dₜ
-      suffices hr : (cg.time ((x.1, x.2.1), ψ) : ℝ) ≤ (R x : ℝ) from Nat.cast_le.mp hr
-      apply (ht.trans (mul_le_mul_of_nonneg_right
-        (mul_le_mul_of_nonneg_left hpow (Nat.cast_nonneg Cₜ)) (by positivity))).trans
-      simpa only [R, Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_one] using
-        (Nat.le_ceil (((Cₜ * (leafSize k x + 1) ^ dₜ : ℕ) : ℝ) *
-          (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.2.1))))
-    (fun x hx i _ ha => by
-      have hlen := (prefix_leaf_bounds k g x hx i ha).2
-      exact (hspace ((x.1, x.2.1), ((step (thresholdBase k (x.1, x.2.1)) (width k)
-        (fun ψ => g ((x.1, x.2.1), ψ)))^[i] (init k x.2.2)).stack.headD [])).trans
-        (Nat.mul_le_mul_left Cₛ
-        (Nat.pow_le_pow_left (Nat.add_le_add_right hlen 1) dₛ)))
-  obtain ⟨d, _, hp⟩ := computableInPolyTime_prepare.exists_degree
-  have hcomposed := hsearch.comp hp.inO
-  obtain ⟨a, b, hab⟩ := (((PolyBounded.self.add (.const 1)).pow d).add
-    ((hS hQ).comp computableInPolyTime_prepare.polyBounded_length)).exists_le
-  obtain ⟨C, E, hT⟩ := declared_time_envelope k d c e Cₜ dₜ Aₜ
-  refine ⟨_, _, _, Aₜ + 16, C, E, a, b, hcomposed, ?_, ?_, hab⟩
-  · intro x
-    exact searchDeclaredWith_eq_ite_modelCountOn
-      ((by decide : 1 ≤ 2).trans (two_le_thresholdBase k ((), x.1)))
-      ((by decide : 1 ≤ 2).trans (two_le_width k)) (two_le_thresholdBase k ((), x.1))
-      (le_width k) (treeBound k ((), x.1)) (fun ψ hw _ hsub => hcorrect _ ψ hw hsub) x.2
-  · rintro ⟨declared, formula⟩
-    exact hT (declared, formula)
+    (treeBound k) (polyBounded_depthCoeff_full k) (fun n => interpolationScale_nonneg n)
+    cg.computes (fun p ψ hw hsub _ => hcorrect p ψ hw hsub) hcap hspace Cₜ dₜ Aₜ 16 Cq
+    (fun n => 16 * interpolationScale n)
+    (fun x hlen => htime x (by
+      rw [← show leafOccBound k x.1.2 = occBound (width k) (thresholdBase k x.1) by
+        rw [leafOccBound_eq_occBound, width, thresholdBase]] at hlen
+      exact hlen))
+    (fun x hx => by
+      simpa only [rounds, CNF.length_distinctVars, divisor,
+        BranchedSparseCNFCounter.leafSearchDivisor] using
+        hq x.1 x.2.numVars (numVars_le_of_valid hx))
+    (fun n => by push_cast; ring)
+
 
 /-- The accepted full declared-count telescope, conditional privately only on the remaining
 concrete branch evaluator obligations. No leaf, prefix, clock or final-guard premise remains. -/
