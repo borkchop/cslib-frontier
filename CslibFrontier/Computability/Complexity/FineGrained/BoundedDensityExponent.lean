@@ -509,4 +509,13 @@ theorem le_two_pow_of_clog_clog_lt {D n : ℕ} (hD : 0 < D)
       (Nat.pow_le_pow_right (by decide) hle)
   exact (Nat.le_pow_clog one_lt_two n).trans (Nat.pow_le_pow_right (by decide) hclog)
 
+/-- Below `2 ^ (2 ^ D)` variables, the arbitrary-density exponent is at most `D + 4` times the
+bounded-density exponent. -/
+theorem sharpCountingExponent_le_mul_boundedDensityExponent {D n : ℕ}
+    (hn : n ≤ 2 ^ (2 ^ D)) :
+    sharpCountingExponent n ≤ ((D : ℝ) + 4) * boundedDensityExponent n := by
+  rw [sharpCountingExponent_eq_boundedDensityExponent_mul, mul_comm ((D : ℝ) + 4)]
+  exact mul_le_mul_of_nonneg_left (log_log_add_sixteen_le_of_le_two_pow hn)
+    (boundedDensityExponent_nonneg n)
+
 end Cslib.Complexity.SubexponentialSAT
