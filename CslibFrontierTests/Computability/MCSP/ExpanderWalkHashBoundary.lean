@@ -37,11 +37,11 @@ open Cslib Cslib.Circuits Cslib.Circuits.Boolean Cslib.BitString
 open Cslib.MCSP.SharpMagnification
 open Real
 
+section
+
 -- Comparing `2 ^ 8192` evaluates that power, past the default `exponentiation.threshold` of 256.
 -- The option ends with this section.
 set_option exponentiation.threshold 9000
-
-section
 
 private theorem log_eq_pow (k : ℕ) : Nat.log 2 (2 ^ k) = k :=
   Nat.log_pow (by decide : 1 < 2) k
