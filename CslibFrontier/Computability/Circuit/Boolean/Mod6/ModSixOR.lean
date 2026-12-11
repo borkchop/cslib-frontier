@@ -578,7 +578,9 @@ private lemma no_mod2_on_three_blocks
     (hzero : ∀ V : Finset (Fin 3), eval (pt (unionBlocks S V)) P3 = 0) : False := by
   let Q : MvPolynomial (Fin 3) (ZMod 2) := aeval (blockOf S) P2
   have hdegQ : Q.totalDegree ≤ 2 := by
-    simpa [Q] using (totalDegree_aeval_le (fun i => totalDegree_blockOf S i) P2).trans hdeg
+    simpa [Q] using
+      (Cslib.ForMathlib.MvPolynomial.totalDegree_aeval_le (fun i => totalDegree_blockOf S i)
+        P2).trans hdeg
   have hcard : Fintype.card (Fin 3) ≤ Q.totalDegree := by
     refine card_le_totalDegree_of_eval_eq_or fun x => ?_
     have hpt : (bitPoint x : Fin 3 → ZMod 2) = pt (supportEquiv x) := by
