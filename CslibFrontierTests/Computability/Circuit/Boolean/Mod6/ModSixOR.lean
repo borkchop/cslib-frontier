@@ -7,8 +7,10 @@ Authors: Daniel M. Borkhus
 module
 -- upstream: local-only (tests)
 
-public import CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR
-public import CslibFrontier.Foundations.Data.MvPolynomial.Degrees
+import CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR
+import CslibFrontier.Foundations.Data.MvPolynomial.Degrees
+
+set_option linter.privateModule false
 
 /-!
 # Witnesses for the mod-6 degree-2 weak OR bound
@@ -18,25 +20,16 @@ origin, and a polynomial that fails to be a weak OR. These examples are not call
 library API.
 -/
 
-public section
-
 namespace CslibFrontierTests.Computability.Circuit.Boolean.Mod6.ModSixOR
 
 open Cslib.Circuits.Boolean.Mod6 Finset MvPolynomial
 
-lemma zmod6_one_ne_zero : (1 : ZMod 6) ≠ 0 := by
-  intro h
-  have hv : (1 : ZMod 6).val = 0 := by simpa [ZMod.val_zero] using congrArg ZMod.val h
-  have h1 : (1 : ZMod 6).val = 1 := ZMod.val_one'' (by omega : (6 : ℕ) ≠ 1)
-  omega
+private lemma zmod6_one_ne_zero : (1 : ZMod 6) ≠ 0 := by
+  decide
 
-lemma card_ne_zero_mod6 {V : Finset (Fin 5)} (hV : V ≠ ∅) (hz : (V.card : ZMod 6) = 0) :
+private lemma card_ne_zero_mod6 {V : Finset (Fin 5)} (hV : V ≠ ∅) (hz : (V.card : ZMod 6) = 0) :
     False := by
-  have hdiv : 6 ∣ V.card := (ZMod.natCast_eq_zero_iff V.card 6).mp hz
-  have hpos : 0 < V.card := card_pos.mpr (nonempty_of_ne_empty hV)
-  have hle : V.card ≤ 5 := by simpa using card_le_univ V
-  have : V.card = 0 := Nat.eq_zero_of_dvd_of_lt hdiv (by omega)
-  omega
+  exact (by decide : ∀ W : Finset (Fin 5), W ≠ ∅ → (W.card : ZMod 6) ≠ 0) V hV hz
 
 /-- The sum of the variables weakly represents `OR` on five coordinates over `ZMod 6`,
 and has total degree 1. -/
