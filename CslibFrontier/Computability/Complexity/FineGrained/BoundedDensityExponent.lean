@@ -80,4 +80,8 @@ theorem boundedDensityExponent_nonneg (n : ℕ) : 0 ≤ boundedDensityExponent n
   unfold boundedDensityExponent
   exact div_nonneg (Nat.cast_nonneg _) (Real.sqrt_nonneg _)
 
+@[simp]
+theorem boundedDensityExponent_zero : boundedDensityExponent 0 = 0 := by
+  simp [boundedDensityExponent]
+
 end Cslib.Complexity.SubexponentialSAT
