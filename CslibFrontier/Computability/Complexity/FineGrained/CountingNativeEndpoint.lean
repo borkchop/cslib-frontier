@@ -344,7 +344,8 @@ private theorem exists_declared_contract (k N₀_branch : ℕ) {branchEval : Bra
   let cg := branchedSparseCNFLeafCertificate k N₀_leaf N₀_top N₀_branch cBranch hbound
   let pad (x : (ℕ × CNF ℕ)) : (Unit × ℕ) × CNF ℕ := (((), x.1), x.2)
   have hpad : ComputableInPolyTime pad (encProd encUnary encCNF) encLeafInput := by
-    unfold pad; polytime
+    unfold pad
+    polytime
   obtain ⟨dPad, _, hdeg⟩ := hpad.exists_degree
   have hg := cg.computes.comp hdeg.inO
   have hspace : PolyBounded (fun x : (ℕ × CNF ℕ) => ((encProd encUnary encCNF) x).length)
@@ -369,11 +370,15 @@ private theorem exists_declared_contract (k N₀_branch : ℕ) {branchEval : Bra
       enc_len [pad, encUnit_apply, encLeafInput]
     set Y : ℝ := (2 : ℝ) ^ ((Aₜ : ℝ) * interpolationScale x.1)
     set L : ℝ := (((encProd encUnary encCNF) x).length : ℝ) + 1
-    have hL1 : (1 : ℝ) ≤ L := by dsimp [L]; exact le_add_of_nonneg_left (Nat.cast_nonneg _)
+    have hL1 : (1 : ℝ) ≤ L := by
+      dsimp [L]
+      exact le_add_of_nonneg_left (Nat.cast_nonneg _)
     have hY : (1 : ℝ) ≤ Y :=
       Real.one_le_rpow (by norm_num) (mul_nonneg (Nat.cast_nonneg _) (interpolationScale_nonneg _))
     have h3 : ((encLeafInput (pad x)).length + 1 : ℝ) ≤ 3 * L := by
-      rw [hlen, Nat.cast_add, Nat.cast_ofNat]; dsimp [L]; linarith
+      rw [hlen, Nat.cast_add, Nat.cast_ofNat]
+      dsimp [L]
+      linarith
     have hreal : (cg.time (pad x) : ℝ) ≤ (Cₜ : ℝ) * (3 : ℝ) ^ dₜ * L ^ dₜ * Y := by
       refine hleaf.trans (mul_le_mul_of_nonneg_right ?_ (by positivity))
       calc (Cₜ : ℝ) * ((encLeafInput (pad x)).length + 1) ^ dₜ
