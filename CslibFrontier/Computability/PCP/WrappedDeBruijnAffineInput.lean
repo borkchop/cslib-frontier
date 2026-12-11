@@ -11,7 +11,6 @@ public import CslibFrontier.Init
 public import CslibFrontier.Computability.PCP.BinaryAffineVerifier
 public import CslibFrontier.Computability.PCP.WrappedDeBruijnCNF
 public import CslibFrontier.Computability.PCP.WrappedDeBruijnConstraintTerms
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Structure
 import CslibFrontier.Foundations.Data.List.GetD
 import CslibFrontier.Foundations.Data.List.Lookup
 import CslibFrontier.Tactic.PolyTime
