@@ -388,18 +388,21 @@ theorem two_pow_le_of_polyBSMProtocol_equality {n m d : ℕ}
   have hcard (mon : (Fin m ⊕ Fin m) →₀ ℕ) (hmon : mon ∈ P.carol.support) :
       (mon.comapDomain Sum.inl Sum.inl_injective.injOn).support.card ≤ d := by
     let μ := mon.comapDomain Sum.inl Sum.inl_injective.injOn
-    have hpos : μ.support.card ≤ ∑ a ∈ μ.support, μ a := by
-      calc μ.support.card = ∑ _a ∈ μ.support, 1 := by simp
-        _ ≤ ∑ a ∈ μ.support, μ a := by
-            refine Finset.sum_le_sum fun a ha => ?_
-            exact Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp ha)
-    have hsum : ∑ a ∈ μ.support, μ a ≤ mon.sum fun _ k => k := by
-      rw [Finsupp.sum_fintype _ _ (fun _ => rfl), Fintype.sum_sum_type]
-      calc ∑ a ∈ μ.support, μ a
-          ≤ ∑ a : Fin m, μ a := Finset.sum_le_univ_sum_of_nonneg fun _ => Nat.zero_le _
-        _ = ∑ a : Fin m, mon (Sum.inl a) := by simp [μ, Finsupp.comapDomain_apply]
-        _ ≤ ∑ a : Fin m, mon (Sum.inl a) + ∑ b : Fin m, mon (Sum.inr b) := Nat.le_add_right _ _
-    exact hpos.trans (hsum.trans ((MvPolynomial.le_totalDegree hmon).trans P.deg_le))
+    have hsub : μ.support.image Sum.inl ⊆ mon.support := by
+      intro z hz
+      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hz
+      rw [Finsupp.mem_support_iff] at ha ⊢
+      simpa [μ, Finsupp.comapDomain_apply] using ha
+    calc μ.support.card
+        ≤ (μ.support.image Sum.inl).card :=
+          Finset.card_le_card_of_injOn Sum.inl (fun _ ha => Finset.mem_image_of_mem _ ha)
+            Sum.inl_injective.injOn
+      _ ≤ mon.support.card := Finset.card_le_card hsub
+      _ ≤ mon.sum fun _ k => k := by
+          rw [Finsupp.sum, Finset.card_eq_sum_ones]
+          exact Finset.sum_le_sum fun i hi =>
+            Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi)
+      _ ≤ d := (MvPolynomial.le_totalDegree hmon).trans P.deg_le
   let supports := P.carol.support.image fun mon =>
     (mon.comapDomain Sum.inl Sum.inl_injective.injOn).support
   have hrank_le : M.rank ≤ supports.card := by
@@ -408,17 +411,15 @@ theorem two_pow_le_of_polyBSMProtocol_equality {n m d : ℕ}
     rw [← Finset.coe_image, Set.ncard_coe_finset] at h
     simpa [M, supports] using h
   have hcount : supports.card ≤ (m + 1) ^ d := by
-    let emb : supports ↪ {T : Finset (Fin m) // T.card ≤ d} :=
-      ⟨fun S => ⟨S.val, by
-          obtain ⟨mon, hmon, hS⟩ := Finset.mem_image.mp S.property
-          rw [← hS]
-          exact hcard mon hmon⟩,
-        fun _ _ h =>
-          Subtype.ext (congrArg (fun T : {T : Finset (Fin m) // T.card ≤ d} => T.val) h)⟩
-    calc supports.card
-        = Fintype.card supports := (Fintype.card_coe supports).symm
-      _ ≤ Fintype.card {T : Finset (Fin m) // T.card ≤ d} := Fintype.card_le_of_embedding emb
-      _ ≤ (m + 1) ^ d := card_finset_card_le_le_pow m d
+    rw [← Fintype.card_coe]
+    exact (Fintype.card_le_of_injective
+      (fun S : supports => (⟨S.val, by
+        obtain ⟨mon, hmon, hS⟩ := Finset.mem_image.mp S.property
+        rw [← hS]
+        exact hcard mon hmon⟩ : {T : Finset (Fin m) // T.card ≤ d}))
+      fun _ _ h =>
+        Subtype.ext (congrArg (fun T : {T : Finset (Fin m) // T.card ≤ d} => T.val) h)).trans
+      (card_finset_card_le_le_pow m d)
   exact (hrank.symm.trans_le hrank_le).trans hcount
 
 /-- **Equality degree-reduction lower bound**
