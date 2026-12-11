@@ -756,26 +756,24 @@ theorem exists_declaredCounterOfSchedule (k : ℕ) (BOf MOf D : ℕ → ℕ) (K 
       exact declaredLeafTime_le (Nat.le_max_left dProj dₜ) (Nat.le_max_right dProj dₜ) rfl
         (hscale x.2.1) hleaf ((Nat.add_le_add_right henc 1).trans hleaf) ht)
     (fun x hx i _ ha => by
-      have hlen := (schedule_prefix_bounds (fun p => hM1 p.2) hK (fun p => hM2 p.2) hkK
-        (fun p => hTB p.2) x hx i ha).2
+      obtain ⟨_, hlen⟩ := schedule_prefix_bounds (fun p => hM1 p.2) hK (fun p => hM2 p.2) hkK
+        (fun p => hTB p.2) x hx i ha
       let p := (x.1, x.2.1)
       let ψ := ((step (MCtx p) K (fun φ => g (p.2, φ)))^[i] (init k x.2.2)).stack.headD []
-      have henc : (encDeclared (p.2, ψ)).length ≤ (encLeafTag (p, ψ)).length := by
-        enc_len
+      have henc : (encDeclared (p.2, ψ)).length ≤ (encLeafTag (p, ψ)).length := by enc_len
       set L := scheduleLeafSize K DCtx x + 1
       have hleaf : (encLeafTag (p, ψ)).length + 1 ≤ L := Nat.add_le_add_right hlen 1
-      have hinner : (encDeclared (p.2, ψ)).length + 1 ≤ L :=
-        (Nat.add_le_add_right henc 1).trans hleaf
-      calc ((encLeafTag (p, ψ)).length + 1) ^ dProj + s (p.2, ψ)
-          ≤ L ^ dProj + Cₛ * ((encDeclared (p.2, ψ)).length + 1) ^ dₛ :=
-            Nat.add_le_add (Nat.pow_le_pow_left hleaf _) (hsle _)
-        _ ≤ L ^ dspace + Cₛ * L ^ dspace := Nat.add_le_add
-            (Nat.pow_le_pow_right (by omega : 1 ≤ L) (Nat.le_max_left _ _))
-            (Nat.mul_le_mul_left _ ((Nat.pow_le_pow_left hinner _).trans
-              (Nat.pow_le_pow_right (by omega : 1 ≤ L) (Nat.le_max_right _ _))))
-        _ = Cspace * L ^ dspace := by
-            simp [Cspace, Nat.add_mul, Nat.add_comm]
-        _ = Q x := by simp [Q, L])
+      have ht : (s (p.2, ψ) : ℝ) ≤ (Cₛ : ℝ) *
+          ((((encDeclared (p.2, ψ)).length : ℝ) + 1) ^ dₛ) *
+          (2 : ℝ) ^ (((0 : ℕ) : ℝ) * (0 : ℝ)) := by
+        rw [Nat.cast_zero, mul_zero, Real.rpow_zero, mul_one]
+        exact_mod_cast hsle (p.2, ψ)
+      have hbound := declaredLeafTime_le (Nat.le_max_left dProj dₛ) (Nat.le_max_right dProj dₛ) rfl
+        (le_refl (0 : ℝ)) hleaf ((Nat.add_le_add_right henc 1).trans hleaf) ht
+      have hceil : ⌈((Cspace * L ^ dspace : ℕ) : ℝ) *
+          (2 : ℝ) ^ (((0 : ℕ) : ℝ) * (0 : ℝ))⌉₊ = Q x := by
+        rw [Nat.cast_zero, mul_zero, Real.rpow_zero, mul_one, Nat.ceil_natCast]
+      exact hbound.trans (Nat.le_of_eq hceil))
   obtain ⟨d, _, hp⟩ := computableInPolyTime_schedulePrepare.exists_degree
   have hcomposed := hsearch.comp hp.inO
   obtain ⟨a, b, hab⟩ := (((PolyBounded.self.add (.const 1)).pow d).add
