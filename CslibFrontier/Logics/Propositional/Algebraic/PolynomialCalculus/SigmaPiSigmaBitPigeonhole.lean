@@ -14,10 +14,6 @@ public import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Si
 public import CslibFrontier.Logics.Propositional.Pigeonhole.Bit
 import CslibFrontier.Logics.Propositional.Algebraic.BitPigeonhole
 import CslibFrontier.Logics.Propositional.Algebraic.PolynomialCalculus.Annihilator
-import Mathlib.Algebra.CharP.Two
-import Mathlib.Data.Fintype.BigOperators
-import Mathlib.Data.Fintype.Pi
-import Mathlib.LinearAlgebra.Finsupp.LinearCombination
 
 /-!
 # Size of semantic `ΣΠΣ` refutations of the bit pigeonhole principle
