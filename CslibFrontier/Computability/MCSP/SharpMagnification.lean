@@ -149,16 +149,6 @@ theorem computesWithOneSidedError_iff {n s : ℕ} (P : ProbabilisticB2Circuit n 
         (∀ x : BitString n, f x = false → errorProb P f x ≤ ε) :=
   Iff.rfl
 
-/-- A circuit that accepts every `yes`-input has one-sided error at most `ε` whenever `1 ≤ ε`,
-since every error probability is at most `1`. -/
-theorem computesWithOneSidedError_of_one_le {n s : ℕ} (P : ProbabilisticB2Circuit n s)
-    (f : BitString n → Bool)
-    (hyes : ∀ x : BitString n, f x = true → ∀ r : P.seed,
-      (P.circuit r).eval fullInterpretation x 0 = true)
-    {ε : ℝ} (hε : 1 ≤ ε) : ComputesWithOneSidedError P f ε := by
-  rw [computesWithOneSidedError_iff]
-  exact ⟨hyes, fun x _ => (errorProb_le_one P f x).trans hε⟩
-
 /-- **CLY22 Lemma 4.10 (averaging argument):** if `S` is a nonempty `B₂` obstruction against size
 `s` for `target`, and `f` agrees with `target` on `S`, then no `ProbabilisticB2Circuit` of size
 `s` computes `f` with error `< 1 / |S|`. -/
