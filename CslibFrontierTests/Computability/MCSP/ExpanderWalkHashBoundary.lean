@@ -32,7 +32,7 @@ These checks do not prove a circuit lower bound.
 
 namespace CslibFrontierTests.Computability.MCSP.ExpanderWalkHashBoundary
 
-open Cslib.Circuits Cslib.BitString
+open Cslib Cslib.Circuits Cslib.BitString
 open Cslib.MCSP.SharpMagnification
 open Real
 
