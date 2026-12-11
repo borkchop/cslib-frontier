@@ -24,7 +24,7 @@ import Mathlib.Tactic.Positivity
 
 Fixed-`n` steps after Chen, Li, and Yang, CCC 2022, ECCC TR22-086 (Constructions 4–5 and
 Theorems 1.1, 3.9, 4.1, and 4.5). These are not those theorems: the seed type is an arbitrary
-finite nonempty type, and the asymptotic magnification statements stay open (#NNNN).
+finite nonempty type, and the asymptotic magnification statements stay open (#14011).
 
 1. **Expander-walk linear hash (`exists_expanderWalkHashB2`, after CLY22 Lemma 3.5):**
    Combining an AGHP `1/10`-biased powering space
@@ -376,7 +376,7 @@ open Classical in
 /-- A step after CLY22 Construction 4 and Lemma 3.5, not that lemma.
 An expander-walk linear almost-universal hash family of `B₂` circuit size at most `n * ℓ + 1`
 and collision probability at most `(1 - 1 / 20480) ^ ℓ`. The seed type is an arbitrary finite
-nonempty type. Polylog seed length stays open (#NNNN). -/
+nonempty type. Polylog seed length stays open (#14011). -/
 theorem exists_expanderWalkHashB2 (n ℓ : ℕ) (hℓ : 1 ≤ ℓ) :
     Nonempty (AlmostUniversalHashB2 n ℓ (n * ℓ + 1)
       ⟨(1 - (1 : ℝ) / 20480) ^ ℓ, pow_nonneg (by norm_num) ℓ⟩) := by
@@ -639,7 +639,7 @@ For every `n ≥ 2 ^ 128` and output length `1 ≤ ℓ ≤ clyLogSqOutputLength 
 unconditional `AlmostUniversalHashB2` family of `B₂` circuit size
 `2 * n + 2 * (n / L ^ 2) * ℓ + 1` and collision probability `3 * Real.exp (-ℓ / 20480)`,
 where `L = Nat.log 2 n`. The seed type is an arbitrary finite nonempty type. Polylog seed
-length, explicitness, and the asymptotic statement of Theorem 3.9 stay open (#NNNN). -/
+length, explicitness, and the asymptotic statement of Theorem 3.9 stay open (#14011). -/
 theorem exists_sharpAlmostUniversalHashB2 {n ℓ : ℕ} (hn : 2 ^ 128 ≤ n) (hℓ : 1 ≤ ℓ)
     (hℓ_ub : ℓ ≤ clyLogSqOutputLength n) :
     Nonempty (AlmostUniversalHashB2 n ℓ (2 * n + 2 * (n / (Nat.log 2 n) ^ 2) * ℓ + 1)
