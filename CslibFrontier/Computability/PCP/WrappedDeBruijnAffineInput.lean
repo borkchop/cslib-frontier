@@ -749,7 +749,7 @@ def wrappedDeBruijnEncodedClauseOf {k m : ℕ} (cl : WrappedDeBruijnClause k m) 
   polarity := cl.polarity
 
 /-- The anchor bits are the vertex word, least-significant bit first. -/
-@[simp] theorem wrappedDeBruijnEncodedClauseOf_anchorWord {k m : ℕ}
+theorem wrappedDeBruijnEncodedClauseOf_anchorWord {k m : ℕ}
     (cl : WrappedDeBruijnClause k m) :
     (wrappedDeBruijnEncodedClauseOf cl).anchorWord =
       List.ofFn fun j => BitString.bitEquiv (cl.anchor.1 j) := rfl
@@ -765,10 +765,10 @@ def wrappedDeBruijnEncodedClauseOf {k m : ℕ} (cl : WrappedDeBruijnClause k m) 
     (wrappedDeBruijnEncodedClauseOf cl).polarity = cl.polarity := rfl
 
 /-- The anchor word of a typed clause has length `k + 1`, one more than the word width `k`. -/
-theorem length_wrappedDeBruijnEncodedClauseOf {k m : ℕ}
+@[simp] theorem length_wrappedDeBruijnEncodedClauseOf {k m : ℕ}
     (cl : WrappedDeBruijnClause k m) :
     (wrappedDeBruijnEncodedClauseOf cl).anchorWord.length = k + 1 := by
-  simp
+  rw [wrappedDeBruijnEncodedClauseOf_anchorWord, List.length_ofFn]
 
 /-- The same bit check as `wrappedDeBruijnCNFAccepts`, on encoded clauses. `width` is the
 parameter `k` and `depth` is the parameter `order`: a layer outside `0, …, depth` accepts, and a
