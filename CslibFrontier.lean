@@ -2883,6 +2883,7 @@ public import CslibFrontier.Computability.Complexity.Classes.PCP.ProofWord
 public import CslibFrontier.DataStructure.Dictionary.CellProbe.LowerBound.Query
 public import CslibFrontier.Foundations.Data.Finset.OrderGlue
 public import CslibFrontier.Algorithms.WordRAM.Refuter4n.PackedStep
+public import CslibFrontier.Computability.Circuit.Boolean.DLOGTIMEUniformNC.Basic
 public import CslibFrontier.Computability.Circuit.Arithmetic.RootFormula
 public import CslibFrontier.Computability.Complexity.Classes.Oracle.ExtensionValue
 public import CslibFrontier.Computability.Circuit.Boolean.FanInTwo
