@@ -5626,6 +5626,7 @@ public import CslibFrontier.DataStructure.Dictionary.WordRAM.ResizableSuccinct.D
 public import CslibFrontier.Algorithms.Lean.Query.Sort.LEQuery.Adversary
 public import CslibFrontier.Computability.PolyTime.CSP.BoundaryFusion
 public import CslibFrontier.Computability.Circuit.Boolean.Unbounded.ParityCorrelation
+public import CslibFrontier.Computability.PCP.TwoProverGame.AnchoredCoordinateTraceDistance
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.HennieStearns.Cost
 public import CslibFrontier.DataStructure.PriorityQueue.WordRAM.SoftHeap.Standard
 public import CslibFrontier.GameTheory.Contract.CombinatorialAgency
@@ -8668,6 +8669,7 @@ public import CslibFrontier.Computability.WordRAM.Oracle.Defs
 public import CslibFrontier.GameTheory.P2P.Generosity
 public import CslibFrontier.Logics.FirstOrder.ZeroOneLaw.ExtensionAxiom
 public import CslibFrontier.Computability.PolyTime.CSP.OccurrenceInitialization
+public import CslibFrontier.Foundations.Quantum.DensityMatrix.ClassicalQuantumPinsker
 public import CslibFrontier.Computability.Complexity.Classes.SharpP.Space
 public import CslibFrontier.Foundations.Analysis.ODE.AcyclicStabilityStages
 public import CslibFrontier.Computability.LogSpaceDerandomization.NormalizedAtomRows.ReserveOutput
@@ -14367,6 +14369,7 @@ public import CslibFrontier.Logics.FirstOrder.Ordered.DomainInterpretation
 public import CslibFrontier.Computability.Complexity.Classes.RecursivelyPresentable.Diagonal
 public import CslibFrontier.Computability.Circuit.Boolean.ModMajority
 public import CslibFrontier.Computability.Complexity.Problems.XORSAT
+public import CslibFrontier.Foundations.Algebra.Order.WithTop
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelEfficiency
 public import CslibFrontier.Computability.Complexity.Problems.SAT.ExactOne.DrawingPositionLookup
 public import CslibFrontier.Crypto.Computational.Pairing.Decodable
