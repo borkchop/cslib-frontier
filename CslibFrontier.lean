@@ -163,6 +163,7 @@ public import CslibFrontier.Crypto.Game.CloseTo.Lipschitz
 public import CslibFrontier.DataStructure.SplayTree.Geometry.History
 public import CslibFrontier.Crypto.Computational.Homomorphic.FixedKey.Reduction
 public import CslibFrontier.Algorithms.Lean.CDCL.Luby
+public import CslibFrontier.MachineLearning.OnlineLearning.RelativeSmoothness
 public import CslibFrontier.Tactic.Synthesis
 public import CslibFrontier.Computability.WordRAM.WordSize.RandomizedResizable.FlatLift
 public import CslibFrontier.Algorithms.Lean.Query.MinimumSpanningForest.Contraction
@@ -398,6 +399,7 @@ public import CslibFrontier.Computability.Complexity.Classes.TimeSpace.WordRAMHP
 public import CslibFrontier.DataStructure.BTree.Lookup
 public import CslibFrontier.Computability.Complexity.Problems.NCL.HWord.Metadata.Basic
 public import CslibFrontier.Foundations.Combinatorics.Expander.Basic
+public import CslibFrontier.GameTheory.Market.ProportionalResponse
 public import CslibFrontier.Computability.Complexity.Classes.IP.Shamir
 public import CslibFrontier.Computability.DecisionTree.Circuit
 public import CslibFrontier.Crypto.Protocols.Ligero.Soundness
