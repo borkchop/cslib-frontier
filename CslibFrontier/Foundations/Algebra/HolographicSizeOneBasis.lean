@@ -259,4 +259,57 @@ theorem dvd_seven_of_isEq2Or3SizeOneMatchgateBasis_zmod {m : ℕ}
   have h7 : (7 : ZMod m) = 0 := seven_eq_zero_of_isEq2Or3SizeOneMatchgateBasis hB
   exact (ZMod.natCast_eq_zero_iff 7 m).mp h7
 
+/-- The identity over `ZMod 7` has a unit determinant and even generator parity, but neither
+recognizer parity, so it is not a size-one basis for `=₂` and `OR₃`. -/
+private example :
+    (1 : Matrix (Fin 2) (Fin 2) (ZMod 7)).det ≠ 0 ∧
+      EvenGenParity (1 : Matrix (Fin 2) (Fin 2) (ZMod 7)) ∧
+      ¬ (EvenRecParity (1 : Matrix (Fin 2) (Fin 2) (ZMod 7)) ∨
+        OddRecParity (1 : Matrix (Fin 2) (Fin 2) (ZMod 7))) ∧
+      ¬ IsEq2Or3SizeOneMatchgateBasis (1 : Matrix (Fin 2) (Fin 2) (ZMod 7)) := by
+  have hrec : ¬ (EvenRecParity (1 : Matrix (Fin 2) (Fin 2) (ZMod 7)) ∨
+      OddRecParity (1 : Matrix (Fin 2) (Fin 2) (ZMod 7))) := by
+    rintro (hre | hro)
+    · have h111 := hre.2.2.2
+      rw [orClear_111] at h111
+      revert h111
+      decide
+    · have h011 := hro.2.1
+      rw [orClear_011] at h011
+      revert h011
+      decide
+  refine ⟨by rw [Matrix.det_one]; decide, ⟨?_, ?_⟩, hrec, fun h => hrec h.2.2⟩
+  · rw [genCross_eq]
+    decide
+  · rw [genSymm, genCross_eq]
+    decide
+
+/-- `!![0, 1; 2, 0]` over `ZMod 4` has nonzero determinant `2` and both even parities, but `2` is
+not a unit, so it is not a size-one basis: `det ≠ 0` cannot replace `IsUnit det`. -/
+private example :
+    (!![0, 1; 2, 0] : Matrix (Fin 2) (Fin 2) (ZMod 4)).det ≠ 0 ∧
+      EvenGenParity (!![0, 1; 2, 0] : Matrix (Fin 2) (Fin 2) (ZMod 4)) ∧
+      EvenRecParity (!![0, 1; 2, 0] : Matrix (Fin 2) (Fin 2) (ZMod 4)) ∧
+      ¬ IsEq2Or3SizeOneMatchgateBasis (!![0, 1; 2, 0] : Matrix (Fin 2) (Fin 2) (ZMod 4)) := by
+  have hdet : (!![0, 1; 2, 0] : Matrix (Fin 2) (Fin 2) (ZMod 4)).det = 2 := by
+    rw [Matrix.det_fin_two]
+    decide
+  refine ⟨by rw [hdet]; decide, ⟨?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩, ?_⟩
+  · rw [genCross_eq]
+    decide
+  · rw [genSymm, genCross_eq]
+    decide
+  · rw [orClear_001]
+    decide
+  · rw [orRecognizerClear_swap12, orClear_001]
+    decide
+  · rw [orRecognizerClear_swap01, orRecognizerClear_swap12, orClear_001]
+    decide
+  · rw [orClear_111]
+    decide
+  · rintro ⟨hu, -, -⟩
+    rw [hdet] at hu
+    obtain ⟨u, hu⟩ := hu
+    fin_cases u <;> revert hu <;> decide
+
 end Cslib.Holographic.EqOr3
