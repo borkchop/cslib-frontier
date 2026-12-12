@@ -371,6 +371,7 @@ public import CslibFrontier.Computability.Complexity.Problems.NCL.HWord.Metadata
 public import CslibFrontier.Foundations.Combinatorics.Expander.Basic
 public import CslibFrontier.Computability.Complexity.Classes.IP.Shamir
 public import CslibFrontier.Computability.DecisionTree.Circuit
+public import CslibFrontier.Crypto.Protocols.Ligero.Soundness
 public import CslibFrontier.Crypto.Computational.PseudorandomPermutation.BirthdayAttack
 public import CslibFrontier.Foundations.BooleanAnalysis.SignApproximation
 public import CslibFrontier.Computability.Complexity.Problems.SAT.Planar.PairedCorrectness
