@@ -157,16 +157,6 @@ private lemma gen11_eq {B : Matrix (Fin 2) (Fin 2) F} :
   simp only [equalityGenStd]
   ring
 
-private lemma eq_zero_of_isUnit_mul_eq_zero {u x : F} (hu : IsUnit u) (hux : u * x = 0) :
-    x = 0 := by
-  obtain ⟨v, hv⟩ := hu.exists_left_inv
-  calc
-    x = 1 * x := by rw [one_mul]
-    _ = (v * u) * x := by rw [hv]
-    _ = v * (u * x) := by rw [mul_assoc]
-    _ = v * 0 := by rw [hux]
-    _ = 0 := by rw [mul_zero]
-
 /-- Even generator and even recognizer: `7 det³ = 0`, so a unit determinant forces `7 = 0`. -/
 private lemma seven_eq_zero_even {a b c d : F}
     (hg : a * c + b * d = 0) (hr3 : (a - b) ^ 3 + b ^ 3 = 0)
@@ -178,20 +168,7 @@ private lemma seven_eq_zero_even {a b c d : F}
         - 7 * a * b * c ^ 2 + 34 * a * b * c * d - 18 * a * b * d ^ 2 - 7 * b ^ 2 * c ^ 2)) * hg +
       (3 * c ^ 3 + 15 * c ^ 2 * d - 25 * c * d ^ 2 + 12 * d ^ 3) * hr3 +
       (-21 * a ^ 2 * c - 5 * a ^ 2 * d + 2 * a * b * c + 7 * b ^ 2 * c) * hr1
-  exact eq_zero_of_isUnit_mul_eq_zero (hdet.pow 3) (by simpa [mul_comm] using h7)
-
-/-- Even generator and odd recognizer: the same ideal membership `7 det³ = 0`. -/
-private lemma seven_eq_zero_cross_odd {a b c d : F}
-    (hg : a * c + b * d = 0) (he0 : (d - c) ^ 3 - d ^ 3 = 0)
-    (he2 : (d - c) * (a - b) ^ 2 - d * b ^ 2 = 0) (hdet : IsUnit (a * d - b * c)) :
-    (7 : F) = 0 := by
-  have h7 : 7 * (a * d - b * c) ^ 3 = 0 := by
-    linear_combination
-      (-4 * a ^ 2 * c ^ 2 + 12 * a ^ 2 * c * d - 5 * a ^ 2 * d ^ 2 + 24 * a * b * c ^ 2
-        - 64 * a * b * c * d + 38 * a * b * d ^ 2 - 15 * b ^ 2 * c ^ 2 + 34 * b ^ 2 * c * d) * hg +
-      (-4 * a ^ 3 + 22 * a ^ 2 * b - 11 * a * b ^ 2 + 5 * b ^ 3) * he0 +
-      (7 * a * d ^ 2 + 2 * b * c ^ 2 + 19 * b * d ^ 2) * he2
-  exact eq_zero_of_isUnit_mul_eq_zero (hdet.pow 3) (by simpa [mul_comm] using h7)
+  exact (hdet.pow 3).mul_right_eq_zero.mp (by simpa [mul_comm] using h7)
 
 /-- Odd generator and even recognizer: `det³ = 0`, which a unit determinant turns into `7 = 0`. -/
 private lemma seven_eq_zero_of_sq_even {a b c d : F}
@@ -204,46 +181,45 @@ private lemma seven_eq_zero_of_sq_even {a b c d : F}
       (4 * a * c ^ 3 - 5 * a * c ^ 2 * d - 6 * a * d ^ 3 - 4 * b * c ^ 3 - 3 * b * c * d ^ 2) * hs0
         + (-4 * a ^ 3 * c + 7 * a ^ 3 * d + 6 * a ^ 2 * b * d + 3 * b ^ 3 * c) * hs1 +
         (2 * d ^ 3) * hr3 + (-2 * a * (a * d - 2 * b * c)) * hr1
-  exact eq_zero_of_isUnit_mul_eq_zero (hdet.pow 3) (by simp [hcert])
-
-/-- Odd generator and odd recognizer: again `det³ = 0`. -/
-private lemma seven_eq_zero_of_sq_odd {a b c d : F}
-    (hs0 : a ^ 2 + b ^ 2 = 0) (hs1 : c ^ 2 + d ^ 2 = 0)
-    (he0 : (d - c) ^ 3 - d ^ 3 = 0)
-    (he2 : (d - c) * (a - b) ^ 2 - d * b ^ 2 = 0) (hdet : IsUnit (a * d - b * c)) :
-    (7 : F) = 0 := by
-  have hcert : (a * d - b * c) ^ 3 = 0 := by
-    linear_combination
-      (c * d * (11 * a * c - 8 * a * d - 4 * b * c + b * d)) * hs0 +
-        (-4 * a ^ 3 * c + a ^ 3 * d - b ^ 3 * c) * hs1 +
-        (-4 * a ^ 3) * he0 + (-4 * b * c * d) * he2
-  exact eq_zero_of_isUnit_mul_eq_zero (hdet.pow 3) (by simp [hcert])
+  exact (hdet.pow 3).mul_right_eq_zero.mp (by simp [hcert])
 
 /-- A size-one matchgate basis for `=₂ [1, 0, 1]` and `OR₃ [0, 1, 1, 1]` forces `7 = 0` in any
 commutative ring.
 
 Each parity branch is an ideal membership `7 det³ = 0` or `det³ = 0`. A unit determinant cancels
-the power of `det`. This is the equational step of [CaiLu2011, Section 5.1]. -/
+the power of `det`. The odd recognizer branches reduce to the even ones by swapping the rows of
+`B`. This is the equational step of [CaiLu2011, Section 5.1]. -/
 theorem seven_eq_zero_of_isEq2Or3SizeOneMatchgateBasis {B : Matrix (Fin 2) (Fin 2) F}
     (hB : IsEq2Or3SizeOneMatchgateBasis B) : (7 : F) = 0 := by
   rcases hB with ⟨hdet, hgen, hrec⟩
   have hdet' : IsUnit (B 0 0 * B 1 1 - B 0 1 * B 1 0) := by
     simpa [Matrix.det_fin_two] using hdet
+  -- The odd recognizer parity is the even one for `B` with its rows swapped, whose determinant is
+  -- `-det B`.
+  have hswap : IsUnit (B 1 0 * B 0 1 - B 1 1 * B 0 0) := by
+    convert hdet'.neg using 1
+    ring
+  have hodd (hro : OddRecParity B) :
+      (B 1 0 - B 1 1) ^ 3 + B 1 1 ^ 3 = 0 ∧
+        (B 0 1 - B 0 0) ^ 2 * (B 1 0 - B 1 1) + B 1 1 * B 0 1 ^ 2 = 0 := by
+    have h000 := hro.1
+    have h011 := hro.2.1
+    rw [orClear_000] at h000
+    rw [orClear_011] at h011
+    exact ⟨by linear_combination -h000, by linear_combination -h011⟩
   rcases hgen with hge | hgo
   · have hg : B 0 0 * B 1 0 + B 0 1 * B 1 1 = 0 := by
       simpa [genCross_eq] using hge.1
     rcases hrec with hre | hro
     · exact seven_eq_zero_even hg (by simpa [orClear_111] using hre.2.2.2)
         (by simpa [orClear_001] using hre.1) hdet'
-    · exact seven_eq_zero_cross_odd hg (by simpa [orClear_000] using hro.1)
-        (by simpa [orClear_011] using hro.2.1) hdet'
+    · exact seven_eq_zero_even (by linear_combination hg) (hodd hro).1 (hodd hro).2 hswap
   · have hs0 : B 0 0 ^ 2 + B 0 1 ^ 2 = 0 := by simpa [gen00_eq] using hgo.1
     have hs1 : B 1 0 ^ 2 + B 1 1 ^ 2 = 0 := by simpa [gen11_eq] using hgo.2
     rcases hrec with hre | hro
     · exact seven_eq_zero_of_sq_even hs0 hs1 (by simpa [orClear_111] using hre.2.2.2)
         (by simpa [orClear_001] using hre.1) hdet'
-    · exact seven_eq_zero_of_sq_odd hs0 hs1 (by simpa [orClear_000] using hro.1)
-        (by simpa [orClear_011] using hro.2.1) hdet'
+    · exact seven_eq_zero_of_sq_even hs1 hs0 (hodd hro).1 (hodd hro).2 hswap
 
 /-- The basis `[[5, 1], [4, 1]]` over `ZMod 7` from [CaiLu2011, Section 5.1, p. 51].
 
