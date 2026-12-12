@@ -8,17 +8,13 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Complexity.Magnification.SparseWitness
-public import CslibFrontier.Computability.Complexity.Classes.EasyWitness.NEVerifier
+public import CslibFrontier.Computability.Complexity.Classes.EXP
+import CslibFrontier.Computability.Complexity.Classes.EasyWitness.NEVerifier
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString.BinaryWord
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Div
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Nat.OfBits
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Nat.WordsRoundTrip
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeListBinaryLookup
 import Mathlib.Data.List.GetD
 import CslibFrontier.Tactic.PolyTime
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Bounds
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.Degree.Bounds
 
 /-!
 # Certificate tables for the sparse witness language
@@ -33,6 +29,27 @@ Framing the data word and then framing the whole pair gives exactly `2 * (2 * n 
 bits per row. A table of `t` rows has exponential length in the query length, and checking
 the decoded table takes polynomial time in its encoded length. Sentinel queries accept any
 witness of the prescribed length.
+
+## Main definitions
+
+* `Cslib.Magnification.certifiedRows`: the rows a verifier accepts with a replay of the length
+  allocated by the address width.
+
+## Main results
+
+* `Cslib.Magnification.mem_certifiedRows_iff`: a row is certified at width `k` when some replay
+  of length `c * 2 ^ k + c` is accepted.
+* `Cslib.Magnification.witnessLanguage_mem_NE`: the witness language of certified rows is in
+  `NE`.
+* `Cslib.Magnification.exists_witnessLanguage_mem_NE`: an `NTIME[2^⌊n^γ⌋]` language has an `NE`
+  witness language that agrees with it at the canonical widths.
+* `Cslib.Magnification.sizeAtTop_of_NE_subset`: [Atserias and Müller,
+  Theorem 12][AtseriasMuller2025] with eventual circuit size.
+
+## References
+
+* [A. Atserias, M. Müller, *Simple general magnification of circuit lower bounds*,
+  Theorem 12][AtseriasMuller2025]
 -/
 
 public section
@@ -70,6 +87,11 @@ private def certLen (c k : ℕ) := c * 2 ^ k + c
 /-- Rows certified by a replay of exactly the length allocated by the address width. -/
 def certifiedRows (V : List Bool × List Bool → Bool) (c k : ℕ) : Language Bool :=
   {x | ∃ z : List Bool, z.length = certLen c k ∧ V (x, z) = true}
+
+/-- A row is certified at width `k` when some replay of length `c * 2 ^ k + c` is accepted. -/
+theorem mem_certifiedRows_iff {V : List Bool × List Bool → Bool} {c k : ℕ} {x : List Bool} :
+    x ∈ certifiedRows V c k ↔ ∃ z : List Bool, z.length = c * 2 ^ k + c ∧ V (x, z) = true :=
+  Iff.rfl
 
 private abbrev Row := List Bool × List Bool
 private abbrev encRow := encProd encBits encBits
@@ -325,7 +347,7 @@ theorem witnessLanguage_mem_NE {V : List Bool × List Bool → Bool}
 
 /-- An NTIME machine for the source language yields an NE witness language that agrees with
 its row bits at every canonical width of [Atserias and Müller, Theorem 12][AtseriasMuller2025]. -/
-theorem exists_witnessLanguage_mem_NE {γ : ℝ} (hγ : 0 < γ) {Q : Language Bool}
+theorem exists_witnessLanguage_mem_NE {γ : ℝ} {Q : Language Bool}
     (hQ : Q ∈ NTIME encBits (fun n => 2 ^ ⌊(n : ℝ) ^ γ⌋₊)) :
     ∃ rows : ℕ → Language Bool, witnessLanguage rows ∈ NE encBits ∧
       ∀ n (x : BitString n), List.ofFn x ∈ rows (fieldWidth γ n) ↔ List.ofFn x ∈ Q := by
@@ -337,7 +359,10 @@ theorem exists_witnessLanguage_mem_NE {γ : ℝ} (hγ : 0 < γ) {Q : Language Bo
   apply Nat.mul_le_mul_left
   by_cases hn : n = 0
   · subst n
-    simpa [Real.zero_rpow hγ.ne'] using (Nat.one_le_two_pow (n := fieldWidth γ 0))
+    have h1 : ⌊((0 : ℕ) : ℝ) ^ γ⌋₊ ≤ 1 := Nat.floor_le_one_of_le_one (by
+      simpa using Real.zero_rpow_le_one γ)
+    have h2 : 1 ≤ fieldWidth γ 0 := le_max_left _ _
+    exact Nat.pow_le_pow_right (by decide) (h1.trans h2)
   · have hreal : (2 : ℝ) ^ ⌊(n : ℝ) ^ γ⌋₊ ≤ (2 : ℝ) ^ ((n : ℝ) ^ γ) := by
       rw [← Real.rpow_natCast]
       exact Real.rpow_le_rpow_of_exponent_le (by norm_num)
@@ -350,12 +375,12 @@ theorem exists_witnessLanguage_mem_NE {γ : ℝ} (hγ : 0 < γ) {Q : Language Bo
 /-- The sparse source language has the circuit bound of Theorem 12 if every NE language has
 eventual circuits of size `m ^ c`. -/
 theorem sizeAtTop_of_NE_subset {γ δ : ℝ} {c : ℕ} {Q : Language Bool}
-    (hγ : 0 < γ) (hδ : 0 < δ) (hgap : γ * ((c : ℝ) + 1) < δ)
+    (hδ : 0 < δ) (hgap : γ * ((c : ℝ) + 1) < δ)
     (hsparse : Language.IsQSparse (sparseBound γ) Q)
     (hQ : Q ∈ NTIME encBits (fun n => 2 ^ ⌊(n : ℝ) ^ γ⌋₊))
     (hall : NE encBits ⊆ SizeAtTop (fun m => m ^ c)) :
     Q ∈ SizeAtTop (fun n => ⌊(n : ℝ) ^ (1 + δ)⌋₊) := by
-  obtain ⟨rows, hne, hrows⟩ := exists_witnessLanguage_mem_NE hγ hQ
+  obtain ⟨rows, hne, hrows⟩ := exists_witnessLanguage_mem_NE hQ
   exact sizeAtTop_of_witness_sizeAtTop hδ hgap hsparse hrows (hall hne)
 
 end Cslib.Magnification

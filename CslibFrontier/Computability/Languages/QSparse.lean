@@ -25,7 +25,6 @@ which bounds the number of words of length at most `n` by a polynomial.
 
 ## Main results
 
-* `Language.isQSparse_iff`: the bound at every length.
 * `Language.isQSparse_mono`, `Language.isQSparse_of_le`: monotonicity in the bound and the
   language.
 

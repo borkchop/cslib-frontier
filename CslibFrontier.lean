@@ -10940,6 +10940,7 @@ public import CslibFrontier.Crypto.Computational.InaccessibleEntropy.Repetition
 public import CslibFrontier.Logics.FirstOrder.KPTWitnessing
 public import CslibFrontier.Logics.FirstOrder.Locality.Gaifman
 public import CslibFrontier.Computability.DecisionTree.SimplicialTopologyAndSwitching
+public import CslibFrontier.Computability.Circuit.Boolean.SizeAtTop
 public import CslibFrontier.Algorithms.WordRAM.MatrixMultiplication.Schonhage.Wanted.Exec
 public import CslibFrontier.Logics.Propositional.CSP.Planar.Embedding.Disjoint
 public import CslibFrontier.Algorithms.WordRAM.HopcroftKarp.DFS

@@ -8,14 +8,16 @@ module
 -- upstream: candidate
 
 public import Cslib.Computability.Encoding.Delimit
-public import CslibFrontier.Computability.Circuit.Boolean.PPoly
+public import CslibFrontier.Computability.Circuit.Boolean.SizeAtTop
 public import CslibFrontier.Computability.Circuit.Boolean.SortedSearch
 public import CslibFrontier.Computability.Languages.QSparse
 public import CslibFrontier.Foundations.Data.BitString.List.Binary
 public import Mathlib.Algebra.Order.Floor.Semiring
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import CslibFrontier.Computability.Circuit.Boolean.Substitution
+import Cslib.Computability.Encoding.Basic
 import CslibFrontier.Foundations.Data.BitString.Binary
+import CslibFrontier.Foundations.Data.BitString.List
 import CslibFrontier.Foundations.Analysis.Asymptotics.PowerAbsorption
 import CslibFrontier.Foundations.Data.BitString.List.LowBits
 import CslibFrontier.Foundations.Data.Nat.BinarySize
@@ -204,21 +206,44 @@ lemma mem_witnessLanguage_iff {rows : ℕ → Language Bool} {k n t j p : ℕ}
     exact hbit
   · exact fun h => ⟨k, n, t, j, p, hr, rfl, h⟩
 
-/-- Read the encoding of `(n, t, equivFin idx, p)`, with the `j` field taken from `idx`. -/
-private noncomputable def wireBit (γ : ℝ) (n t : ℕ) (idx : BitString (fieldWidth γ n))
-    (p k : ℕ) : Bool :=
-  let w := fieldWidth γ n
-  let h := (delimit n.bits).length
-  if k < h then (delimit n.bits).getD k false
-  else if k < h + w then (BitString.lowBits w t).getD (k - h) false
-  else if k < h + 2 * w then
-    if hk : k - (h + w) < w then idx ⟨k - (h + w), hk⟩ else false
-  else (BitString.lowBits w p).getD (k - (h + 2 * w)) false
-
-/-- `encQuery` with the row address replaced by the hardwired index `idx`. -/
+/-- `encQuery` with the row field read from the hardwired index `idx`. -/
 private noncomputable def wire (γ : ℝ) (n t : ℕ) (idx : BitString (fieldWidth γ n)) (p : ℕ) :
     BitString (queryLen γ n) :=
-  fun i => wireBit γ n t idx p i.val
+  BitString.ofList _ (encQuery (fieldWidth γ n) n t (BitString.equivFin _ idx) p)
+
+private lemma ofFn_wire {γ : ℝ} {n t p : ℕ} (idx : BitString (fieldWidth γ n)) :
+    List.ofFn (wire γ n t idx p) = encQuery (fieldWidth γ n) n t (BitString.equivFin _ idx) p :=
+  BitString.ofFn_ofList (encQuery_length γ n t _ p)
+
+/-- Inside the row field, an address bit is a bit of the row index. -/
+private lemma getD_encQuery_row {w n t j p k : ℕ} (h1 : (delimit n.bits).length + w ≤ k)
+    (h2 : k < (delimit n.bits).length + 2 * w) :
+    (encQuery w n t j p).getD k false = j.testBit (k - ((delimit n.bits).length + w)) := by
+  set X := delimit n.bits ++ BitString.lowBits w t
+  have hX : X.length = (delimit n.bits).length + w := by simp [X]
+  have he : encQuery w n t j p = X ++ (BitString.lowBits w j ++ BitString.lowBits w p) := by
+    simp [encQuery, X]
+  rw [he, List.getD_append_right X _ false k (by omega), hX,
+    List.getD_append (BitString.lowBits w j) _ false (k - ((delimit n.bits).length + w))
+      (by rw [BitString.length_lowBits]; omega),
+    BitString.getD_lowBits (by omega)]
+
+/-- Outside the row field, an address bit does not depend on the row index. -/
+private lemma getD_encQuery_of_not_row {w n t j j' p k : ℕ}
+    (hk : ¬ ((delimit n.bits).length + w ≤ k ∧ k < (delimit n.bits).length + 2 * w)) :
+    (encQuery w n t j p).getD k false = (encQuery w n t j' p).getD k false := by
+  set X := delimit n.bits ++ BitString.lowBits w t
+  have hX : X.length = (delimit n.bits).length + w := by simp [X]
+  have he (j) : encQuery w n t j p = X ++ (BitString.lowBits w j ++ BitString.lowBits w p) := by
+    simp [encQuery, X]
+  rw [he, he]
+  by_cases h : k < X.length
+  · rw [List.getD_append X _ _ _ h, List.getD_append X _ _ _ h]
+  have hj (j : ℕ) : (BitString.lowBits w j).length ≤ k - X.length := by
+    rw [BitString.length_lowBits]; omega
+  rw [List.getD_append_right X _ false k (by omega), List.getD_append_right X _ false k (by omega),
+    List.getD_append_right _ _ false _ (hj j), List.getD_append_right _ _ false _ (hj j')]
+  simp
 
 private lemma ofFn_mem_sliceFinset {Q : Language Bool} {n : ℕ} {x : BitString n} :
     List.ofFn x ∈ Q ↔ x ∈ Q.sliceFinset n := by
@@ -265,38 +290,15 @@ private noncomputable def indexSubst (γ : ℝ) (n t p : ℕ) (k : Fin (queryLen
       k.val < (delimit n.bits).length + 2 * fieldWidth γ n then
     .inl ⟨k.val - ((delimit n.bits).length + fieldWidth γ n), by omega⟩
   else
-    .inr (wireBit γ n t (fun _ => false) p k.val)
-
-private lemma wireBit_eq_of_outside {γ : ℝ} {n t p k : ℕ} {idx idx' : BitString (fieldWidth γ n)}
-    (hk : ¬ ((delimit n.bits).length + fieldWidth γ n ≤ k ∧
-      k < (delimit n.bits).length + 2 * fieldWidth γ n)) :
-    wireBit γ n t idx p k = wireBit γ n t idx' p k := by
-  simp only [wireBit]
-  by_cases h1 : k < (delimit n.bits).length
-  · simp only [h1, ite_true]
-  · simp only [h1, ite_false]
-    by_cases h2 : k < (delimit n.bits).length + fieldWidth γ n
-    · simp only [h2, ite_true]
-    · have h3 : ¬ k < (delimit n.bits).length + 2 * fieldWidth γ n := by
-        intro hlt
-        exact hk ⟨by omega, hlt⟩
-      simp only [h2, h3, ite_false]
+    .inr ((encQuery (fieldWidth γ n) n t 0 p).getD k.val false)
 
 private lemma substitute_indexSubst {γ : ℝ} {n t p : ℕ} (idx : BitString (fieldWidth γ n)) :
     substitute (indexSubst γ n t p) idx = wire γ n t idx p := by
   funext k
-  simp only [substitute, wire]
-  unfold indexSubst
-  by_cases hk : (delimit n.bits).length + fieldWidth γ n ≤ k.val ∧
-      k.val < (delimit n.bits).length + 2 * fieldWidth γ n
-  · rw [dite_eq_left hk, Sum.elim_inl]
-    have h1 : ¬ k.val < (delimit n.bits).length := by omega
-    have h2 : ¬ k.val < (delimit n.bits).length + fieldWidth γ n := by omega
-    have h4 : k.val < (delimit n.bits).length + 2 * fieldWidth γ n := hk.2
-    have h3 : k.val - ((delimit n.bits).length + fieldWidth γ n) < fieldWidth γ n := by omega
-    simp only [wireBit, h1, ite_false, h2, ite_false, h4, ite_true, h3, dite_true]
-  · rw [dite_eq_right hk, Sum.elim_inr]
-    exact wireBit_eq_of_outside hk
+  simp only [substitute, wire, BitString.ofList, indexSubst]
+  split_ifs with hk
+  · rw [Sum.elim_inl, getD_encQuery_row hk.1 hk.2, BitString.testBit_equivFin idx ⟨_, _⟩]
+  · exact getD_encQuery_of_not_row hk
 
 /-- One hardwired witness bit costs two gates more than the slice. -/
 private lemma complexity_wireBit_le {γ : ℝ} {rows : ℕ → Language Bool} {n t p c : ℕ}
@@ -419,52 +421,6 @@ private lemma padding_of_bitTrue {γ : ℝ} {n : ℕ} {Q : Language Bool} {j : �
       Fin.ext (by simp)
     rw [hidx, ← augBit_augment]
     exact haug
-
-/-- A wired address is the fixed-width encoding of `(n, t, equivFin idx, p)`. -/
-private lemma wireBit_eq_getD {γ : ℝ} {n t p : ℕ} (idx : BitString (fieldWidth γ n)) {k : ℕ}
-    (hk : k < queryLen γ n) :
-    wireBit γ n t idx p k =
-      (encQuery (fieldWidth γ n) n t (BitString.equivFin _ idx) p).getD k false := by
-  dsimp only [encQuery, wireBit]
-  have hq : k < (delimit n.bits).length + 3 * fieldWidth γ n := by
-    rwa [queryLen] at hk
-  by_cases h1 : k < (delimit n.bits).length
-  · simp only [h1, ite_true]
-    exact (List.getD_append _ _ false k h1).symm
-  · simp only [h1, ite_false]
-    rw [List.getD_append_right _ _ false k (le_of_not_gt h1)]
-    by_cases h2 : k < (delimit n.bits).length + fieldWidth γ n
-    · have hlt : k - (delimit n.bits).length < fieldWidth γ n := by omega
-      simp only [h2, ite_true]
-      rw [List.getD_append _ _ false _ (by rw [BitString.length_lowBits]; exact hlt)]
-    · simp only [h2, ite_false]
-      rw [List.getD_append_right _ _ false _ (by rw [BitString.length_lowBits]; omega)]
-      by_cases h3 : k < (delimit n.bits).length + 2 * fieldWidth γ n
-      · have hlt : k - ((delimit n.bits).length + fieldWidth γ n) < fieldWidth γ n := by omega
-        simp only [h3, ite_true]
-        have hix : k - (delimit n.bits).length - (BitString.lowBits (fieldWidth γ n) t).length =
-            k - ((delimit n.bits).length + fieldWidth γ n) := by
-          rw [BitString.length_lowBits]; omega
-        rw [dite_eq_left hlt, hix, List.getD_append _ _ false _
-          (by rw [BitString.length_lowBits]; exact hlt), BitString.getD_lowBits hlt]
-        exact (BitString.testBit_equivFin idx ⟨_, hlt⟩).symm
-      · simp only [h3, ite_false]
-        rw [BitString.length_lowBits,
-          List.getD_append_right _ _ false _ (by rw [BitString.length_lowBits]; omega),
-          BitString.length_lowBits]
-        rw [show k - ((delimit n.bits).length + 2 * fieldWidth γ n) =
-          k - (delimit n.bits).length - fieldWidth γ n - fieldWidth γ n by omega]
-
-private lemma ofFn_wire {γ : ℝ} {n t p : ℕ} (idx : BitString (fieldWidth γ n)) :
-    List.ofFn (wire γ n t idx p) = encQuery (fieldWidth γ n) n t (BitString.equivFin _ idx) p := by
-  apply List.ext_getElem (by simp [List.length_ofFn, encQuery_length])
-  intro k hk _
-  rw [List.getElem_ofFn]
-  have hkq : k < queryLen γ n := by simpa [List.length_ofFn] using hk
-  have hget := wireBit_eq_getD (t := t) (p := p) idx hkq
-  rw [List.getD_eq_getElem?_getD] at hget
-  rw [List.getElem?_eq_getElem (by simpa [encQuery_length] using hkq), Option.getD_some] at hget
-  exact hget
 
 /-- The witness slice at a wired address is the witness bit. -/
 private lemma slice_wire_iff {γ : ℝ} {rows : ℕ → Language Bool} {n t : ℕ}
