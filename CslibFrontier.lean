@@ -7326,6 +7326,7 @@ public import CslibFrontier.Computability.Complexity.Problems.NCL.Instance.PolyT
 public import CslibFrontier.Foundations.GroupTheory.SLTower.Coord
 public import CslibFrontier.Crypto.Protocols.KEM.FujisakiOkamoto.Security
 public import CslibFrontier.Logics.FirstOrder.Tuple
+public import CslibFrontier.Crypto.Protocols.AnonymousToken.ACT
 public import CslibFrontier.Foundations.Algebra.Polynomial.BivariateSwap
 public import CslibFrontier.Computability.QueryComplexity.SensitivitySeparation.Internal.RecursiveZero
 public import CslibFrontier.Foundations.Data.List.StairRefinement
@@ -8206,6 +8207,7 @@ public import CslibFrontier.Computability.Circuit.CriticalPath
 public import CslibFrontier.Computability.Distributed.Byzantine.GradecastPolyTime
 public import CslibFrontier.Foundations.Analysis.SpecialFunctions.ExpBounds
 public import CslibFrontier.Foundations.Data.MvPolynomial.SetMultilinearProjectionProd
+public import CslibFrontier.Crypto.Protocols.AnonymousToken.IHAT
 public import CslibFrontier.Crypto.Computational.WeakPRF
 public import CslibFrontier.Computability.Circuit.Boolean.FormulaXor
 public import CslibFrontier.Computability.Interactive.ToIP
