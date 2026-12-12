@@ -3979,6 +3979,7 @@ public import CslibFrontier.Computability.Complexity.Classes.SharpP.Probability
 public import CslibFrontier.DataStructure.Dictionary.WordRAM.SuccinctBucketOps
 public import CslibFrontier.Computability.LogSpaceDerandomization.PolynomialAtomRows.NoOverflow
 public import CslibFrontier.Computability.PCP.Approximation.SetCover.PartitionGadget
+public import CslibFrontier.Computability.Languages.LSystem.Basic
 public import CslibFrontier.Computability.Complexity.Classes.LogSpace.Randomized.SaksZhou
 public import CslibFrontier.Foundations.Quantum.Algebra.SuccessfulAgreement
 public import CslibFrontier.Computability.Machines.Turing.SingleTape.HeadRange
@@ -4574,6 +4575,7 @@ public import CslibFrontier.DataStructure.Dictionary.SuccinctWhpSwarBTreeInsert
 public import CslibFrontier.Computability.MCSP.SuperTwoN
 public import CslibFrontier.Crypto.Computational.CollisionResistant.GenericAttacks
 public import CslibFrontier.Computability.QueryComplexity.Quantum.WeightedAdversary
+public import CslibFrontier.Computability.Languages.LSystem.Growth
 public import CslibFrontier.Probability.Distinguishing.LinearSystem
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.SigmaZK.Concrete
 public import CslibFrontier.Tactic.CommuteLeft
@@ -12286,6 +12288,7 @@ public import CslibFrontier.Algorithms.WordRAM.MinimumSpanningForest.DecisionTre
 public import CslibFrontier.Algorithms.WordRAM.MinimumSpanningForest.OptimalMSF.BaseOps
 public import CslibFrontier.DataStructure.Dictionary.WordRAM.SubconstantRedundancy.TrinomialEvalProg
 public import CslibFrontier.Foundations.Combinatorics.SimpleGraph.EvenEdges
+public import CslibFrontier.Computability.Languages.LanguageHom
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.InSpace.NatPrime
 public import CslibFrontier.Crypto.Primitives.IdealCipher.PGV64.Group1
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.HennieStearns.Op
@@ -14141,6 +14144,7 @@ public import CslibFrontier.Computability.Complexity.Problems.NCL.Planar.Embeddi
 public import CslibFrontier.Crypto.Primitives.PRG.NisanWigderson.TableGenerator
 public import CslibFrontier.Logics.Propositional.CNF.Johnson
 public import CslibFrontier.Foundations.Probability.Gaussian.Multivariate
+public import CslibFrontier.Computability.Languages.LSystem.Families
 public import CslibFrontier.Computability.Complexity.Problems.CSP.RotationSystem.BoundaryRotateProgram
 public import CslibFrontier.GameTheory.Cooperative.MoulinCostSharing
 public import CslibFrontier.Logics.Propositional.Resolution.PigeonholeSpace
