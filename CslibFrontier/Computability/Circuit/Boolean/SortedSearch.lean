@@ -10,13 +10,13 @@ module
 public import Cslib.Computability.Circuit.Boolean.Complexity
 import CslibFrontier.Computability.Circuit.Complexity
 public import CslibFrontier.Foundations.Data.BitString.Basic
-public import CslibFrontier.Foundations.Data.BitString.Binary
 public import Mathlib.Data.Finset.Sort
 import CslibFrontier.Computability.Circuit.Boolean.Comparison
 import CslibFrontier.Computability.Circuit.Boolean.Equality
 import CslibFrontier.Computability.Circuit.Boolean.Simps
 import CslibFrontier.Computability.Circuit.Boolean.Substitution
 import CslibFrontier.Computability.Circuit.Complexity.Composition
+import CslibFrontier.Foundations.Data.BitString.Binary
 
 /-!
 # Sorted-list membership by binary search
