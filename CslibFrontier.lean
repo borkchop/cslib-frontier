@@ -12673,6 +12673,7 @@ public import CslibFrontier.GameTheory.Polymatrix.CorrelationSharpness
 public import CslibFrontier.Foundations.BooleanAnalysis.Hadamard
 public import CslibFrontier.Crypto.Computational.MAC.Counter
 public import CslibFrontier.Computability.Interactive.StatementMap
+public import CslibFrontier.Computability.Circuit.Boolean.SortedSearch
 public import CslibFrontier.Crypto.Protocols.Cipher.LubyRackoff.CCAAttack
 public import CslibFrontier.Computability.Circuit.Boolean.CarrySave.PolyTime
 public import CslibFrontier.Computability.Circuit.Boolean.WeightedThreshold.Muroga
