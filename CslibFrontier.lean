@@ -581,6 +581,7 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilisti
 public import CslibFrontier.Foundations.Combinatorics.InclusionExclusion
 public import CslibFrontier.Computability.Complexity.Problems.NCL.Hardness
 public import CslibFrontier.Computability.LogSpaceDerandomization.InitialPilotCompleted
+public import CslibFrontier.Crypto.Protocols.Labrador.RingChallenge
 public import CslibFrontier.Computability.Circuit.Arithmetic.Separation.Cuts.Play
 public import CslibFrontier.Algorithms.Lean.TreeDecomposition.IndependentSet
 public import CslibFrontier.Crypto.Computational.Encryption.NonceCTR
@@ -1870,6 +1871,7 @@ public import CslibFrontier.Foundations.LinearAlgebra.Tensor.Party.Basic
 public import CslibFrontier.Computability.WordRAM.Realization.RandomCost
 public import CslibFrontier.Logics.Propositional.Resolution.TreeLikePigeonhole
 public import CslibFrontier.Foundations.Data.Matrix.Permanent.TwoEntrySelector
+public import CslibFrontier.Crypto.Protocols.Labrador.RingLs18
 public import CslibFrontier.Foundations.Data.Nat.Bitwise.SwarOnes
 public import CslibFrontier.Computability.Complexity.Problems.Graph.RotationSystem.CornerFaces
 public import CslibFrontier.Probability.MoserTardos.TotalVariation
