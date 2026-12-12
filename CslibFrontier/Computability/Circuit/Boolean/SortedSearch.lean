@@ -10,13 +10,13 @@ module
 public import Cslib.Computability.Circuit.Boolean.Complexity
 import CslibFrontier.Computability.Circuit.Complexity
 public import CslibFrontier.Foundations.Data.BitString.Basic
+public import CslibFrontier.Foundations.Data.BitString.Binary
 public import Mathlib.Data.Finset.Sort
 import CslibFrontier.Computability.Circuit.Boolean.Comparison
 import CslibFrontier.Computability.Circuit.Boolean.Equality
 import CslibFrontier.Computability.Circuit.Boolean.Simps
 import CslibFrontier.Computability.Circuit.Boolean.Substitution
 import CslibFrontier.Computability.Circuit.Complexity.Composition
-import CslibFrontier.Foundations.Data.BitString.Binary
 
 /-!
 # Sorted-list membership by binary search
@@ -24,8 +24,8 @@ import CslibFrontier.Foundations.Data.BitString.Binary
 Lexicographic order on bit strings, with index `0` most significant, and the circuit cost of
 testing membership in a monotone table by binary search. The table is addressed by the binary
 digits of its index. One step reads the candidate row once and compares it with the query, so `b`
-steps on a table of length `2 ^ b` cost `b` row-reads plus a linear comparison, not one read per
-table entry.
+steps on a table of length `2 ^ b` cost `b` row-reads plus `b` linear comparisons, not one read
+per table entry.
 
 This is the circuit half of the warm-up magnification argument in
 [Atserias and Müller, Theorem 12][AtseriasMuller2025]: a small circuit for the bits of a
@@ -37,8 +37,6 @@ from the comparison bits.
 ## Main definitions
 
 * `Cslib.Circuits.Boolean.lexLE`: lexicographic order, index `0` most significant.
-* `Cslib.Circuits.Boolean.bitVal`, `Cslib.Circuits.Boolean.ofNatBits`: the unsigned value of an
-  index, least significant bit first, and its inverse.
 * `Cslib.Circuits.Boolean.lexMono`: a table is sorted by the unsigned index.
 * `Cslib.Circuits.Boolean.search`: binary search on a monotone table.
 * `Cslib.Circuits.Boolean.sortedMem`: the bit that says the query equals the row found.
@@ -60,9 +58,9 @@ from the comparison bits.
   `(b + 2) * (complexity(entry) + 10 w + 8)` gates.
 * `Cslib.Circuits.Boolean.paddingEntry_mono`, `Cslib.Circuits.Boolean.paddingEntry_mem_iff`:
   the padded table is monotone and its rows are the augmented members of the set.
-* The interface of the definitions above: `bitVal_lt`, `bitVal_injective`, `testBit_bitVal`,
-  `bitVal_ofNatBits`, `augment_zero`, `augment_succ`, `paddingEntry_of_lt`,
-  `paddingEntry_of_ge` and `rowCost_mono`.
+* The interface of the definitions above: `augment_zero`, `augment_succ`, `paddingEntry_of_lt`
+  and `paddingEntry_of_ge`.
+
 
 ## References
 
@@ -157,49 +155,17 @@ instance (n : ℕ) : Std.Antisymm (lexLE (n := n)) :=
 instance (n : ℕ) : Std.Total (lexLE (n := n)) :=
   ⟨lexLE_total⟩
 
-/-- Unsigned value of an index, least significant bit first, matching `BitString.equivFin`. -/
-def bitVal {b : ℕ} (j : BitString b) : ℕ :=
-  BitString.equivFin b j
+private lemma val_update_true {b : ℕ} {j : BitString b} {k : Fin b} (hj : j k = false) :
+    (BitString.equivFin b (Function.update j k true) : ℕ) =
+      BitString.equivFin b j + 2 ^ (k : ℕ) := by
+  simp only [BitString.val_equivFin_eq_sum]
+  rw [show (2 : ℕ) ^ (k : ℕ) = ∑ i : Fin b, if i = k then 2 ^ (i : ℕ) else 0 by simp,
+    ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun i _ => by by_cases hi : i = k <;> simp [hi, hj]
 
-/-- An unsigned index of `b` bits is below `2 ^ b`. -/
-lemma bitVal_lt {b : ℕ} (j : BitString b) : bitVal j < 2 ^ b :=
-  (BitString.equivFin b j).isLt
-
-/-- Bit `i` of the unsigned value is the `i`-th entry. -/
-lemma testBit_bitVal {b : ℕ} (j : BitString b) (i : Fin b) : (bitVal j).testBit (i : ℕ) = j i := by
-  rw [bitVal]
-  exact BitString.testBit_equivFin j i
-
-/-- Distinct indices have distinct unsigned values. -/
-lemma bitVal_injective {b : ℕ} : Function.Injective (bitVal (b := b)) :=
-  fun _ _ h => (BitString.equivFin b).injective (Fin.ext h)
-
-@[simp] private lemma bitVal_zero {b : ℕ} : bitVal (fun _ : Fin b => false) = 0 := by
-  simp [bitVal, BitString.val_equivFin_false]
-
-/-- The unique index with unsigned value `v`. -/
-def ofNatBits {b : ℕ} (v : ℕ) (hv : v < 2 ^ b) : BitString b :=
-  (BitString.equivFin b).symm ⟨v, hv⟩
-
-/-- `ofNatBits` realizes the requested unsigned value. -/
-@[simp] lemma bitVal_ofNatBits {b : ℕ} {v : ℕ} (hv : v < 2 ^ b) : bitVal (ofNatBits v hv) = v := by
-  simp [bitVal, ofNatBits]
-
-private lemma bitVal_update_true {b : ℕ} {j : BitString b} {k : Fin b} (hj : j k = false) :
-    bitVal (Function.update j k true) = bitVal j + 2 ^ (k : ℕ) := by
-  simp only [bitVal, BitString.val_equivFin_eq_sum]
-  have hterm (i : Fin b) : (Function.update j k true i).toNat * 2 ^ (i : ℕ) =
-      (j i).toNat * 2 ^ (i : ℕ) + if i = k then 2 ^ (k : ℕ) else 0 := by
-    by_cases hi : i = k
-    · subst hi
-      simp [hj]
-    · simp [hi]
-  simp_rw [hterm]
-  rw [Finset.sum_add_distrib, Finset.sum_ite_eq']
-  simp
 
 /-- A real string, with a leading `false` so that it precedes the all-`true` sentinel. -/
-def augment {n : ℕ} (x : BitString n) : BitString (n + 1) :=
+@[expose] def augment {n : ℕ} (x : BitString n) : BitString (n + 1) :=
   Fin.cons false x
 
 /-- The leading bit of an augmented string is `false`. -/
@@ -244,21 +210,9 @@ private def lexSelect (n : ℕ) : Fin (n + n) → Fin (n + n) :=
 private lemma append_comp_lexSelect {n : ℕ} (x y : BitString n) :
     Fin.append x y ∘ lexSelect n = Fin.append (reverse x) (reverse y) := by
   funext i
-  by_cases h : i.val < n
-  · have hi : i = Fin.castAdd n ⟨i.val, h⟩ := Fin.ext (by simp)
-    rw [hi]
-    simp only [Function.comp_apply, lexSelect, Fin.append_left, reverse]
-  · have hi' : i.val - n < n := by
-      have := i.isLt
-      omega
-    have hi : i = Fin.natAdd n ⟨i.val - n, hi'⟩ := by
-      apply Fin.ext
-      have hnat : (Fin.natAdd n ⟨i.val - n, hi'⟩ : ℕ) = n + (i.val - n) := by
-        simpa [Fin.val_mk] using Fin.val_natAdd n ⟨i.val - n, hi'⟩
-      rw [hnat]
-      omega
-    rw [hi]
-    simp only [Function.comp_apply, lexSelect, Fin.append_right, reverse]
+  induction i using Fin.addCases <;>
+    simp only [Function.comp_apply, lexSelect, Fin.append_left, Fin.append_right, reverse]
+
 
 /-- One lexicographic comparison of two `n`-bit strings. -/
 private def lexLeCircuit (n : ℕ) : Circuit signature (n + n) 1 :=
@@ -291,99 +245,48 @@ theorem complexity_lexLE_le (n : ℕ) :
 private lemma complexity_eqBits_le (n : ℕ) :
     complexity interpretation (single fun xy : BitString (n + n) =>
       decide (BitString.fstBits xy = BitString.sndBits xy)) ≤ 6 * n + 1 := by
-  refine (complexity_le_of_computes
-    (Formula.equalBits (Fin.castAdd n) (Fin.natAdd n)).toCircuit ?_).trans (by simp)
-  rw [Circuit.computes_single_iff]
-  intro xy
+  refine (complexity_le_of_computes (Formula.equalBits (Fin.castAdd n) (Fin.natAdd n)).toCircuit
+    (Circuit.computes_single_iff.2 fun xy => ?_)).trans (by simp)
   rw [Formula.eval_toCircuit, Bool.eq_iff_iff, Formula.eval_equalBits_iff, decide_eq_true_iff]
   rfl
+
 
 /-! ### Binary search on a monotone table -/
 
 /-- A table is monotone when a larger unsigned index holds a lexicographically larger row. -/
 @[expose] def lexMono {b w : ℕ} (entry : BitString b → BitString w) : Prop :=
-  ∀ j j' : BitString b, bitVal j ≤ bitVal j' → lexLE (entry j) (entry j')
+  ∀ j j' : BitString b, (BitString.equivFin b j : ℕ) ≤ (BitString.equivFin b j' : ℕ) →
+    lexLE (entry j) (entry j')
 
-/-- A multiple of `2 ^ (k + 1)` has bit `k` clear. -/
-private lemma bit_false_of_mul_pow {b : ℕ} {idx : BitString b} {k q : ℕ} (hk : k < b)
-    (h : bitVal idx = q * 2 ^ (k + 1)) : idx ⟨k, hk⟩ = false := by
-  have hmod : bitVal idx % 2 ^ (k + 1) = 0 := by
-    rw [h]
-    exact Nat.mod_eq_zero_of_dvd (Nat.dvd_mul_left _ _)
-  have htest : (bitVal idx).testBit k = false := by
-    have ht := Nat.testBit_mod_two_pow (bitVal idx) (k + 1) k
-    rw [hmod] at ht
-    have hlt : k < k + 1 := Nat.lt_succ_self k
-    rw [Nat.zero_testBit, decide_eq_true hlt, Bool.true_and] at ht
-    exact ht.symm
-  simp only [bitVal] at htest
-  rw [BitString.testBit_equivFin idx ⟨k, hk⟩] at htest
-  exact htest
-
-/-- Unsigned indices whose row is lexicographically at most the query. -/
-private def feasible {b w : ℕ} (entry : BitString b → BitString w) (x : BitString w) : Finset ℕ :=
-  (Finset.univ.filter fun j : BitString b => lexLE (entry j) x).image bitVal
+/-- Indices whose row is lexicographically at most the query. -/
+private def feasible {b w : ℕ} (entry : BitString b → BitString w) (x : BitString w) :
+    Finset (BitString b) :=
+  Finset.univ.filter fun j => lexLE (entry j) x
 
 private lemma mem_feasible {b w : ℕ} {entry : BitString b → BitString w} {x : BitString w}
-    {j : BitString b} : bitVal j ∈ feasible entry x ↔ lexLE (entry j) x := by
-  constructor
-  · intro h
-    obtain ⟨j', hj', hval⟩ := Finset.mem_image.mp h
-    have hle : lexLE (entry j') x := (Finset.mem_filter.mp hj').2
-    simpa [bitVal_injective hval] using hle
-  · intro h
-    exact Finset.mem_image.mpr ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩, rfl⟩
+    {j : BitString b} : j ∈ feasible entry x ↔ lexLE (entry j) x := by
+  simp [feasible]
 
-private lemma exists_of_feasible {b w : ℕ} {entry : BitString b → BitString w} {x : BitString w}
-    {v : ℕ} (hv : v ∈ feasible entry x) :
-    ∃ j : BitString b, bitVal j = v ∧ lexLE (entry j) x := by
-  obtain ⟨j, hj, hval⟩ := Finset.mem_image.mp hv
-  exact ⟨j, hval, (Finset.mem_filter.mp hj).2⟩
-
-/-- Greatest feasible index, or `0` when no row is at most the query. -/
-private noncomputable def searchTarget {b w : ℕ} (entry : BitString b → BitString w)
-    (x : BitString w) : ℕ :=
-  (feasible entry x).max.unbotD 0
-
-private lemma searchTarget_empty {b w : ℕ} {entry : BitString b → BitString w} {x : BitString w}
-    (h : feasible entry x = ∅) : searchTarget entry x = 0 := by
-  simp [searchTarget, h, Finset.max_empty, WithBot.unbotD_bot]
-
-private lemma searchTarget_mem {b w : ℕ} {entry : BitString b → BitString w} {x : BitString w}
-    (h : (feasible entry x).Nonempty) : searchTarget entry x ∈ feasible entry x := by
-  obtain ⟨a, ha⟩ := Finset.max_of_nonempty h
-  have hT : searchTarget entry x = a := by
-    simp [searchTarget, ha, WithBot.unbotD_coe]
-  simpa [hT] using Finset.mem_of_max ha
+/-- Greatest unsigned index of a feasible row, or `0` when no row is at most the query. -/
+private def searchTarget {b w : ℕ} (entry : BitString b → BitString w) (x : BitString w) : ℕ :=
+  (feasible entry x).sup fun j => (BitString.equivFin b j : ℕ)
 
 private lemma le_searchTarget {b w : ℕ} {entry : BitString b → BitString w} {x : BitString w}
-    {v : ℕ} (hv : v ∈ feasible entry x) : v ≤ searchTarget entry x := by
-  have hne : (feasible entry x).Nonempty := ⟨v, hv⟩
-  obtain ⟨a, ha⟩ := Finset.max_of_nonempty hne
-  have hvle : v ≤ a := Finset.le_max_of_eq hv ha
-  have hT : searchTarget entry x = a := by
-    simp [searchTarget, ha, WithBot.unbotD_coe]
-  simpa [hT] using hvle
+    {j : BitString b} (h : lexLE (entry j) x) :
+    (BitString.equivFin b j : ℕ) ≤ searchTarget entry x :=
+  Finset.le_sup (f := fun j => (BitString.equivFin b j : ℕ)) (mem_feasible.2 h)
 
 private lemma searchTarget_lt {b w : ℕ} (entry : BitString b → BitString w) (x : BitString w) :
-    searchTarget entry x < 2 ^ b := by
-  by_cases h : (feasible entry x).Nonempty
-  · obtain ⟨j, hj, -⟩ := exists_of_feasible (searchTarget_mem h)
-    rw [← hj]
-    exact bitVal_lt j
-  · rw [searchTarget_empty (Finset.not_nonempty_iff_eq_empty.mp h)]
-    exact Nat.two_pow_pos b
+    searchTarget entry x < 2 ^ b :=
+  (Finset.sup_lt_iff (Nat.two_pow_pos b)).2 fun j _ => (BitString.equivFin b j).isLt
 
 /-- A row above the query sits above the greatest feasible index, when its index is positive. -/
-private lemma searchTarget_lt_bitVal {b w : ℕ} {entry : BitString b → BitString w}
-    (hmono : lexMono entry) {x : BitString w} {j : BitString b} (hj : 0 < bitVal j)
-    (hp : ¬ lexLE (entry j) x) : searchTarget entry x < bitVal j := by
-  refine Nat.lt_of_not_le fun hge => ?_
-  rcases Finset.eq_empty_or_nonempty (feasible entry x) with h | h
-  · rw [searchTarget_empty h] at hge
-    omega
-  · obtain ⟨jT, hval, hjT⟩ := exists_of_feasible (searchTarget_mem h)
-    exact hp (lexLE_trans (hmono j jT (hval ▸ hge)) hjT)
+private lemma searchTarget_lt_val {b w : ℕ} {entry : BitString b → BitString w}
+    (hmono : lexMono entry) {x : BitString w} {j : BitString b}
+    (hj : 0 < (BitString.equivFin b j : ℕ)) (hp : ¬ lexLE (entry j) x) :
+    searchTarget entry x < (BitString.equivFin b j : ℕ) :=
+  (Finset.sup_lt_iff hj).2 fun j' hj' =>
+    Nat.lt_of_not_le fun h => hp (lexLE_trans (hmono j j' h) (mem_feasible.1 hj'))
 
 /-- Write the decision bit at position `k`. When that bit was clear, this keeps the candidate
 whose row is at most the query and otherwise leaves the index unchanged. -/
@@ -402,72 +305,57 @@ private def searchGo {b w : ℕ} (entry : BitString b → BitString w) : ℕ →
 /-- One binary-search step replaces the index by the next prefix of the greatest feasible value. -/
 private lemma stepBit_prefix {b w : ℕ} {entry : BitString b → BitString w}
     (hmono : lexMono entry) (x : BitString w) {k : ℕ} (hk : k < b) {idx : BitString b}
-    (hidx : bitVal idx = searchTarget entry x / 2 ^ (k + 1) * 2 ^ (k + 1)) :
-    bitVal (stepBit entry ⟨k, hk⟩ idx x) = searchTarget entry x / 2 ^ k * 2 ^ k := by
-  have hbit : idx ⟨k, hk⟩ = false := bit_false_of_mul_pow hk hidx
-  obtain ⟨m, hm⟩ : ∃ m, searchTarget entry x / 2 ^ k = m := ⟨_, rfl⟩
+    (hidx : (BitString.equivFin b idx : ℕ) = searchTarget entry x / 2 ^ (k + 1) * 2 ^ (k + 1)) :
+    (BitString.equivFin b (stepBit entry ⟨k, hk⟩ idx x) : ℕ) =
+      searchTarget entry x / 2 ^ k * 2 ^ k := by
+  have hbit : idx ⟨k, hk⟩ = false := by
+    rw [← BitString.testBit_equivFin idx ⟨k, hk⟩, hidx]
+    simp [Nat.testBit_mul_two_pow]
   have hP : 0 < 2 ^ k := Nat.two_pow_pos k
+  obtain ⟨m, hm⟩ : ∃ m, searchTarget entry x / 2 ^ k = m := ⟨_, rfl⟩
   rw [Nat.pow_succ, ← Nat.div_div_eq_div_mul, hm] at hidx
-  rw [hm]
-  have hcand : bitVal (Function.update idx ⟨k, hk⟩ true) = (2 * (m / 2) + 1) * 2 ^ k := by
-    rw [bitVal_update_true hbit, hidx]
+  have hc : (BitString.equivFin b (Function.update idx ⟨k, hk⟩ true) : ℕ) =
+      (2 * (m / 2) + 1) * 2 ^ k := by
+    rw [val_update_true hbit, hidx]
     ring
+  rw [hm]
   unfold stepBit
   by_cases hp : lexLE (entry (Function.update idx ⟨k, hk⟩ true)) x
-  · have hle := le_searchTarget (mem_feasible.mpr hp)
-    rw [hcand] at hle
-    have hm1 := (Nat.le_div_iff_mul_le hP).mpr hle
-    rw [hm] at hm1
-    rw [decide_eq_true hp, hcand, show 2 * (m / 2) + 1 = m by omega]
-  · have hlt := searchTarget_lt_bitVal hmono (by rw [hcand]; positivity) hp
-    rw [hcand] at hlt
-    have hm0 := (Nat.div_lt_iff_lt_mul hP).mpr hlt
-    rw [hm] at hm0
-    have h2 : 2 * (m / 2) = m := by omega
-    rw [decide_eq_false hp, Function.update_eq_self_iff.mpr hbit.symm, hidx]
-    calc m / 2 * (2 ^ k * 2) = 2 * (m / 2) * 2 ^ k := by ring
-      _ = m * 2 ^ k := by rw [h2]
+  · have h := le_searchTarget hp
+    rw [hc, ← Nat.le_div_iff_mul_le hP, hm] at h
+    rw [decide_eq_true hp, hc, show 2 * (m / 2) + 1 = m by omega]
+  · have h := searchTarget_lt_val hmono (by rw [hc]; positivity) hp
+    rw [hc, ← Nat.div_lt_iff_lt_mul hP, hm] at h
+    rw [decide_eq_false hp, Function.update_eq_self_iff.mpr hbit.symm, hidx, mul_comm (2 ^ k) 2,
+      ← mul_assoc, Nat.div_mul_cancel (by omega : 2 ∣ m)]
 
-private lemma searchGo_bitVal {b w : ℕ} {entry : BitString b → BitString w} (hmono : lexMono entry)
+private lemma searchGo_val {b w : ℕ} {entry : BitString b → BitString w} (hmono : lexMono entry)
     (x : BitString w) (k : ℕ) (hk : k ≤ b) (idx : BitString b)
-    (hidx : bitVal idx = searchTarget entry x / 2 ^ k * 2 ^ k) :
-    bitVal (searchGo entry k idx x) = searchTarget entry x := by
+    (hidx : (BitString.equivFin b idx : ℕ) = searchTarget entry x / 2 ^ k * 2 ^ k) :
+    (BitString.equivFin b (searchGo entry k idx x) : ℕ) = searchTarget entry x := by
   induction k generalizing idx with
-  | zero =>
-    simpa [searchGo, Nat.pow_zero, Nat.div_one, Nat.one_mul] using hidx
+  | zero => simpa [searchGo] using hidx
   | succ k ih =>
-    have hklt : k < b := by omega
-    simp only [searchGo, hklt, dite_true]
-    exact ih (Nat.le_of_succ_le hk) (stepBit entry ⟨k, hklt⟩ idx x)
-      (stepBit_prefix hmono x hklt hidx)
+    simpa [searchGo, show k < b from hk] using
+      ih (Nat.le_of_succ_le hk) _ (stepBit_prefix hmono x hk hidx)
 
 /-- Binary search from the zero index, high bit first. -/
 def search {b w : ℕ} (entry : BitString b → BitString w) (x : BitString w) : BitString b :=
   searchGo entry b (fun _ => false) x
 
-private lemma search_bitVal {b w : ℕ} {entry : BitString b → BitString w} (hmono : lexMono entry)
-    (x : BitString w) : bitVal (search entry x) = searchTarget entry x := by
-  have hdiv : searchTarget entry x / 2 ^ b = 0 :=
-    Nat.div_eq_of_lt (searchTarget_lt entry x)
-  simpa [search, bitVal_zero, hdiv, Nat.zero_mul] using
-    searchGo_bitVal hmono x b le_rfl (fun _ => false) (by simp [bitVal_zero, hdiv])
-
 /-- On a monotone table, the row found equals the query if and only if the query occurs. -/
 theorem search_mem_iff {b w : ℕ} {entry : BitString b → BitString w} (hmono : lexMono entry)
     (x : BitString w) : entry (search entry x) = x ↔ ∃ j, entry j = x := by
-  constructor
-  · intro h
-    exact ⟨search entry x, h⟩
-  · intro ⟨j, hj⟩
-    have hfeas : bitVal j ∈ feasible entry x :=
-      mem_feasible.mpr (by simpa [hj] using lexLE_refl x)
-    have hne : (feasible entry x).Nonempty := ⟨bitVal j, hfeas⟩
-    obtain ⟨jT, hval, hjT⟩ := exists_of_feasible (searchTarget_mem hne)
-    have hle : bitVal j ≤ bitVal jT := by simpa [hval] using le_searchTarget hfeas
-    have hback : lexLE x (entry jT) := by simpa [hj] using hmono j jT hle
-    have heq : entry jT = x := lexLE_antisymm hjT hback
-    have hsearch : search entry x = jT := bitVal_injective (by rw [search_bitVal hmono, hval])
-    simpa [hsearch] using heq
+  refine ⟨fun h => ⟨_, h⟩, fun ⟨j, hj⟩ => ?_⟩
+  have hf : lexLE (entry j) x := by rw [hj]; exact lexLE_refl x
+  obtain ⟨jT, hjT, hT⟩ := Finset.exists_mem_eq_sup (feasible entry x) ⟨j, mem_feasible.2 hf⟩
+    fun j => (BitString.equivFin b j : ℕ)
+  have hs : (BitString.equivFin b (search entry x) : ℕ) = searchTarget entry x :=
+    searchGo_val hmono x b le_rfl _ (by simp [Nat.div_eq_of_lt (searchTarget_lt entry x)])
+  have hle : (BitString.equivFin b j : ℕ) ≤ BitString.equivFin b jT :=
+    (le_searchTarget hf).trans_eq hT
+  rw [(BitString.equivFin b).injective (Fin.ext (hs.trans hT) : _ = _)]
+  exact lexLE_antisymm (mem_feasible.1 hjT) (by simpa [hj] using hmono j jT hle)
 
 /-- Whether the row found by binary search equals the query. -/
 def sortedMem {b w : ℕ} (entry : BitString b → BitString w) (x : BitString w) : Bool :=
@@ -478,27 +366,29 @@ theorem sortedMem_iff {b w : ℕ} {entry : BitString b → BitString w} (hmono :
     (x : BitString w) : sortedMem entry x = true ↔ ∃ j, entry j = x := by
   rw [sortedMem, decide_eq_true_iff, search_mem_iff hmono]
 
+
 /-! ### Power-of-two padding -/
 
 /-- The sorted list of `s`, placed at the first addresses as augmented strings, and the all-`true`
 sentinel afterwards. Augmentation keeps every real row strictly below the sentinel, so the table
 stays monotone. -/
 def paddingEntry {n b : ℕ} (s : Finset (BitString n)) (j : BitString b) : BitString (n + 1) :=
-  if h : bitVal j < s.card then
-    augment ((s.sort lexLE).get ⟨bitVal j, by rw [Finset.length_sort]; exact h⟩)
+  if h : (BitString.equivFin b j : ℕ) < s.card then
+    augment ((s.sort lexLE).get ⟨(BitString.equivFin b j : ℕ), by rw [Finset.length_sort]; exact h⟩)
   else
     fun _ => true
 
 /-- Below the cardinality, the row is the augmented sorted element at that index. -/
 theorem paddingEntry_of_lt {n b : ℕ} {s : Finset (BitString n)} {j : BitString b}
-    (hj : bitVal j < s.card) :
+    (hj : (BitString.equivFin b j : ℕ) < s.card) :
     paddingEntry s j =
-      augment ((s.sort lexLE).get ⟨bitVal j, by rw [Finset.length_sort]; exact hj⟩) := by
+      augment ((s.sort lexLE).get
+        ⟨(BitString.equivFin b j : ℕ), by rw [Finset.length_sort]; exact hj⟩) := by
   simp [paddingEntry, hj]
 
 /-- At or past the cardinality, the row is the all-`true` sentinel. -/
 theorem paddingEntry_of_ge {n b : ℕ} {s : Finset (BitString n)} {j : BitString b}
-    (hj : s.card ≤ bitVal j) : paddingEntry s j = fun _ => true := by
+    (hj : s.card ≤ (BitString.equivFin b j : ℕ)) : paddingEntry s j = fun _ => true := by
   simp only [paddingEntry]
   rw [dite_eq_right (Nat.not_lt_of_ge hj)]
 
@@ -506,17 +396,14 @@ theorem paddingEntry_of_ge {n b : ℕ} {s : Finset (BitString n)} {j : BitString
 theorem paddingEntry_mono {n b : ℕ} (s : Finset (BitString n)) :
     lexMono (paddingEntry (b := b) s) := by
   intro j j' hle
-  by_cases hj : bitVal j < s.card
-  · by_cases hj' : bitVal j' < s.card
+  by_cases hj : (BitString.equivFin b j : ℕ) < s.card
+  · by_cases hj' : (BitString.equivFin b j' : ℕ) < s.card
     · rw [paddingEntry_of_lt hj, paddingEntry_of_lt hj', lexLE_augment]
       rcases Nat.lt_or_eq_of_le hle with hlt | heq
       · exact List.Pairwise.rel_get_of_lt (Finset.pairwise_sort s lexLE) (by
           rw [Fin.lt_def]
           exact hlt)
-      · have hidx :
-            (⟨bitVal j, by rw [Finset.length_sort]; exact hj⟩ : Fin (s.sort lexLE).length) =
-              ⟨bitVal j', by rw [Finset.length_sort]; exact hj'⟩ := Fin.ext heq
-        rw [hidx]
+      · simp only [heq]
         exact lexLE_refl _
     · rw [paddingEntry_of_lt hj, paddingEntry_of_ge (Nat.le_of_not_lt hj')]
       exact le_of_lt (lexLT_augment_sentinel _)
@@ -529,35 +416,21 @@ theorem paddingEntry_mem_iff {n b : ℕ} {s : Finset (BitString n)} (hcard : s.c
     (x : BitString n) : (∃ j, paddingEntry (b := b) s j = augment x) ↔ x ∈ s := by
   constructor
   · intro ⟨j, hj⟩
-    have hlt : bitVal j < s.card := by
+    have hlt : (BitString.equivFin b j : ℕ) < s.card := by
       by_contra hge
       exact augment_ne_sentinel x (hj.symm.trans (paddingEntry_of_ge (Nat.le_of_not_lt hge)))
     have hrow := paddingEntry_of_lt hlt
-    have hx : (s.sort lexLE).get ⟨bitVal j, by rw [Finset.length_sort]; exact hlt⟩ = x :=
+    have hx : (s.sort lexLE).get
+        ⟨(BitString.equivFin b j : ℕ), by rw [Finset.length_sort]; exact hlt⟩ = x :=
       augment_injective (by rw [← hrow, hj])
-    exact (Finset.mem_sort lexLE).mp
-      (List.mem_iff_get.mpr ⟨⟨bitVal j, by rw [Finset.length_sort]; exact hlt⟩, hx⟩)
+    exact (Finset.mem_sort lexLE).mp (List.mem_iff_get.mpr ⟨_, hx⟩)
   · intro hx
-    have hxsort : x ∈ s.sort lexLE := (Finset.mem_sort lexLE).mpr hx
-    obtain ⟨i, hi⟩ := List.mem_iff_get.mp hxsort
+    obtain ⟨i, hi⟩ := List.mem_iff_get.mp ((Finset.mem_sort lexLE).mpr hx)
     have hlen : (i : ℕ) < s.card := by simpa [Finset.length_sort] using i.isLt
-    have hi2 : (i : ℕ) < 2 ^ b := lt_of_lt_of_le hlen hcard
-    have hcardLt : bitVal (ofNatBits (i : ℕ) hi2) < s.card := by
-      rw [bitVal_ofNatBits]
-      exact hlen
-    refine ⟨ofNatBits (i : ℕ) hi2, ?_⟩
-    rw [paddingEntry_of_lt hcardLt]
-    apply congrArg augment
-    have hlenFin : bitVal (ofNatBits (i : ℕ) hi2) < (s.sort lexLE).length := by
-      have h := hcardLt
-      rw [← Finset.length_sort (s := s) (r := lexLE)] at h
-      exact h
-    have hidx :
-        (⟨bitVal (ofNatBits (i : ℕ) hi2), hlenFin⟩ : Fin (s.sort lexLE).length) = i := by
-      apply Fin.ext
-      change bitVal (ofNatBits (i : ℕ) hi2) = (i : ℕ)
-      rw [bitVal_ofNatBits]
-    simpa [hidx] using hi
+    refine ⟨(BitString.equivFin b).symm ⟨i, hlen.trans_le hcard⟩, ?_⟩
+    rw [paddingEntry_of_lt (by simpa using hlen)]
+    exact congrArg augment (by simpa using hi)
+
 
 /-! ### Circuit cost -/
 
@@ -566,9 +439,17 @@ comparison, and the constant gates that hardwire a bit. -/
 @[expose] def rowCost (entryCost w : ℕ) : ℕ :=
   entryCost + 10 * w + 8
 
-/-- The row cost is monotone in the entry cost. -/
-theorem rowCost_mono {a b w : ℕ} (h : a ≤ b) : rowCost a w ≤ rowCost b w := by
-  simp [rowCost, h]
+/-- Appending a wiring of the input to a function costs no more than the function. -/
+private lemma complexity_append_wiring_le {n m p : ℕ} (f : BitString n → BitString m)
+    (s : Fin p → Fin n) :
+    complexity interpretation (fun z => Fin.append (f z) (z ∘ s)) ≤ complexity interpretation f :=
+  (complexity_append_le _ _).trans_eq (by rw [complexity_wiring, add_zero])
+
+/-- Prepending a wiring of the input to a function costs no more than the function. -/
+private lemma complexity_wiring_append_le {n m p : ℕ} (s : Fin p → Fin n)
+    (f : BitString n → BitString m) :
+    complexity interpretation (fun z => Fin.append (z ∘ s) (f z)) ≤ complexity interpretation f :=
+  (complexity_append_le _ _).trans_eq (by rw [complexity_wiring, zero_add])
 
 /-- Feed bit `k` as the constant `true` and every other index bit from the low half of a word
 whose first `w` bits are the query. -/
@@ -578,133 +459,89 @@ private def candSubst {b w : ℕ} (k : Fin b) : Fin b → Fin (w + b) ⊕ Bool :
 private lemma substitute_candSubst {b w : ℕ} (k : Fin b) (z : BitString (w + b)) :
     substitute (candSubst (w := w) k) z = Function.update (BitString.sndBits z) k true := by
   funext i
-  by_cases hi : i = k
-  · subst hi
-    simp [substitute, candSubst]
-  · simp [substitute, candSubst, hi]
+  by_cases hi : i = k <;> simp [substitute, candSubst, hi]
 
 /-- The decision bit of step `k`: the candidate row with bit `k` set is at most the query. -/
-private def decBit {b w : ℕ} (entry : BitString b → BitString w) (k : Fin b)
-    (z : BitString (w + b)) : Bool :=
-  decide (lexLE (entry (substitute (candSubst (w := w) k) z)) (z ∘ Fin.castAdd b))
-
-private lemma complexity_decBit_le {b w : ℕ} (entry : BitString b → BitString w) (k : Fin b) :
-    complexity interpretation (single (decBit entry k)) ≤
-      complexity interpretation entry + 5 * w + 3 := by
-  have hrow : complexity interpretation (fun z : BitString (w + b) =>
-        Fin.append (entry (substitute (candSubst (w := w) k) z)) (z ∘ Fin.castAdd b)) ≤
-      complexity interpretation
-        (fun z : BitString (w + b) => entry (substitute (candSubst (w := w) k) z)) + 0 :=
-    (complexity_append_le (I := interpretation) _ fun z : BitString (w + b) =>
-      z ∘ Fin.castAdd b).trans_eq (by rw [complexity_wiring])
-  have hent : complexity interpretation
-      (fun z : BitString (w + b) => entry (substitute (candSubst (w := w) k) z)) ≤
-      complexity interpretation (substitute (candSubst (w := w) k)) +
-        complexity interpretation entry :=
-    complexity_comp_le _ _
-  have hcmp : complexity interpretation (single (decBit entry k)) ≤
-      complexity interpretation (fun z : BitString (w + b) =>
-        Fin.append (entry (substitute (candSubst (w := w) k) z)) (z ∘ Fin.castAdd b)) +
-      complexity interpretation (single fun xy : BitString (w + w) =>
-        decide (lexLE (BitString.fstBits xy) (BitString.sndBits xy))) := by
-    convert complexity_comp_le (I := interpretation) _ _ using 2
-    funext z i
-    simp [decBit, single]
-  have hsub := complexity_substitute_le_two (candSubst (w := w) k)
-  have hlex := complexity_lexLE_le w
-  omega
+private def decBit {b w : ℕ} (entry : BitString b → BitString w) (k : Fin b) :
+    BitString (w + b) → BitString 1 :=
+  (single fun xy : BitString (w + w) =>
+      decide (lexLE (BitString.fstBits xy) (BitString.sndBits xy))) ∘
+    fun z => Fin.append (entry (substitute (candSubst (w := w) k) z)) (z ∘ Fin.castAdd b)
 
 /-- Binary-search step `k` on a word holding the query and the current index. -/
 private def stepOn {b w : ℕ} (entry : BitString b → BitString w) (k : Fin b)
     (z : BitString (w + b)) : BitString b :=
-  Fin.append (z ∘ Fin.natAdd w) (single (decBit entry k) z) ∘
+  Fin.append (z ∘ Fin.natAdd w) (decBit entry k z) ∘
     fun i => if i = k then Fin.natAdd b 0 else Fin.castAdd 1 i
 
 private lemma stepOn_stepBit {b w : ℕ} (entry : BitString b → BitString w) (k : Fin b)
     (z : BitString (w + b)) :
     stepOn entry k z = stepBit entry k (BitString.sndBits z) (BitString.fstBits z) := by
   funext i
-  by_cases hi : i = k
-  · subst hi
-    simp only [stepOn, stepBit, decBit, single, substitute_candSubst, Function.comp_apply,
-      Function.update_self, Fin.append_right, ite_true]
-    rfl
-  · simp [stepOn, stepBit, hi]
+  by_cases hi : i = k <;> simp [stepOn, stepBit, decBit, single, substitute_candSubst, hi]
+  rfl
 
 private lemma complexity_stepOn_le {b w : ℕ} (entry : BitString b → BitString w) (k : Fin b) :
     complexity interpretation (stepOn entry k) ≤ rowCost (complexity interpretation entry) w := by
-  have hd := complexity_decBit_le entry k
-  calc complexity interpretation (stepOn entry k)
-      ≤ complexity interpretation (fun z : BitString (w + b) =>
-          Fin.append (z ∘ Fin.natAdd w) (single (decBit entry k) z)) :=
-        complexity_wiring_comp_le _ _
-    _ ≤ 0 + complexity interpretation (single (decBit entry k)) :=
-        (complexity_append_le _ _).trans_eq (by rw [complexity_wiring])
-    _ ≤ rowCost (complexity interpretation entry) w := by
-        unfold rowCost
-        omega
+  have := complexity_substitute_le_two (candSubst (w := w) k)
+  refine (complexity_wiring_comp_le _ _).trans ((complexity_wiring_append_le _ _).trans
+    ((complexity_comp_le _ _).trans ((add_le_add
+      ((complexity_append_wiring_le _ _).trans (complexity_comp_le _ _))
+      (complexity_lexLE_le w)).trans ?_)))
+  unfold rowCost
+  omega
 
 private lemma complexity_constFalse_le (w b : ℕ) :
     complexity interpretation (fun (_ : BitString w) (_ : Fin b) => false) ≤ 2 := by
-  have h := complexity_substitute_le_two (fun _ : Fin b => (Sum.inr false : Fin w ⊕ Bool))
-  have heq : substitute (fun _ : Fin b => (Sum.inr false : Fin w ⊕ Bool)) =
-      fun (_ : BitString w) _ => false := by
-    funext x i
-    exact substitute_inr rfl
-  rwa [heq] at h
+  convert complexity_substitute_le_two (fun _ : Fin b => (Sum.inr false : Fin w ⊕ Bool)) using 2
+  funext x i
+  exact (substitute_inr rfl).symm
 
 private lemma complexity_searchGo_le {b w : ℕ} (entry : BitString b → BitString w) (k : ℕ)
-    (idxF : BitString w → BitString b) :
+    (hk : k ≤ b) (idxF : BitString w → BitString b) :
     complexity interpretation (fun x => searchGo entry k (idxF x) x) ≤
       complexity interpretation idxF + k * rowCost (complexity interpretation entry) w := by
   induction k generalizing idxF with
   | zero => simp [searchGo]
   | succ k ih =>
-    rw [Nat.succ_mul]
-    by_cases hk : k < b
-    · have hcomp : complexity interpretation (fun y => stepBit entry ⟨k, hk⟩ (idxF y) y) ≤
-          complexity interpretation idxF + complexity interpretation (stepOn entry ⟨k, hk⟩) := by
-        convert complexity_comp_append_le (I := interpretation) idxF (stepOn entry ⟨k, hk⟩)
-          using 2
-        funext y
-        simp [stepOn_stepBit]
-      have hs := complexity_stepOn_le entry ⟨k, hk⟩
-      simp only [searchGo, hk, dite_true]
-      calc _ ≤ _ := ih fun y => stepBit entry ⟨k, hk⟩ (idxF y) y
-        _ ≤ _ := Nat.add_le_add_right hcomp _
-        _ ≤ _ := by omega
-    · simp only [searchGo, hk, dite_false]
-      exact (ih idxF).trans (by omega)
+    have hk' : k < b := hk
+    have hc := complexity_comp_append_le (I := interpretation) idxF (stepOn entry ⟨k, hk'⟩)
+    simp only [stepOn_stepBit, BitString.fstBits_append, BitString.sndBits_append] at hc
+    have := complexity_stepOn_le entry ⟨k, hk'⟩
+    simp only [searchGo, hk', ↓reduceDIte, Nat.succ_mul]
+    refine (ih (Nat.le_of_succ_le hk) _).trans ((Nat.add_le_add_right hc _).trans ?_)
+    omega
+
+/-- The membership test on a word holding the query and the index: the row at the index equals
+the query. -/
+private def memCheck {b w : ℕ} (entry : BitString b → BitString w) :
+    BitString (w + b) → BitString 1 :=
+  (single fun xy : BitString (w + w) => decide (BitString.fstBits xy = BitString.sndBits xy)) ∘
+    fun z => Fin.append (entry (z ∘ Fin.natAdd w)) (z ∘ Fin.castAdd b)
+
+private lemma complexity_memCheck_le {b w : ℕ} (entry : BitString b → BitString w) :
+    complexity interpretation (memCheck entry) ≤ complexity interpretation entry + (6 * w + 1) :=
+  (complexity_comp_le _ _).trans (add_le_add
+    ((complexity_append_wiring_le _ _).trans (complexity_comp_wiring_le _ _))
+    (complexity_eqBits_le w))
 
 /-- Membership in a table of length `2 ^ b` and width `w` costs `(b + 2)` times one row plus a
 linear comparison. The index circuit is shared across the `b` steps. -/
 theorem complexity_sortedMem_le {b w : ℕ} (entry : BitString b → BitString w) :
     complexity interpretation (single (sortedMem entry)) ≤
       (b + 2) * rowCost (complexity interpretation entry) w := by
-  set R := rowCost (complexity interpretation entry) w
-  have hR : R = complexity interpretation entry + 10 * w + 8 := rfl
-  have hin : complexity interpretation (fun z : BitString (w + b) =>
-      Fin.append (entry (z ∘ Fin.natAdd w)) (z ∘ Fin.castAdd b)) ≤
-      complexity interpretation entry :=
-    ((complexity_append_le _ fun z : BitString (w + b) => z ∘ Fin.castAdd b).trans_eq
-      (by rw [complexity_wiring, add_zero])).trans (complexity_comp_wiring_le _ _)
-  have hc := complexity_constFalse_le w b
-  calc complexity interpretation (single (sortedMem entry))
-      ≤ complexity interpretation (fun x => search entry x) +
-          complexity interpretation ((single fun xy : BitString (w + w) =>
-            decide (BitString.fstBits xy = BitString.sndBits xy)) ∘
-            fun z : BitString (w + b) =>
-              Fin.append (entry (z ∘ Fin.natAdd w)) (z ∘ Fin.castAdd b)) := by
-        convert complexity_comp_append_le (I := interpretation) (fun x => search entry x) _
-          using 2
-        funext x i
-        simp [sortedMem, single, Function.comp_def, eq_comm]
-    _ ≤ (complexity interpretation (fun (_ : BitString w) (_ : Fin b) => false) + b * R) +
-          (complexity interpretation entry + (6 * w + 1)) :=
-        Nat.add_le_add (complexity_searchGo_le entry b fun _ _ => false)
-          ((complexity_comp_le _ _).trans (Nat.add_le_add hin (complexity_eqBits_le w)))
-    _ ≤ (b + 2) * R := by
-        rw [Nat.add_mul]
-        omega
+  have h : complexity interpretation (single (sortedMem entry)) ≤
+      complexity interpretation (fun x => search entry x) +
+        complexity interpretation (memCheck entry) := by
+    convert complexity_comp_append_le (I := interpretation) (fun x => search entry x)
+      (memCheck entry) using 2
+    funext x i
+    simp [memCheck, sortedMem, single, Function.comp_def, eq_comm]
+  refine h.trans ((add_le_add ((complexity_searchGo_le entry b le_rfl fun _ _ => false).trans
+    (Nat.add_le_add_right (complexity_constFalse_le w b) _))
+    (complexity_memCheck_le entry)).trans ?_)
+  rw [Nat.add_mul]
+  unfold rowCost
+  omega
 
 end Cslib.Circuits.Boolean
