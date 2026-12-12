@@ -8669,6 +8669,7 @@ public import CslibFrontier.DataStructure.PrefixSums.WordRAM.Dynamic
 public import CslibFrontier.Computability.Complexity.Classes.PP.AllenderTC0
 public import CslibFrontier.Computability.Complexity.Classes.BQP.OutputGap
 public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.ModeExpansion
+public import CslibFrontier.Foundations.Combinatorics.SetFamily.PrivateIntersections
 public import CslibFrontier.Algorithms.Lean.TSP.Shortcut
 public import CslibFrontier.Computability.Complexity.Problems.NCL.ConstraintGraph.Bandwidth
 public import CslibFrontier.DataStructure.Dictionary.WordRAM.CuckooHashing.Rehash
@@ -8839,6 +8840,7 @@ public import CslibFrontier.Computability.PolyTime.CSP.Edge.Solver.LiftingPolyTi
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.Succinct
 public import CslibFrontier.Algorithms.Lean.SuffixAutomaton.SizeBounds
 public import CslibFrontier.Foundations.Computability.SpectorExactPair
+public import CslibFrontier.Computability.Communication.Nondeterministic.LocalCover
 public import CslibFrontier.Algorithms.Reachability.ShortestWalk
 public import CslibFrontier.Computability.Complexity.Problems.NCL.HWord.RewriteOccurrence
 public import CslibFrontier.Crypto.Computational.LWE.Trapdoor.FRD
