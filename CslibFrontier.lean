@@ -173,6 +173,7 @@ public import CslibFrontier.Foundations.GroupTheory.SLTower.Tower
 public import CslibFrontier.Computability.Circuit.Boolean.BicliqueCoverAndProjectiveDim.ProjectiveDimension
 public import CslibFrontier.Computability.Complexity.Classes.TimeSpace.Quantum.Basic
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.StringOT.LinearMask
+public import CslibFrontier.Crypto.Protocols.UC.Quantum.QueryHybrid
 public import CslibFrontier.DataStructure.PriorityQueue.BinaryHeap.Native.Read
 public import CslibFrontier.Computability.Probabilistic.Oracle.Time
 public import CslibFrontier.Computability.WordRAM.ListArray
@@ -10827,6 +10828,7 @@ public import CslibFrontier.Computability.PCP.TwoProverGame.CheckedAnswerInforma
 public import CslibFrontier.Crypto.Computational.MLDSA.PrivateMaskSeedGame
 public import CslibFrontier.Crypto.Primitives.PRG.NisanWigderson.BitPolynomial
 public import CslibFrontier.Crypto.Computational.SIS.ModulusSwitch.Failure
+public import CslibFrontier.Crypto.Protocols.UC.Quantum.PureState
 public import CslibFrontier.Computability.WordRAM.RegisterReduce
 public import CslibFrontier.Algorithms.WordRAM.ExactTriangle.CountPrime
 public import CslibFrontier.Algorithms.WordRAM.TrimmedYates.Triple
@@ -14803,6 +14805,7 @@ public import CslibFrontier.Crypto.Protocols.UC.Constructions.DHKeyExchange.Mult
 public import CslibFrontier.Crypto.Computational.MerkleHellman
 public import CslibFrontier.Crypto.Computational.Paillier.Malleability
 public import CslibFrontier.Computability.PCP.VanishingReedSolomonCheck
+public import CslibFrontier.Crypto.Protocols.UC.Quantum.QueryCoupling
 public import CslibFrontier.Crypto.Computational.Encryption.CompositionCounterexamples
 public import CslibFrontier.Computability.QueryComplexity.AndOrTree
 public import CslibFrontier.Foundations.RelationAlgebra.Finite
