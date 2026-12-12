@@ -10,7 +10,16 @@ module
 public import CslibFrontier.Init
 public import CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR
 
-import all CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR
+import CslibFrontier.Computability.Circuit.Boolean.Mod6.Internal
+import CslibFrontier.Foundations.Combinatorics.SimpleGraph.Ramsey.Small
+import CslibFrontier.Foundations.Data.MvPolynomial.ConsecutiveLayers
+import CslibFrontier.Foundations.Data.MvPolynomial.ShiftDerivatives
+import CslibFrontier.Foundations.Data.MvPolynomial.Substitution
+import CslibFrontier.Foundations.Data.ZMod.Basic
+import CslibFrontier.Tactic.FinsetCard
+import CslibFrontier.Tactic.TotalDegree
+import Mathlib.Algebra.BigOperators.Group.Finset.Powerset
+import Mathlib.FieldTheory.Finite.Basic
 
 /-!
 # Limits of the restriction method for weak OR modulo six
@@ -39,24 +48,20 @@ of forced binary zero subspaces, and the lifting of contracted pairs for quadrat
 
 ## Implementation notes
 
-`import all` of `CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR` reads its private
-restriction-method helpers (`pt`, `Binary`, `Ternary`, `test`, `indicator_bound`, the elementary
-symmetric evaluations and their lemmas) rather than making that proof plumbing public.
+The restriction-method helpers shared with `ModSixOR` (`pt`, `Binary`, `Ternary`,
+`indicator_bound`, `pivot` and the evaluation lemmas for Boolean points) come from
+`CslibFrontier.Computability.Circuit.Boolean.Mod6.Internal`, which this module imports privately.
 -/
 
 public section
 
 namespace Cslib.Circuits.Boolean.Mod6
 
-open Finset MvPolynomial Cslib.BitString
+open Finset MvPolynomial Cslib.BitString Internal
 
 variable {ι : Type*} [DecidableEq ι]
 
 variable {R : Type*} [CommRing R]
-
-variable {κ : Type*} [Fintype κ]
-
-variable {S A : Finset ι} {q : MvPolynomial ι (ZMod 2)} {F : κ → MvPolynomial ι (ZMod 3)}
 
 /-! ### The cost of arbitrary ternary restrictions -/
 
@@ -181,33 +186,21 @@ theorem exists_ternary_restrictions_of_full_cost {d r : ℕ} (hr : r ≤ d) :
 /-! ### Coupled restrictions with maximal indicator degree -/
 
 omit [DecidableEq ι] in
-/-- Lift coefficients along a surjection without adding monomials. -/
-private lemma lift_coeffs {p : ℕ} (hp : p ∣ 6) (P : MvPolynomial ι (ZMod p)) :
-    ∃ Q : MvPolynomial ι (ZMod 6), Q.totalDegree ≤ P.totalDegree ∧
-      map (ZMod.castHom hp (ZMod p)) Q = P := by
-  classical
-  choose f hf using ZMod.castHom_surjective hp
-  refine ⟨∑ t ∈ P.support, MvPolynomial.monomial t (f (P.coeff t)), ?_, ?_⟩
-  · refine totalDegree_finsetSum_le fun t ht => ?_
-    have := le_totalDegree ht
-    total_degree
-  · simp only [map_sum, map_monomial, hf]
-    exact P.as_sum.symm
-
 omit [DecidableEq ι] in
 private lemma combine_crt {d : ℕ} {q : Binary ι} {F : Ternary ι}
     (hq : q.totalDegree ≤ d) (hf : F.totalDegree ≤ d) :
     ∃ P : MvPolynomial ι (ZMod 6), P.totalDegree ≤ d ∧
       map (ZMod.castHom (show 2 ∣ 6 by decide) (ZMod 2)) P = q ∧
       map (ZMod.castHom (show 3 ∣ 6 by decide) (ZMod 3)) P = F := by
-  obtain ⟨Q, hQ, he⟩ := lift_coeffs (by decide : 2 ∣ 6) q
-  obtain ⟨G, hG, he'⟩ := lift_coeffs (by decide : 3 ∣ 6) F
-  refine ⟨C 3 * Q + C 4 * G, by total_degree, ?_, ?_⟩
-  · rw [map_add, map_mul, map_mul, map_C, map_C, he,
+  have hQ := ZMod.totalDegree_liftMvPoly_le (ZMod 6) q
+  have hG := ZMod.totalDegree_liftMvPoly_le (ZMod 6) F
+  refine ⟨C 3 * ZMod.liftMvPoly (ZMod 6) q + C 4 * ZMod.liftMvPoly (ZMod 6) F,
+    by total_degree, ?_, ?_⟩
+  · rw [map_add, map_mul, map_mul, map_C, map_C, ZMod.map_liftMvPoly,
       show ZMod.castHom (show 2 ∣ 6 by decide) (ZMod 2) 3 = 1 by decide,
       show ZMod.castHom (show 2 ∣ 6 by decide) (ZMod 2) 4 = 0 by decide]
     simp
-  · rw [map_add, map_mul, map_mul, map_C, map_C, he',
+  · rw [map_add, map_mul, map_mul, map_C, map_C, ZMod.map_liftMvPoly,
       show ZMod.castHom (show 3 ∣ 6 by decide) (ZMod 3) 3 = 0 by decide,
       show ZMod.castHom (show 3 ∣ 6 by decide) (ZMod 3) 4 = 1 by decide]
     simp
@@ -240,7 +233,8 @@ private lemma weight_delta {p a k : ℕ} (hp : p.Prime) (hk : p ^ a = k + 1)
   let f : Fin k ⊕ ι → MvPolynomial ι (ZMod p) :=
     Sum.elim (fun _ => 1) (fun i => if i ∈ T then X i else 0)
   refine ⟨aeval f (esymm _ (ZMod p) k), ?_, fun V => ?_⟩
-  · refine (Cslib.ForMathlib.MvPolynomial.totalDegree_aeval_le ?_ _).trans (esymm_degree k)
+  · refine (Cslib.ForMathlib.MvPolynomial.totalDegree_aeval_le ?_ _).trans
+      (totalDegree_esymm_le _ _ k)
     rintro (i | i)
     · simp [f]
     by_cases hi : i ∈ T <;> simp [f, hi, totalDegree_X]
@@ -252,7 +246,8 @@ private lemma weight_delta {p a k : ℕ} (hp : p.Prime) (hk : p ^ a = k + 1)
     by_cases hi : i ∈ T <;> simp [f, U, mem_disjSum, pt, bitVal, hi]
   have hu : U.card = k + (V ∩ T).card := by simp [U]
   rw [← aeval_eq_eval, comp_aeval_apply (f := f) (aeval (pt V))]
-  simp only [aeval_eq_eval, he, eval_esymm, hu, delta_choose hp hk]
+  simp only [aeval_eq_eval, he]
+  rw [pt_eq, eval_esymm_indicator, hu, delta_choose hp hk]
 
 variable {d r : ℕ}
 
@@ -1018,11 +1013,11 @@ private lemma weight_mask [Finite ι] {a k : ℕ} (hk : k < 3 ^ a) :
   · suffices (∑ j ∈ range (k + 1), C ((-1 : ZMod 3) ^ j) * esymm ι _ j).totalDegree ≤ k by
       total_degree
     refine totalDegree_finsetSum_le fun j hj => ?_
-    have := esymm_degree (ι := ι) (R := ZMod 3) j
+    have := totalDegree_esymm_le ι (ZMod 3) j
     have := mem_range.mp hj
     total_degree
   · rintro V ⟨t, ht⟩
-    simp only [eval_sub, map_one, map_sum, map_mul, eval_C, eval_esymm]
+    simp only [pt_eq, eval_sub, map_one, map_sum, map_mul, eval_C, eval_esymm_indicator]
     have he (j) (hj : j ∈ range (k + 1)) : f V.card j = f 0 j := by
       have : j < 3 ^ a := lt_of_le_of_lt (Nat.le_of_lt_succ (mem_range.mp hj)) hk
       unfold f
@@ -1030,7 +1025,7 @@ private lemma weight_mask [Finite ι] {a k : ℕ} (hk : k < 3 ^ a) :
     change 1 - ∑ j ∈ range (k + 1), f V.card j = 0
     rw [sum_congr rfl he, hs 0 (Nat.zero_le _), pow_zero, sub_self]
   · intro V hn hv
-    simp only [eval_sub, map_one, map_sum, map_mul, eval_C, eval_esymm]
+    simp only [pt_eq, eval_sub, map_one, map_sum, map_mul, eval_C, eval_esymm_indicator]
     change 1 - ∑ j ∈ range (k + 1), f V.card j = 1
     rw [hs V.card hv, neg_add_cancel, zero_pow (card_pos.mpr hn).ne', sub_zero]
 
@@ -1045,8 +1040,8 @@ private lemma interpolate_low [Finite ι] (k : ℕ) (f : Finset ι → R) :
   let M : MvPolynomial ι R := ∑ T ∈ L, C (subsetMobius f T) * ∏ i ∈ T, X i
   have he (V : Finset ι) :
       eval (pt V) M = ∑ T ∈ L.filter (· ⊆ V), subsetMobius f T := by
-    simp only [M, map_sum, map_mul, eval_C, eval_squarefree, mul_ite, mul_one, mul_zero,
-      sum_filter]
+    simp only [M, pt_eq, map_sum, map_mul, eval_C, eval_prod_X_indicator, mul_ite, mul_one,
+      mul_zero, sum_filter]
   refine ⟨M, ?_, fun V hv => ?_, fun V hv => ?_⟩
   · refine totalDegree_finsetSum_le fun T ht => ?_
     have := (mem_filter.mp ht).2
@@ -1327,8 +1322,8 @@ private lemma block_test {t : ℕ} (B : Fin t → Finset (Fin r))
   | @insert i S hi ih =>
     rw [card_insert_of_notMem hi] at hs ⊢
     obtain ⟨X, hx, hev⟩ := ih F hd (by omega)
-    have hg := degree_diff (pt ((B i).disjSum (∅ : Finset ι))) F (d := d - 1)
-      (hd.trans (by omega))
+    have hg : (shift (pt ((B i).disjSum (∅ : Finset ι))) F - F).totalDegree ≤ d - 1 :=
+      (totalDegree_shift_sub_le _ F).trans (by omega)
     obtain ⟨Y, hy, hey⟩ := ih _ hg (by omega)
     refine ⟨X * Y, (totalDegree_mul _ _).trans ((Nat.add_le_add hx hy).trans ?_), fun V => ?_⟩
     · rw [← add_mul, pow_succ, ← mul_assoc, mul_right_comm _ _ 2]
@@ -1405,8 +1400,10 @@ private lemma pair_diff {P : MvPolynomial ι R} (hd : P.totalDegree ≤ 2)
     eval (pt (insert i (insert j V))) P - eval (pt (insert i V)) P -
       eval (pt (insert j V)) P + eval (pt V) P =
     eval (pt {i, j}) P - eval (pt {i}) P - eval (pt {j}) P + eval (pt (∅ : Finset ι)) P := by
-  have h := eval_const (degree_diff (pt {j}) _
-    (degree_diff (pt {i}) P (d := 1) hd) (d := 0)) V
+  have h1 : (shift (pt {i}) P - P).totalDegree ≤ 1 :=
+    (totalDegree_shift_sub_le _ P).trans (by omega)
+  have h := eval_const ((totalDegree_shift_sub_le (pt {j}) (shift (pt {i}) P - P)).trans
+    (by omega)) V
   rw [eval_diff (disjoint_singleton_left.mpr hj), eval_diff (disjoint_empty_right _),
     union_empty, singleton_union, eval_diff (disjoint_singleton_left.mpr (by simp [hij, hi])),
     eval_diff (disjoint_singleton_left.mpr hi), eval_diff (disjoint_singleton_left.mpr
@@ -1453,7 +1450,7 @@ private lemma quadratic_shift {P : MvPolynomial ι R} (hd : P.totalDegree ≤ 2)
         (eval (pt A) P - eval (pt (∅ : Finset ι)) P) + ∑ i ∈ V, p i := by
   let Q := shift (pt A) P - P
   refine ⟨fun i => eval (pt {i}) Q - eval (pt (∅ : Finset ι)) Q, fun V hv => ?_⟩
-  have h := eval_affine (degree_diff (pt A) P (d := 1) hd) V
+  have h := eval_affine ((totalDegree_shift_sub_le (pt A) P).trans (by omega)) V
   rw [eval_diff hv, eval_diff (disjoint_empty_right _), union_empty] at h
   unfold Q
   simp only [eval_diff (disjoint_empty_right _), union_empty]

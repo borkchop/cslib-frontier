@@ -10,7 +10,16 @@ module
 public import CslibFrontier.Init
 public import CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR
 
-import all CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR
+import CslibFrontier.Computability.Circuit.Boolean.Mod6.Internal
+import CslibFrontier.Foundations.Combinatorics.SimpleGraph.Ramsey.Small
+import CslibFrontier.Foundations.Data.MvPolynomial.ConsecutiveLayers
+import CslibFrontier.Foundations.Data.MvPolynomial.ShiftDerivatives
+import CslibFrontier.Foundations.Data.MvPolynomial.Substitution
+import CslibFrontier.Foundations.Data.ZMod.Two
+import CslibFrontier.Tactic.FinsetCard
+import CslibFrontier.Tactic.TotalDegree
+import Mathlib.Algebra.BigOperators.Group.Finset.Powerset
+import Mathlib.FieldTheory.Finite.Basic
 
 /-!
 # Walsh and rank obstructions for weak OR modulo six
@@ -39,24 +48,20 @@ value without carrying the equations from earlier blocks.
 
 ## Implementation notes
 
-`import all` of `CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixOR` reads its private
-restriction-method helpers (`pt`, `Ternary`, `test`, `Joint`, `reduce`, `components`,
-`indicator_bound` and their lemmas) rather than making that proof plumbing public.
+The restriction-method helpers shared with `ModSixOR` (`pt`, `Ternary`, `test`, `Joint`,
+`reduce`, `components`, `indicator_bound` and `pivot`) come from
+`CslibFrontier.Computability.Circuit.Boolean.Mod6.Internal`, which this module imports privately.
 -/
 
 public section
 
 namespace Cslib.Circuits.Boolean.Mod6
 
-open Finset MvPolynomial Cslib.BitString
+open Finset MvPolynomial Cslib.BitString Internal
 
 variable {ι : Type*} [DecidableEq ι]
 
-variable {R : Type*} [CommRing R]
-
-variable {κ : Type*} [Fintype κ]
-
-variable {S A : Finset ι} {q : MvPolynomial ι (ZMod 2)} {F : κ → MvPolynomial ι (ZMod 3)}
+variable {S : Finset ι} {q : MvPolynomial ι (ZMod 2)}
 
 /-- Vanishing Walsh coefficients on all subsets of T imply a vanishing
 moment against the Boolean monomial indexed by T. -/
@@ -281,10 +286,9 @@ theorem exists_quadratic_of_walsh_radius_two (ι : Type*) [DecidableEq ι] [Fini
         ∑ V ∈ S.powerset, (if eval (fun i => if i ∈ V then 1 else 0) q = 0 then
           (-1 : ZMod 3) ^ ((A ∆ B) ∩ V).card else 0) ≠ 0 := by
   let := Fintype.ofFinite ι
-  refine ⟨esymm ι _ 2, esymm_degree 2, ?_, fun S A => ?_⟩
-  · rw [← pt_empty, eval_esymm]
-    simp
-  simpa only [← pt_eq, eval_esymm, weightWalsh, quadraticZero, ite_mul, one_mul, zero_mul]
+  refine ⟨esymm ι _ 2, totalDegree_esymm_le _ _ 2, ?_, fun S A => ?_⟩
+  · simpa using eval_esymm_indicator (R := ZMod 2) (∅ : Finset ι) 2
+  simpa only [eval_esymm_indicator, weightWalsh, quadraticZero, ite_mul, one_mul, zero_mul]
     using quadratic_cover S A
 
 open scoped symmDiff in
@@ -293,11 +297,14 @@ This applies to arbitrary linear subspaces in the original coordinates,
 including ones with dense, overlapping generators. -/
 theorem exists_even_inter_of_weakOR_mod6 {d : ℕ} (P : MvPolynomial ι (ZMod 6))
     (hd : P.totalDegree ≤ d) (hw : WeaklyRepresentsOR P) (S A : Finset ι)
-    (C : Finset (Finset ι)) (h0 : ∅ ∈ C) (hS : ∀ V ∈ C, V ⊆ S)
+    (C : Finset (Finset ι)) (hS : ∀ V ∈ C, V ⊆ S)
     (hadd : ∀ V ∈ C, ∀ W ∈ C, V ∆ W ∈ C)
     (hz : ∀ V ∈ C, (ZMod.cast (eval (fun i => if i ∈ V then 1 else 0) P) : ZMod 2) =
       ZMod.cast (eval (fun _ => 0) P)) :
     ∃ B ⊆ S, B.card ≤ 2 * d ∧ ∀ V ∈ C, Even ((A ∆ B) ∩ V).card := by
+  rcases C.eq_empty_or_nonempty with rfl | ⟨V₀, hV₀⟩
+  · exact ⟨∅, empty_subset S, by simp, by simp⟩
+  have h0 : ∅ ∈ C := by simpa using hadd V₀ hV₀ V₀ hV₀
   let g (V : Finset ι) : ZMod 3 := if V ∈ C then (-1) ^ (A ∩ V).card else 0
   have hs (V) (_ : V ⊆ S) (hg : g V ≠ 0) :
       (ZMod.cast (eval (pt (V ∆ ∅)) P) : ZMod 2) = ZMod.cast (eval (fun _ => 0) P) := by
@@ -390,7 +397,8 @@ private lemma neutral_point {r d : ℕ} {P : Ternary ι} (hd : P.totalDegree ≤
     simpa only [Module.finrank_pi, Fintype.card_fin] using hi.fintype_card_le_finrank
   let F : β → Ternary ι := fun i => shift (pt (f i).val) P - C (eval (pt (f i).val) P)
   have hdeg (i) : (F i).totalDegree ≤ d := by
-    have ht := degree_diff (pt (f i).val) P (Nat.le_succ_of_le hd)
+    have ht : (shift (pt (f i).val) P - P).totalDegree ≤ d :=
+      (totalDegree_shift_sub_le _ P).trans (by omega)
     unfold F
     rw [← sub_add_cancel (shift _ P) P]
     total_degree

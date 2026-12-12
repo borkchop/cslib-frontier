@@ -15362,6 +15362,7 @@ public import CslibFrontier.Languages.LambdaCalculus.LocallyNameless.Fsub.Determ
 public import CslibFrontier.MachineLearning.PACLearning.NatarajanDimension
 public import CslibFrontier.Foundations.Combinatorics.Young.Durfee
 public import CslibFrontier.Computability.Circuit.Linear.Basic
+public import CslibFrontier.Computability.Circuit.Boolean.Mod6.Internal
 public import CslibFrontier.Logics.SecondOrder.TreeMSO.OfRegular
 public import CslibFrontier.Computability.Complexity.Classes.ArthurMerlin.PrivateCoinCollapse.Codec
 public import CslibFrontier.Computability.Complexity.RealAlgebraic.ControlledRelativeValue
