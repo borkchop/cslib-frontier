@@ -12493,6 +12493,7 @@ public import CslibFrontier.Foundations.Combinatorics.FunctionalGraph
 public import CslibFrontier.Probability.Minimax.Dantzig
 public import CslibFrontier.Computability.WordRAM.Procedure.Runtime
 public import CslibFrontier.Crypto.Computational.FuzzyExtractor.DecodeThenExtract.Concrete
+public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.Prediction
 public import CslibFrontier.Computability.Circuit.Arithmetic.Separation.Cuts.Compose
 public import CslibFrontier.Foundations.Data.Nat.Power
 public import CslibFrontier.Foundations.RingTheory.LaurentPolynomial.OrderSpan
@@ -12771,6 +12772,7 @@ public import CslibFrontier.Probability.DDGTree.Rejection
 public import CslibFrontier.Probability.MartonConditionalTransport
 public import CslibFrontier.Computability.Complexity.Classes.Oracle.QuantumPathSum
 public import CslibFrontier.Computability.WordRAM.PointerMachine.Input
+public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.StateTransfer
 public import CslibFrontier.Computability.Circuit.Boolean.Agreement
 public import CslibFrontier.Computability.Circuit.Arithmetic.Noncommutative.RazShpilkaPIT.GeneralPolyTime
 public import CslibFrontier.Crypto.Protocols.UOV.HashAndSignPolyTime
