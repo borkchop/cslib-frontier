@@ -1515,6 +1515,14 @@ Section 2.1.5, Algorithm 7, printed p. 14 tries at most 256 separately derived r
 The formalization records only the algebraic whipped-map/linearization core and the deterministic abstract solver contract, shift correctness and ordered bounded-retry behavior.
 It does not formalize `GF(16)` encoding, concrete MDS matrices `Z`/`E_{ij}`, key expansion, the source's uniform-sampling statement, rank probability, signing or verification algorithms, correctness or security reductions.
 
+<a id="beullensseiler2023"></a>
+## beullensseiler2023
+
+Ward Beullens and Gregor Seiler.
+"LaBRADOR: Compact Proofs for R1CS from Module-SIS."
+*Advances in Cryptology — CRYPTO 2023, Part V*, LNCS 14085, 518–548, Springer, 2023 (bibliography key `BeullensSeiler2023`). https://doi.org/10.1007/978-3-031-38554-4_17 . Bibliographic metadata only (`references.bib`); the raw paper text was not inspected locally and no internal theorem numbers or page locators are attributed here.
+Cited in [RingParams.lean](../CslibFrontier/Crypto/Protocols/Labrador/RingParams.lean) and [RingNtt.lean](../CslibFrontier/Crypto/Protocols/Labrador/RingNtt.lean) as background motivation for the example 31-bit splitting primes, CRT ring decompositions, and 2-layer degree-64 partial NTT (exact concrete parameter choices in the paper were not verified locally).
+
 <a id="beverlandcampbellhowardkliuchnikov2020"></a>
 ## beverlandcampbellhowardkliuchnikov2020
 
@@ -7458,6 +7466,14 @@ Vadim Lyubashevsky, Chris Peikert, and Oded Regev.
 *On Ideal Lattices and Learning with Errors over Rings*.
 Journal of the ACM 60(6), Article 43, 1–35, 2013 (bibliography key `LyubashevskyPeikertRegev2013`), https://doi.org/10.1145/2535925 . Bibliographic metadata was confirmed from DOI/OpenAlex records (`W2071825329`, checked 2026-12-10 UTC); the primary PDF was not opened locally, so internal section and theorem locators are not claimed here.
 Cited as background alongside `LyubashevskyPeikertRegev2010` by [RLWE/CRT.lean](../CslibFrontier/Crypto/Computational/RLWE/CRT.lean) and [RLWE/SearchToDecision.lean](../CslibFrontier/Crypto/Computational/RLWE/SearchToDecision.lean) for the power-of-two CRT isomorphism and idealized concrete search-to-decision reduction over `Negacyclic (ZMod q) (2 ^ m)`.
+
+<a id="lyubashevskyseiler2018"></a>
+## lyubashevskyseiler2018
+
+Vadim Lyubashevsky and Gregor Seiler.
+"Short, Invertible Elements in Partially Splitting Cyclotomic Rings and Applications to Lattice-Based Zero-Knowledge Proofs."
+*Advances in Cryptology — EUROCRYPT 2018, Part I*, LNCS, 204–224, Springer, 2018 (bibliography key `LyubashevskySeiler2018`). https://doi.org/10.1007/978-3-319-78381-9_8 . Bibliographic metadata only (`references.bib`); the raw paper text was not inspected locally and no internal theorem numbers or page locators are attributed here.
+Cited in [RingNtt.lean](../CslibFrontier/Crypto/Protocols/Labrador/RingNtt.lean) as background motivation for partially splitting `R[X]/(X^64 + 1)` into four degree-16 twisted cyclic factors.
 
 <a id="ma94"></a>
 ## ma94
