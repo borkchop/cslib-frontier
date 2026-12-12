@@ -3746,6 +3746,7 @@ public import CslibFrontier.GameTheory.SocialChoice.SinglePeaked.Core
 public import CslibFrontier.Computability.Complexity.Classes.LogSpace.FirstOrder
 public import CslibFrontier.Foundations.BooleanAnalysis.SubsetZeta
 public import CslibFrontier.Computability.Complexity.Problems.NCL.QBF.Reduction
+public import CslibFrontier.Crypto.Protocols.MPC.BarIlanBeaver.Concrete
 public import CslibFrontier.Computability.QueryComplexity.Randomized.DistributionalCost
 public import CslibFrontier.Logics.Propositional.CSP.Edge.Augmenting
 public import CslibFrontier.Foundations.Combinatorics.TwoAdicFourierInversion
