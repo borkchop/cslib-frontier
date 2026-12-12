@@ -297,7 +297,6 @@ public import CslibFrontier.Computability.Circuit.Boolean.Inversion.Basic
 public import CslibFrontier.Algorithms.WordRAM.PatternTextInput
 public import CslibFrontier.DataStructure.FusionTree.Sketch
 public import CslibFrontier.Computability.Complexity.ImmermanVardi.Tableau.Acceptance
-public import CslibFrontier.Computability.PolyTime.CSP.AffineTemplate
 public import CslibFrontier.GameTheory.Strategic.Smooth
 public import CslibFrontier.Probability.LampChart.Separation
 public import CslibFrontier.Computability.Kolmogorov.LevinCoding
@@ -1850,6 +1849,7 @@ public import CslibFrontier.Foundations.Quantum.Algebra.TensorState
 public import CslibFrontier.Computability.Kolmogorov.SelfDelimiting
 public import CslibFrontier.Computability.Complexity.Problems.MaxCut.Simple
 public import CslibFrontier.Computability.Circuit.Arithmetic.Separation.Curvature.Curvature
+public import CslibFrontier.Logics.Propositional.CSP.Planar.Substitution.Size
 public import CslibFrontier.Foundations.Combinatorics.SimpleGraph.HoffmanSingletonMooreAndFriendship.HoffmanSingleton
 public import CslibFrontier.Computability.Complexity.CookLevin.Counting
 public import CslibFrontier.Computability.Probabilistic.Time.Capture
@@ -3937,7 +3937,6 @@ public import CslibFrontier.Foundations.Combinatorics.FinsetPiCard
 public import CslibFrontier.Computability.Complexity.Reduction.LogSpaceBoundedAutoreducibility
 public import CslibFrontier.DataStructure.KServer.DoubleCoverage
 public import CslibFrontier.Computability.Complexity.Problems.CSP.RotationSystem.ListedVariables
-public import CslibFrontier.Computability.PolyTime.CSP.Gadget.Size
 public import CslibFrontier.Foundations.Data.Fin.Prefix
 public import CslibFrontier.Computability.Complexity.Classes.S2P.Histree
 public import CslibFrontier.Computability.Circuit.Frontier.Layouts.Cubic
@@ -6686,7 +6685,6 @@ public import CslibFrontier.Algorithms.WordRAM.Quickselect
 public import CslibFrontier.Computability.PCP.Encoded.Verifier
 public import CslibFrontier.Crypto.Primitives.ByteString
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilistic.ReplayVerdict
-public import CslibFrontier.Computability.PolyTime.CSP.CyclicDifference.BlackCounts
 public import CslibFrontier.Foundations.Relation.InductiveCounting
 public import CslibFrontier.Foundations.LinearAlgebra.Matrix.Copositive
 public import CslibFrontier.Foundations.Quantum.Algebra.GatedAgreement
@@ -10125,7 +10123,6 @@ public import CslibFrontier.Computability.Circuit.Frontier.Layouts.Gaussian.Pair
 public import CslibFrontier.Foundations.FieldTheory.Finite.Coordinates
 public import CslibFrontier.Computability.Circuit.Frontier.Layouts.Switched.RotIBP
 public import CslibFrontier.Foundations.Algebra.Order.SemiringSpectrum.State
-public import CslibFrontier.Computability.PolyTime.CSP.CyclicDifference.Parity
 public import CslibFrontier.Algorithms.Lean.MaxFlow.Menger
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.BigO.RectMatMul
 public import CslibFrontier.Computability.Machines.AuxPDA.CountingStackMachine
@@ -14313,7 +14310,6 @@ public import CslibFrontier.Crypto.Primitives.PRP.Finite
 public import CslibFrontier.Computability.Circuit.Boolean.IntegerMultWireLB.RadixConstruction
 public import CslibFrontier.Computability.WordRAM.OfTuring
 public import CslibFrontier.Computability.Circuit.Frontier.TensorRank.ThreeWayCut.QuotientColoring
-public import CslibFrontier.Computability.PolyTime.CSP.Atom
 public import CslibFrontier.Foundations.Algebra.Polynomial.SignLabelPolynomialBounds
 public import CslibFrontier.Computability.Circuit.Frontier.Layouts.Carving
 public import CslibFrontier.Computability.Complexity.Problems.Graph.PolygonalDrawing.SquareMove
