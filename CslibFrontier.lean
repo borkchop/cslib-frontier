@@ -9131,6 +9131,7 @@ public import CslibFrontier.MachineLearning.OnlineLearning.HighProbabilityOnline
 public import CslibFrontier.GameTheory.NetworkFormation.FairConnection
 public import CslibFrontier.Foundations.Combinatorics.Additive.CyclicBasis
 public import CslibFrontier.Crypto.Protocols.UC.AdaptiveStorage
+public import CslibFrontier.Foundations.Data.Polynomial.BirkhoffInterpolation
 public import CslibFrontier.Foundations.NumberTheory.Padics.AdjoinRootValuation
 public import CslibFrontier.Computability.Complexity.Problems.SAT.Planar.CrossoverLayout
 public import CslibFrontier.Crypto.Computational.TrapdoorFunction
