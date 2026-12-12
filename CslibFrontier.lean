@@ -5568,6 +5568,7 @@ public import CslibFrontier.Crypto.Protocols.Cipher.LinearCryptanalysis
 public import CslibFrontier.Probability.HashFamily.UniformOffset
 public import CslibFrontier.Crypto.Primitives.Hash.Sponge
 public import CslibFrontier.Computability.Catalytic.VertexEquality
+public import CslibFrontier.Computability.PCP.QueryOverlap
 public import CslibFrontier.Computability.Complexity.Classes.Alternation.SavitchTime
 public import CslibFrontier.Computability.Distributed.ABD.Basic
 public import CslibFrontier.Algorithms.WordRAM.TreeDecomposition.IndependentSet.NodeLayout
