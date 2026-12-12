@@ -1066,6 +1066,7 @@ public import CslibFrontier.Computability.QueryComplexity.Monotone
 public import CslibFrontier.Foundations.RingTheory.ChristolFurstenberg.AutomaticExamples
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPseudorandom
 public import CslibFrontier.DataStructure.ApproximateMembership.WordRAM.QuotientFilter
+public import CslibFrontier.Crypto.Protocols.PIR.Computational.ReInsPIRe.Verifiable
 public import CslibFrontier.Logics.Propositional.Resolution.Interpolation
 public import CslibFrontier.Crypto.Protocols.SigmaProtocol.UniqueResponses
 public import CslibFrontier.Foundations.Analysis.ODE.Interconnection
@@ -12637,6 +12638,7 @@ public import CslibFrontier.Crypto.Protocols.Signcryption.Concrete
 public import CslibFrontier.Computability.Circuit.Boolean.CarrySave.Reduce
 public import CslibFrontier.Algorithms.Lean.Huffman.Entropy
 public import CslibFrontier.Crypto.Protocols.UC.Functionality.NIZK
+public import CslibFrontier.Crypto.Protocols.PIR.Computational.ReInsPIRe.VerifiableSecurity
 public import CslibFrontier.Computability.Circuit.Arithmetic.Separation.Curvature.Fan
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Universal.WorkTranscript.Advance
 public import CslibFrontier.Computability.Complexity.Problems.Graph.RotationSystem.IntervalOrder
