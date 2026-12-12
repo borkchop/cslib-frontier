@@ -1168,6 +1168,7 @@ public import CslibFrontier.Computability.Complexity.Problems.TwoSAT.Completenes
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.BlockComputation.BalancedParameters
 public import CslibFrontier.GameTheory.Strategic.StrongNash
 public import CslibFrontier.DataStructure.SearchTree.PointerMachine.Structured.Search
+public import CslibFrontier.Foundations.FieldTheory.AbelRuffiniGalois.DedekindFrobenius
 public import CslibFrontier.Computability.Complexity.FineGrained.DyadicBoxes
 public import CslibFrontier.Logics.Propositional.StabbingPlanes
 public import CslibFrontier.Computability.Communication.GapHamming.SpectralCore
@@ -3863,6 +3864,7 @@ public import CslibFrontier.Computability.Complexity.Classes.Alternation.Unambig
 public import CslibFrontier.Probability.PairwiseIndependentHash.SliceFourthMoment
 public import CslibFrontier.Computability.Complexity.Classes.Sparse.Conjunctive
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Universal.NondeterministicBudget
+public import CslibFrontier.Foundations.FieldTheory.AbelRuffiniGalois.KummerAndArtinSchreier
 public import CslibFrontier.Computability.Circuit.Arithmetic.Permanent.SelectorGadget
 public import CslibFrontier.Computability.Complexity.Classes.O2P.RenWilliams.UniversalGen
 public import CslibFrontier.Foundations.Analysis.Convex.StdSimplex
@@ -7301,6 +7303,7 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilisti
 public import CslibFrontier.Computability.Circuit.Boolean.Simps
 public import CslibFrontier.Computability.PointerMachine.Frame
 public import CslibFrontier.Algorithms.Lean.TSP.PerfectMatching
+public import CslibFrontier.Foundations.FieldTheory.AbelRuffiniGalois.RadicalSolvability
 public import CslibFrontier.Computability.PCP.Approximation.FGLSS
 public import CslibFrontier.Logics.Propositional.PseudoBoolean.Graph.Clique
 public import CslibFrontier.Computability.Complexity.Problems.ThreeSATThree.Syntax
@@ -10227,6 +10230,7 @@ public import CslibFrontier.Crypto.Computational.Pseudoentropy.Basic
 public import CslibFrontier.Computability.Complexity.Classes.Immune
 public import CslibFrontier.Foundations.Data.Nat.OfDigits
 public import CslibFrontier.Crypto.Primitives.UHF.XorHash
+public import CslibFrontier.Foundations.FieldTheory.AbelRuffiniGalois.Quintics
 public import CslibFrontier.Tactic.NatLog
 public import CslibFrontier.Foundations.Algebra.Polynomial.RealRoot.SparseIntegerRootLabel
 public import CslibFrontier.Algorithms.WordRAM.CostScalingMinCostFlow.Internal.Scaling
