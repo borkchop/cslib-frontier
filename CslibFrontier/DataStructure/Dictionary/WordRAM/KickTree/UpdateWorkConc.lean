@@ -1051,9 +1051,11 @@ private theorem sPrefUpdateWork_inv {c U n_max : ℕ}
   update_simp [Cond]
   simp only [encodeKey_update_eq (j := 25) (by decide) θ sd]
 
-/-- **Expected Zone-1 bucket-rebuild subset work (`z2CapKick` capacity, all `U`)**:
-conditioned on `cubbyLoad ≤ 6 * cubbySize n_max` and `#B ≤ z2CapKick c n_max`, the expected
-subset-supremum work `bktSubWork 25 B` is at most `13500`. -/
+/-- **Expected Zone-1 bucket-rebuild subset work (`z2CapKick` capacity, all `U`)**: for the
+indicator-truncated (gated) work that equals `bktSubWork 25 B` when
+`cubbyLoad ≤ 6 * cubbySize n_max`, `2 ≤ #B`, and `#B ≤ z2CapKick c n_max` and `0` otherwise, the
+unnormalized expectation `𝔼[bktSubWork 25 B · 𝟙_{Cond}]` is at most `13500` (without dividing by
+`ℙ[Cond]` or requiring `0 < ℙ[Cond]`). -/
 theorem expect_sPrefUpdateWork_z2Cap_le {c U n_max : ℕ} (hth : kickThreshold c ≤ n_max)
     (SOf : SingleKickSeed c U n_max → SingleKickSeed c U n_max → Finset (Fin U))
     (xOf : SingleKickSeed c U n_max → SingleKickSeed c U n_max → Fin U) :
@@ -1107,9 +1109,11 @@ theorem expect_sPrefUpdateWork_z2Cap_le {c U n_max : ℕ} (hth : kickThreshold c
         _ ≤ 13500 := by norm_num
     · norm_num
 
-/-- **Expected Zone-1 bucket-rebuild subset work (`bktCapKick` capacity, all `U`)**:
-conditioned on `cubbyLoad ≤ 6 * cubbySize n_max` and `#B ≤ bktCapKick n_max`, the expected
-subset-supremum work `bktSubWork 25 B` is at most `13500`. -/
+/-- **Expected Zone-1 bucket-rebuild subset work (`bktCapKick` capacity, all `U`)**: for the
+indicator-truncated (gated) work that equals `bktSubWork 25 B` when
+`cubbyLoad ≤ 6 * cubbySize n_max`, `2 ≤ #B`, and `#B ≤ bktCapKick n_max` and `0` otherwise, the
+unnormalized expectation `𝔼[bktSubWork 25 B · 𝟙_{Cond}]` is at most `13500` (without dividing by
+`ℙ[Cond]` or requiring `0 < ℙ[Cond]`). -/
 theorem expect_sPrefUpdateWork_le {c U n_max : ℕ} (hth : kickThreshold c ≤ n_max)
     (SOf : SingleKickSeed c U n_max → SingleKickSeed c U n_max → Finset (Fin U))
     (xOf : SingleKickSeed c U n_max → SingleKickSeed c U n_max → Fin U) :
@@ -1422,9 +1426,11 @@ private theorem z2_fiber_seed24_le {c U n_max : ℕ} (hth : kickThreshold c ≤ 
     z2_card_le_of_seed24 hth hs3 hsub_le_b Z2Of hZ2_24 xOf hx_24 θ₀ α t1 t2).trans (by norm_num)
 
 /-- **Expected Zone-2 bucket-rebuild subset work (`≤ 160`, all `U`)**: for any `(24, 26)`-invariant
-Zone-2 candidate set `Z2Of θ` and target key `xOf θ`, conditioned on facility load
-`≤ 4 * (slabScale n_max) ^ 10` and `2 ≤ #B ≤ z2CapKick c n_max`, the expected subset-supremum
-work `bktSubWork 26 B` is at most `160`. -/
+Zone-2 candidate set `Z2Of θ` and target key `xOf θ`, for the indicator-truncated (gated) work that
+equals `bktSubWork 26 B` when facility load `≤ 4 * (slabScale n_max) ^ 10` and
+`2 ≤ #B ≤ z2CapKick c n_max` and `0` otherwise, the unnormalized expectation
+`𝔼[bktSubWork 26 B · 𝟙_{Cond}]` is at most `160` (without dividing by `ℙ[Cond]` or requiring
+`0 < ℙ[Cond]`). -/
 theorem expect_z2UpdateWork_le {c U n_max : ℕ} (hth : kickThreshold c ≤ n_max)
     (Z2Of : KickSeedPrefix c U n_max 32 → Finset (Fin U))
     (hZ2_24 : ∀ θ sd, Z2Of (Function.update θ 24 sd) = Z2Of θ)
