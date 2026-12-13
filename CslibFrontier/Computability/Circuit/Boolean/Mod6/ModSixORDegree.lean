@@ -15,18 +15,18 @@ public import Mathlib.Data.Nat.Log
 /-!
 # The mod-6 degree of OR is logarithmic
 
-[TardosBarrington1998], §2 shows that a polynomial over `ZMod 6` of degree `d` that weakly
-represents `OR` on `n` variables has `n < (d + 1) + 2 ∑_{i=1}^{d} (d + 1 - i) C(d + 1, i)`,
-so the degree is at least `(1 - o(1)) log₂ n`. This file derives both statements from the
-stronger original bound `Cslib.Circuits.Boolean.Mod6.card_le_of_weakOR_mod6`, together with an
-explicit logarithmic inequality and the `Ω(log n)` bound in `Asymptotics.IsBigO` form.
+This file is a step toward the modulus-six case of [TardosBarrington1998], §2, Theorem 6, and
+not the cited result: that objective stays open in #14022 until its statement is checked against
+the source. After the source's bound `n < (d + 1) + 2 ∑_{i=1}^{d} (d + 1 - i) C(d + 1, i)` and its
+degree bound `(1 - o(1)) log₂ n`, it derives both forms from the stronger original bound
+`Cslib.Circuits.Boolean.Mod6.card_le_of_weakOR_mod6`, together with an explicit logarithmic
+inequality and the `Ω(log n)` bound in `Asymptotics.IsBigO` form.
 
 ## Main results
 
-* `card_lt_sum_choose_of_weakOR_mod6`: the bound of [TardosBarrington1998], §2, Theorem 6, for
-  the modulus six.
+* `card_lt_sum_choose_of_weakOR_mod6`: the arity bound in the form of [TardosBarrington1998], §2,
+  for the modulus six.
 * `card_lt_two_pow_of_weakOR_mod6`: `n < 2 ^ (d + log₂ (3d + 5))`.
-* `log_card_le_of_weakOR_mod6`: `⌊log₄ n⌋ ≤ d`.
 * `log_isBigO_of_weakOR_mod6`: along any family, `log n = O(d n)`, that is, `d n = Ω(log n)`.
 * `eventually_le_of_weakOR_mod6`: along any family, `(1 - ε) log₂ n ≤ d n` for large `n`.
 -/
@@ -56,9 +56,10 @@ private lemma sum_choose_eq (d : ℕ) :
     simp only [Nat.add_sub_cancel, add_comm 1]
   rw [← hsplit, hrefl, Nat.sum_range_mul_choose, Nat.add_sub_cancel]
 
-/-- **Tardos–Barrington bound for the modulus six** ([TardosBarrington1998], §2, Theorem 6 with
-Lemmas 3 and 5). A polynomial over `ZMod 6` of total degree at most `d` that weakly represents
-`OR` has fewer than `k + 2 ∑_{i=1}^{d} (d + 1 - i) C(k, i)` variables, where `k = d + 1`.
+/-- A step toward [TardosBarrington1998], §2, Theorem 6 for the modulus six, and not the cited
+result; it follows the form of the source's Lemmas 3 and 5. A polynomial over `ZMod 6` of
+total degree at most `d` that weakly represents `OR` has fewer than
+`k + 2 ∑_{i=1}^{d} (d + 1 - i) C(k, i)` variables, where `k = d + 1`.
 
 In the source, Theorem 6 bounds the largest arity `n(m, d)` of `OR` that is weakly representable
 in degree `d` modulo `m`. For `m = 6` its proof takes the prime power `p₁ = 3`, `q = 2` and
@@ -106,12 +107,6 @@ private lemma card_lt_four_pow {d : ℕ} (P : MvPolynomial ι (ZMod 6))
   rw [h4]
   nlinarith
 
-/-- **The degree is at least `log₄ n`.** -/
-theorem log_card_le_of_weakOR_mod6 {d : ℕ} (P : MvPolynomial ι (ZMod 6))
-    (hdeg : P.totalDegree ≤ d) (hW : WeaklyRepresentsOR P) :
-    Nat.log 4 (Fintype.card ι) ≤ d :=
-  Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow' d.succ_ne_zero (card_lt_four_pow P hdeg hW))
-
 /-- A weak representation of `OR` on a nonempty variable set has positive degree. -/
 private lemma one_le_of_weakOR_mod6 {d : ℕ} (P : MvPolynomial ι (ZMod 6))
     (hdeg : P.totalDegree ≤ d) (hW : WeaklyRepresentsOR P) (hn : 1 ≤ Fintype.card ι) :
@@ -124,7 +119,8 @@ private lemma one_le_of_weakOR_mod6 {d : ℕ} (P : MvPolynomial ι (ZMod 6))
 
 variable (d : ℕ → ℕ) (P : (n : ℕ) → MvPolynomial (Fin n) (ZMod 6))
 
-/-- **The mod-6 degree of `OR` is `Ω(log n)`.** Along any family of polynomials over `ZMod 6` in
+/-- A step toward [TardosBarrington1998], §2, Theorem 6 for the modulus six, and not the cited
+result: the degree is `Ω(log n)`. Along any family of polynomials over `ZMod 6` in
 `n` variables of total degree at most `d n` that weakly represent `OR`, `log n = O(d n)`. -/
 theorem log_isBigO_of_weakOR_mod6 (hdeg : ∀ n, (P n).totalDegree ≤ d n)
     (hW : ∀ n, WeaklyRepresentsOR (P n)) :
@@ -147,11 +143,11 @@ theorem log_isBigO_of_weakOR_mod6 (hdeg : ∀ n, (P n).totalDegree ≤ d n)
     Real.norm_of_nonneg (by positivity)]
   nlinarith
 
-/-- **The asymptotic form of [TardosBarrington1998], §2, Theorem 6, for the modulus six.** Along
-any family of polynomials over `ZMod 6` in `n` variables of total degree at most `d n` that weakly
-represent `OR`, `(1 - ε) log₂ n ≤ d n` for every `ε > 0` and all large `n`. The source states this
-as `δ(OR, 6) ≥ (1 - o(1)) log n`, with `1 / (p - 1) = 1` for the smallest maximal prime power
-divisor `p = 2`. -/
+/-- A step toward [TardosBarrington1998], §2, Theorem 6 for the modulus six, and not the cited
+result: its asymptotic form, after the source. Along any family of polynomials over `ZMod 6`
+in `n` variables of total degree at most `d n` that weakly represent `OR`, `(1 - ε) log₂ n ≤ d n`
+for every `ε > 0` and all large `n`. The source states this as `δ(OR, 6) ≥ (1 - o(1)) log n`,
+with `1 / (p - 1) = 1` for the smallest maximal prime power divisor `p = 2`. -/
 theorem eventually_le_of_weakOR_mod6 (hdeg : ∀ n, (P n).totalDegree ≤ d n)
     (hW : ∀ n, WeaklyRepresentsOR (P n)) {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ n : ℕ in atTop, (1 - ε) * Real.logb 2 n ≤ d n := by
