@@ -13,6 +13,7 @@ import CslibFrontier.Computability.Complexity.Classes.EasyWitness.NEVerifier
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString.BinaryWord
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Nat.OfBits
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Nat.WordsRoundTrip
+import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
 import Mathlib.Data.List.GetD
 import CslibFrontier.Tactic.PolyTime
 
@@ -33,12 +34,11 @@ witness of the prescribed length.
 ## Main definitions
 
 * `Cslib.Magnification.certifiedRows`: the rows a verifier accepts with a replay of the length
-  allocated by the address width.
+  allocated by the address width. Its interface lemma `Cslib.Magnification.mem_certifiedRows_iff`
+  gives that length, `c * 2 ^ k + c`, in closed form.
 
 ## Main results
 
-* `Cslib.Magnification.mem_certifiedRows_iff`: a row is certified at width `k` when some replay
-  of length `c * 2 ^ k + c` is accepted.
 * `Cslib.Magnification.witnessLanguage_mem_NE`: the witness language of certified rows is in
   `NE`.
 * `Cslib.Magnification.exists_witnessLanguage_mem_NE`: an `NTIME[2^⌊n^γ⌋]` language has an `NE`
@@ -225,19 +225,20 @@ private lemma mem_iff_table (V c) (w : List Bool) :
 
 open ComputableInPolyTime
 
-private lemma width_poly : ComputableInPolyTime width encBits encUnary :=
-  (unary_div_const 3).comp (length_bits.comp ComputableInPolyTime.dropDelimited)
+private lemma width_poly : ComputableInPolyTime width encBits encUnary := by
+  polytime [width]
 
-private lemma rowSize_poly : ComputableInPolyTime rowSize encBits encNat :=
-  bitsToNat.comp ComputableInPolyTime.undelimit
+private lemma rowSize_poly : ComputableInPolyTime rowSize encBits encNat := by
+  polytime [rowSize]
 
-private lemma field_poly (i : ℕ) : ComputableInPolyTime (field i) encBits encNat :=
-  bitsToNat.comp (bitsTakeWithInput (bitsDropWithInput ComputableInPolyTime.dropDelimited
-    (unary_mul' (const i) width_poly)) width_poly)
+private lemma field_poly (i : ℕ) : ComputableInPolyTime (field i) encBits encNat := by
+  have := width_poly
+  polytime [field]
 
 private lemma certLen_poly (c : ℕ) :
-    ComputableInPolyTime (fun w => certLen c (width w)) encBits encNat :=
-  binary_add' (binary_mul' (const c) (binary_two_pow.comp width_poly)) (const c)
+    ComputableInPolyTime (fun w => certLen c (width w)) encBits encNat := by
+  have := width_poly
+  polytime [certLen]
 
 private lemma tableLen_poly (c : ℕ) : ComputableInPolyTime (tableLen c) encBits encNat :=
   binary_mul' (field_poly 0) (binary_add' (binary_mul' (const 2)
@@ -250,17 +251,7 @@ private lemma repack_poly : ComputableInPolyTime repack encBits encBits := by
     (bitsAppend (hb 0) (bitsAppend (hb 1) (hb 2)))
 
 private lemma ordered_poly : ComputableInPolyTime ordered (encList encRow) encBool := by
-  let encT := encList encRow
-  have hlen := length_list encRow
-  have hindices := range.comp hlen
-  apply allWithInput hindices
-  apply allWithInput (hindices.comp (fst encT encUnary))
-  have ht := (fst encT encUnary).comp (fst (encProd encT encUnary) encUnary)
-  have hi := (snd encT encUnary).comp (fst (encProd encT encUnary) encUnary)
-  have hj := snd (encProd encT encUnary) encUnary
-  exact bool_or' (by fun_prop) (binary_lt'
-    (bitsBinaryValue.comp (listGetDWithInput ht hi ([], [])).fst')
-    (bitsBinaryValue.comp (listGetDWithInput ht hj ([], [])).fst'))
+  polytime [ordered]
 
 private lemma verify_poly {V : Row → Bool} (c : ℕ)
     (hV : ComputableInPolyTime V encRow encBool) :
@@ -352,7 +343,8 @@ theorem exists_witnessLanguage_mem_NE {γ : ℝ} {Q : Language Bool}
     ∃ rows : ℕ → Language Bool, witnessLanguage rows ∈ NE encBits ∧
       ∀ n (x : BitString n), List.ofFn x ∈ rows (fieldWidth γ n) ↔ List.ofFn x ∈ Q := by
   obtain ⟨V, c, hV, hspec⟩ := exists_verifier_of_mem_NTIME hQ
-  refine ⟨certifiedRows V c, witnessLanguage_mem_NE (hV.computableInPolyTime .self .self) c,
+  refine ⟨certifiedRows V c, witnessLanguage_mem_NE
+    (hV.computableInPolyTime (by growth_poly) (by growth_poly)) c,
     fun n x => (hspec (List.ofFn x) _ ?_).symm⟩
   simp only [encBits_apply, List.length_ofFn, certLen]
   apply Nat.add_le_add_right

@@ -168,18 +168,9 @@ private lemma encQuery_inj {k n t j p k' n' t' j' p' : ℕ}
 
 lemma augBit_augment {n : ℕ} (x : BitString n) (i : Fin (n + 1)) :
     augBit x i.val = augment x i := by
-  by_cases h0 : i.val = 0
-  · have hi : i = 0 := Fin.ext h0
-    simp [augBit, hi, augment_zero]
-  · have hlt : i.val - 1 < n := by have := i.isLt; omega
-    let i' : Fin n := ⟨i.val - 1, hlt⟩
-    have hi : i'.succ = i := by
-      apply Fin.ext
-      rw [Fin.val_succ]
-      have hpos : 0 < i.val := Nat.pos_of_ne_zero h0
-      exact Nat.sub_add_cancel (Nat.succ_le_of_lt hpos)
-    simp only [augBit, h0, hlt, dite_true]
-    exact (augment_succ x i').symm.trans (congrArg (augment x) hi)
+  induction i using Fin.cases with
+  | zero => simp [augBit, augment_zero]
+  | succ i => simp [augBit, augment_succ, i.isLt]
 
 /-- The witness bit: the all-`true` sentinel past `t`, or bit `p` of the augmented `j`-th
 string in some list of `t` members of `Q` whose binary values, most significant bit first,
@@ -211,10 +202,6 @@ private noncomputable def wire (γ : ℝ) (n t : ℕ) (idx : BitString (fieldWid
     BitString (queryLen γ n) :=
   BitString.ofList _ (encQuery (fieldWidth γ n) n t (BitString.equivFin _ idx) p)
 
-private lemma ofFn_wire {γ : ℝ} {n t p : ℕ} (idx : BitString (fieldWidth γ n)) :
-    List.ofFn (wire γ n t idx p) = encQuery (fieldWidth γ n) n t (BitString.equivFin _ idx) p :=
-  BitString.ofFn_ofList (encQuery_length γ n t _ p)
-
 /-- Inside the row field, an address bit is a bit of the row index. -/
 private lemma getD_encQuery_row {w n t j p k : ℕ} (h1 : (delimit n.bits).length + w ≤ k)
     (h2 : k < (delimit n.bits).length + 2 * w) :
@@ -245,10 +232,6 @@ private lemma getD_encQuery_of_not_row {w n t j j' p k : ℕ}
     List.getD_append_right _ _ false _ (hj j), List.getD_append_right _ _ false _ (hj j')]
   simp
 
-private lemma ofFn_mem_sliceFinset {Q : Language Bool} {n : ℕ} {x : BitString n} :
-    List.ofFn x ∈ Q ↔ x ∈ Q.sliceFinset n := by
-  simp [mem_sliceFinset, slice_eq_true_iff]
-
 private lemma sort_pairwise_lt {n : ℕ} (s : Finset (BitString n)) :
     List.Pairwise (fun a b => BitString.binaryValue (List.ofFn a) <
       BitString.binaryValue (List.ofFn b)) (s.sort lexLE) := by
@@ -277,8 +260,7 @@ private lemma bitTrue_of_padding {γ : ℝ} {n : ℕ} {Q : Language Bool} {j : �
     refine ⟨s.sort lexLE, hlen, Finset.length_sort (s := s) (r := lexLE),
       sort_pairwise_lt s, ?_, ?_⟩
     · intro x hx
-      rw [ofFn_mem_sliceFinset]
-      exact (Finset.mem_sort lexLE).mp hx
+      simpa [s, mem_sliceFinset, slice_eq_true_iff] using (Finset.mem_sort lexLE).mp hx
     · rw [paddingEntry_of_lt (by simpa using hlt)] at hbit
       rw [augBit_augment]
       simpa using hbit
@@ -292,14 +274,6 @@ private noncomputable def indexSubst (γ : ℝ) (n t p : ℕ) (k : Fin (queryLen
   else
     .inr ((encQuery (fieldWidth γ n) n t 0 p).getD k.val false)
 
-private lemma substitute_indexSubst {γ : ℝ} {n t p : ℕ} (idx : BitString (fieldWidth γ n)) :
-    substitute (indexSubst γ n t p) idx = wire γ n t idx p := by
-  funext k
-  simp only [substitute, wire, BitString.ofList, indexSubst]
-  split_ifs with hk
-  · rw [Sum.elim_inl, getD_encQuery_row hk.1 hk.2, BitString.testBit_equivFin idx ⟨_, _⟩]
-  · exact getD_encQuery_of_not_row hk
-
 /-- One hardwired witness bit costs two gates more than the slice. -/
 private lemma complexity_wireBit_le {γ : ℝ} {rows : ℕ → Language Bool} {n t p c : ℕ}
     (hs : complexity interpretation (single ((witnessLanguage rows).slice (queryLen γ n))) ≤
@@ -309,12 +283,19 @@ private lemma complexity_wireBit_le {γ : ℝ} {rows : ℕ → Language Bool} {n
       (queryLen γ n) ^ c + 2 := by
   have hsub := complexity_substitute_le (indexSubst γ n t p)
     ((witnessLanguage rows).slice (queryLen γ n))
+  have hw (idx : BitString (fieldWidth γ n)) : substitute (indexSubst γ n t p) idx =
+      wire γ n t idx p := by
+    funext k
+    simp only [substitute, wire, BitString.ofList, indexSubst]
+    split_ifs with hk
+    · rw [Sum.elim_inl, getD_encQuery_row hk.1 hk.2, BitString.testBit_equivFin idx ⟨_, _⟩]
+    · exact getD_encQuery_of_not_row hk
   have heq : single (fun idx : BitString (fieldWidth γ n) =>
       (witnessLanguage rows).slice (queryLen γ n) (wire γ n t idx p)) =
       single (fun idx => (witnessLanguage rows).slice (queryLen γ n)
         (substitute (indexSubst γ n t p) idx)) := by
     funext idx _
-    simp [single, substitute_indexSubst idx]
+    simp [single, hw idx]
   rw [heq]
   exact hsub.trans (Nat.add_le_add_right hs 2)
 
@@ -351,17 +332,9 @@ private def augmentSubst (n : ℕ) : Fin (n + 1) → Fin n ⊕ Bool :=
 private lemma substitute_augmentSubst {n : ℕ} (x : BitString n) :
     substitute (augmentSubst n) x = augment x := by
   funext i
-  by_cases h0 : i.val = 0
-  · have hi : i = 0 := Fin.ext h0
-    simp [substitute, augmentSubst, hi, augment_zero]
-  · have hlt : i.val - 1 < n := by have := i.isLt; omega
-    let i' : Fin n := ⟨i.val - 1, hlt⟩
-    have hi : i'.succ = i := by
-      apply Fin.ext
-      rw [Fin.val_succ]
-      exact Nat.sub_add_cancel (Nat.succ_le_of_lt (Nat.pos_of_ne_zero h0))
-    simp only [substitute, augmentSubst, h0, dite_false]
-    exact (augment_succ x i').symm.trans (congrArg (augment x) hi)
+  induction i using Fin.cases with
+  | zero => simp [substitute, augmentSubst, augment_zero]
+  | succ i => simp [substitute, augmentSubst, augment_succ]
 
 private lemma complexity_augmentedMem_le {γ : ℝ} {rows : ℕ → Language Bool} {n t c : ℕ}
     (hs : complexity interpretation (single ((witnessLanguage rows).slice (queryLen γ n))) ≤
@@ -406,7 +379,8 @@ private lemma padding_of_bitTrue {γ : ℝ} {n : ℕ} {Q : Language Bool} {j : �
   rcases hbit with hge | ⟨xs, hjxs, hlen, hpw, hmem, haug⟩
   · rw [paddingEntry_of_ge (by simpa using hge)]
   · have hxs : xs = (Q.sliceFinset n).sort lexLE :=
-      eq_sort_of_pairwise hlen hpw fun x hx => (ofFn_mem_sliceFinset).mp (hmem x hx)
+      eq_sort_of_pairwise hlen hpw fun x hx => by
+        simpa [mem_sliceFinset, slice_eq_true_iff] using hmem x hx
     subst hxs
     have hlt : j < (Q.sliceFinset n).card := by
       rwa [Finset.length_sort (s := Q.sliceFinset n) (r := lexLE)] at hjxs
@@ -422,17 +396,6 @@ private lemma padding_of_bitTrue {γ : ℝ} {n : ℕ} {Q : Language Bool} {j : �
     rw [hidx, ← augBit_augment]
     exact haug
 
-/-- The witness slice at a wired address is the witness bit. -/
-private lemma slice_wire_iff {γ : ℝ} {rows : ℕ → Language Bool} {n t : ℕ}
-    (idx : BitString (fieldWidth γ n))
-    (i : Fin (n + 1)) (ht : t < 2 ^ fieldWidth γ n) :
-    (witnessLanguage rows).slice (queryLen γ n) (wire γ n t idx i.val) = true ↔
-      BitTrue (rows (fieldWidth γ n)) n t (BitString.equivFin _ idx) i.val := by
-  have hp : i.val < 2 ^ fieldWidth γ n :=
-    lt_of_le_of_lt (Nat.le_of_lt_succ i.isLt) (fieldWidth_gt_index γ n)
-  rw [slice_eq_true_iff, ofFn_wire idx,
-    mem_witnessLanguage_iff ⟨ht, (BitString.equivFin _ idx).isLt, hp⟩]
-
 /-- At the true cardinality, the wired row is the padded sorted row. -/
 private lemma entryOf_eq_paddingEntry {γ : ℝ} {Q : Language Bool} {rows : ℕ → Language Bool} {n : ℕ}
     (hrows : ∀ x : BitString n, List.ofFn x ∈ rows (fieldWidth γ n) ↔ List.ofFn x ∈ Q)
@@ -444,7 +407,10 @@ private lemma entryOf_eq_paddingEntry {γ : ℝ} {Q : Language Bool} {rows : ℕ
     have hidx : (BitString.equivFin _).symm
         ⟨BitString.equivFin _ idx, (BitString.equivFin _ idx).isLt⟩ = idx := by
       simp
-    rw [entryOf, slice_wire_iff idx i hcard, BitTrue]
+    have hp : i.val < 2 ^ fieldWidth γ n :=
+      lt_of_le_of_lt (Nat.le_of_lt_succ i.isLt) (fieldWidth_gt_index γ n)
+    rw [entryOf, slice_eq_true_iff, wire, BitString.ofFn_ofList (encQuery_length γ n _ _ _),
+      mem_witnessLanguage_iff ⟨hcard, (BitString.equivFin _ idx).isLt, hp⟩, BitTrue]
     simp only [hrows]
     constructor
     · intro h
@@ -487,47 +453,18 @@ lemma complexity_slice_le_witnessCost {γ : ℝ} {Q : Language Bool} {rows : ℕ
   rw [heq]
   exact complexity_augmentedMem_le (t := (Q.sliceFinset n).card) hs
 
-private lemma clog_succ_le_size (n : ℕ) : Nat.clog 2 (n + 1) ≤ n.size := by
-  refine (Nat.clog_le_iff_le_pow (by decide)).mpr ?_
-  have hlt : n < 2 ^ n.size := Nat.lt_size_self n
-  omega
-
-private lemma clog_sparse_le (γ : ℝ) {n : ℕ} (hn : 0 < n) :
-    Nat.clog 2 (sparseBound γ n + 1) ≤ ⌊(n : ℝ) ^ γ⌋₊ + 1 := by
-  have hpow := floor_rpow_lt_two_pow γ n
-  have hsb : sparseBound γ n = ⌊(2 : ℝ) ^ ((n : ℝ) ^ γ)⌋₊ := by
-    simp [sparseBound, hn.ne']
-  rw [hsb]
-  exact (Nat.clog_le_iff_le_pow (by decide)).mpr (by omega)
-
-private lemma fieldWidth_le (γ : ℝ) {n : ℕ} (hn : 0 < n) :
-    fieldWidth γ n ≤ n.size + ⌊(n : ℝ) ^ γ⌋₊ + 3 := by
-  have ha := clog_succ_le_size n
-  have hb := clog_sparse_le γ hn
-  simp only [fieldWidth]
-  omega
-
 private lemma queryLen_le (γ : ℝ) {n : ℕ} (hn : 0 < n) :
     queryLen γ n ≤ 5 * n.size + 3 * ⌊(n : ℝ) ^ γ⌋₊ + 10 := by
+  have ha : Nat.clog 2 (n + 1) ≤ n.size :=
+    (Nat.clog_le_iff_le_pow (by decide)).mpr (by have := Nat.lt_size_self n; omega)
+  have hb : Nat.clog 2 (sparseBound γ n + 1) ≤ ⌊(n : ℝ) ^ γ⌋₊ + 1 := by
+    have hpow := floor_rpow_lt_two_pow γ n
+    simp only [sparseBound, hn.ne', ↓reduceIte]
+    exact (Nat.clog_le_iff_le_pow (by decide)).mpr (by omega)
   have hh : (delimit n.bits).length = 2 * n.size + 1 := by
     simp [length_delimit, Nat.size_eq_bits_len]
-  rw [queryLen, hh]
-  exact le_trans (Nat.add_le_add_left (Nat.mul_le_mul_left 3 (fieldWidth_le γ hn)) _) (by omega)
-
-/-- `⌊n^γ⌋` is at most `n` to the power `max γ 0`. -/
-private lemma nat_floor_rpow_le (γ : ℝ) {n : ℕ} (hn : 0 < n) :
-    (⌊(n : ℝ) ^ γ⌋₊ : ℝ) ≤ (n : ℝ) ^ max γ 0 := by
-  by_cases hγ : 0 < γ
-  · rw [max_eq_left hγ.le]
-    exact Nat.floor_le (Real.rpow_nonneg (by exact_mod_cast hn.le) γ)
-  · rw [max_eq_right (le_of_not_gt hγ)]
-    have hbase : (1 : ℝ) ≤ n := by exact_mod_cast hn
-    have hle : (n : ℝ) ^ γ ≤ (n : ℝ) ^ (0 : ℝ) :=
-      Real.rpow_le_rpow_of_exponent_le hbase (le_of_not_gt hγ)
-    rw [Real.rpow_zero] at hle
-    have hfl : ⌊(n : ℝ) ^ γ⌋₊ ≤ 1 := Nat.floor_le_one_of_le_one hle
-    rw [Real.rpow_zero]
-    exact_mod_cast hfl
+  simp only [queryLen, hh, fieldWidth]
+  omega
 
 /-- The gate count `witnessCost` is at most `84 n q^(c+1) + 2` for address length `q`. -/
 theorem witnessCost_le {γ : ℝ} {c n : ℕ} (hn : 0 < n) :
@@ -573,7 +510,9 @@ theorem eventually_queryLen_le {γ ε : ℝ} (hε : 0 < ε) :
   filter_upwards [hlog, eventually_gt_atTop 0] with n hlog hn
   have hq := queryLen_le γ hn
   have hsize := Nat.size_le_log_two_add_one n
-  have hfloor := nat_floor_rpow_le γ hn
+  have hfloor : (⌊(n : ℝ) ^ γ⌋₊ : ℝ) ≤ (n : ℝ) ^ max γ 0 :=
+    (Nat.floor_le (by positivity)).trans
+      (Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast hn) (le_max_left γ 0))
   have hcast : (queryLen γ n : ℝ) ≤
       5 * ((n.size : ℝ)) + 3 * (⌊(n : ℝ) ^ γ⌋₊ : ℝ) + 10 := by exact_mod_cast hq
   have hs : (n.size : ℝ) ≤ (Nat.log 2 n : ℝ) + 1 := by exact_mod_cast hsize
