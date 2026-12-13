@@ -161,6 +161,18 @@ lemma eval_on_layer {P : MvPolynomial ι R} {d n : ℕ}
     (Int.alternating_sum_range_choose_eq_choose (n := n) (m := d))
   simpa [nsmul_eq_mul, Int.cast_sum, mul_comm] using hc
 
+/-- When Boolean values depend only on weight, the evaluation at every set of at least `d`
+elements is a binomial combination of weight coefficients starting from the origin value. -/
+lemma weight_expansion {P : MvPolynomial ι R} {d : ℕ} (hd : P.totalDegree ≤ d)
+    (g : ℕ → R) (hg : ∀ V : Finset ι, eval (pt V) P = g V.card) :
+    ∃ u : ℕ → R, u 0 = eval (pt (∅ : Finset ι)) P ∧ ∀ V : Finset ι, d ≤ V.card →
+      eval (pt V) P = ∑ k ∈ range (d + 1), V.card.choose k • u k := by
+  let u (k : ℕ) := ∑ j ∈ range (k + 1), k.choose j • ((-1 : ℤ) ^ (k - j) • g j)
+  have hc (T : Finset ι) : subsetMobius (fun V => eval (pt V) P) T = u T.card := by
+    simp only [subsetMobius, hg]
+    exact sum_powerset_apply_card (fun j => (-1 : ℤ) ^ (T.card - j) • g j)
+  exact ⟨u, by simp [u, hg], fun V hv => eval_truncated hd V hv u fun T _ _ => hc T⟩
+
 /-- Polynomials over `ZMod 2`, the binary component of a mod-6 polynomial. -/
 abbrev Binary (ι : Type*) := MvPolynomial ι (ZMod 2)
 

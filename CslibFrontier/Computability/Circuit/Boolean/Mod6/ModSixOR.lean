@@ -53,6 +53,8 @@ Walsh and rank obstructions are in
 `CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixORWalsh`, and constructions showing the
 limits of the restriction method are in
 `CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixORBarriers`.
+Refinements in degrees three and four are in
+`CslibFrontier.Computability.Circuit.Boolean.Mod6.ModSixORRefinements`.
 
 ## Main definitions
 
@@ -67,6 +69,9 @@ limits of the restriction method are in
 * `card_le_of_weakOR_mod6_of_shifted_choose` incorporates the minimum pivot size
   into the binomial multiplier. `card_le_of_weakOR_mod6_deg_four` gives 116.
 * `card_le_of_weakOR_mod6_deg_three` bounds the arity of any cubic by 41.
+* `card_le_of_weakOR_mod6_deg_three_of_small_zero` lowers this to 40 when the ternary
+  component takes its origin value on a nonempty set of at most five coordinates, and
+  `exists_small_ternary_zero_of_weakOR_mod6_deg_three` finds such a set of at most six.
 * `card_le_of_weakOR_mod6_deg_two` bounds the arity of any quadratic by 14.
 * `exists_weakOR_mod6_deg_two` gives a ten-variable example.
 * `card_lt_of_weakOR_mod6_of_symmetric_mod_two` and
@@ -1136,15 +1141,36 @@ theorem card_le_of_weakOR_mod6_deg_three [Fintype ι] (P : MvPolynomial ι (ZMod
   rw [card_sdiff_of_subset ha, card_univ] at hr
   omega
 
-private lemma weight_expansion {P : MvPolynomial ι R} {d : ℕ} (hd : P.totalDegree ≤ d)
-    (g : ℕ → R) (hg : ∀ V : Finset ι, eval (pt V) P = g V.card) :
-    ∃ u : ℕ → R, u 0 = eval (pt (∅ : Finset ι)) P ∧ ∀ V : Finset ι, d ≤ V.card →
-      eval (pt V) P = ∑ k ∈ range (d + 1), V.card.choose k • u k := by
-  let u (k : ℕ) := ∑ j ∈ range (k + 1), k.choose j • ((-1 : ℤ) ^ (k - j) • g j)
-  have hc (T : Finset ι) : subsetMobius (fun V => eval (pt V) P) T = u T.card := by
-    simp only [subsetMobius, hg]
-    exact sum_powerset_apply_card (fun j => (-1 : ℤ) ^ (T.card - j) • g j)
-  exact ⟨u, by simp [u, hg], fun V hv => eval_truncated hd V hv u fun T _ _ => hc T⟩
+/-- A nonempty set of at most five coordinates on which the ternary component of a cubic weak
+representation takes its origin value saves one coordinate in
+`card_le_of_weakOR_mod6_deg_three`. -/
+theorem card_le_of_weakOR_mod6_deg_three_of_small_zero [Fintype ι] (P : MvPolynomial ι (ZMod 6))
+    (hdeg : P.totalDegree ≤ 3) (hW : WeaklyRepresentsOR P) (A : Finset ι) (hne : A.Nonempty)
+    (hc : A.card ≤ 5)
+    (hz : (ZMod.cast (eval (fun i => if i ∈ A then 1 else 0) P) : ZMod 3) =
+      ZMod.cast (eval (fun _ => 0) P)) : Fintype.card ι ≤ 40 := by
+  obtain ⟨q, F, h, hq, hf, _, he⟩ := components P hdeg hW univ
+  have hzero : ∀ j, eval (pt A) (F j) = 0 := by
+    rintro ⟨⟩
+    rw [he, pt_eq, hz, sub_self]
+  have hr := cubic_remainder h hq hf (subset_univ A) hne hzero
+  rw [card_sdiff_of_subset (subset_univ A), card_univ] at hr
+  omega
+
+/-- On at least eleven coordinates, the ternary component of a cubic weak representation takes
+its origin value on some nonempty set of at most six coordinates. -/
+theorem exists_small_ternary_zero_of_weakOR_mod6_deg_three [Fintype ι]
+    (P : MvPolynomial ι (ZMod 6)) (hdeg : P.totalDegree ≤ 3) (hW : WeaklyRepresentsOR P)
+    (hcard : 11 ≤ Fintype.card ι) :
+    ∃ A : Finset ι, A.Nonempty ∧ A.card ≤ 6 ∧
+      (ZMod.cast (eval (fun i => if i ∈ A then 1 else 0) P) : ZMod 3) =
+        ZMod.cast (eval (fun _ => 0) P) := by
+  obtain ⟨q, F, h, hq, hf, _, he⟩ := components P hdeg hW univ
+  obtain ⟨A, _, hne, hc, hz⟩ := cubic_zero h hq
+    ((test_degree F (fun _ => 3) hf).trans (by simp)) (by rw [card_univ]; exact hcard)
+  have ht := hz ()
+  rw [he, pt_eq, sub_eq_zero] at ht
+  exact ⟨A, hne, hc, ht⟩
 
 /-- Summing the Boolean coefficients by cardinality gives the binomial basis. -/
 private lemma eval_by_weight {P : MvPolynomial ι R} (hd : P.totalDegree ≤ 3)
